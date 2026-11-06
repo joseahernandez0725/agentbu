@@ -2,7 +2,7 @@
 
 | Layer | Choice | Why |
 |---|---|---|
-| Backend | Python 3.12, FastAPI, SQLAlchemy 2 + Alembic, PostgreSQL | Same family as ContaBu, for a future integration |
+| Backend | Python 3.14, FastAPI, SQLAlchemy 2 + Alembic, PostgreSQL | Same family as ContaBu, for a future integration |
 | Frontend | React + Vite, installable **PWA** (mobile-first) | One app for phone and desktop |
 | Reasoning | **Nebius Token Factory**, OpenAI-compatible API. Nemotron family for text, Nemotron VL for photos | Low cost (cents per business per month) |
 | Voice | **Kokoro-82M** (`kokoro-onnx`), CPU, English and Spanish voices | Free, local, no GPU |

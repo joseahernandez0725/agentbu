@@ -5,7 +5,7 @@
 The **skeleton-core** is the shared foundation of ContentBu. It establishes the per-business data model, the capture
 pipeline, and the end-to-end loop that turns a single manual capture into one generated text post for the ContaBu style
 pack. Everything else in ContentBu — additional capture channels, the Master of the Fixes style pack, media rendering,
-the calendar, and auto-publishing — builds on top of this skeleton.
+and the calendar — builds on top of this skeleton.
 
 This spec covers three pillars:
 
@@ -38,35 +38,50 @@ Vite PWA for the web frontend. Reasoning goes through the Nebius Token Factory, 
   types (WhatsApp, browser extension, MCP connector) are added by later specs.
 - **Classification**: The label assigned to a capture on arrival: `business_relevant` or `personal`. Business-relevant
   captures enter memory; personal captures are discarded.
+- **Discarded_Counter**: A per-business count of Captures classified as `personal` and discarded. The counter stores
+  only the count, never the content of discarded captures.
 - **Classifier**: The component of ContentBu that assigns a classification to each capture.
 - **Idea**: A content concept derived from one or more business-relevant captures. Each idea records the captures and
   sources it originated from. Ideas live on the Idea_Board.
+- **Idea_Status**: The lifecycle state of an Idea: `new`, `used`, or `rejected`. An Idea starts as `new`, moves to
+  `used` when generation is triggered, and moves to `rejected` when the owner rejects it.
 - **Idea_Board**: The per-business collection of ideas, each displaying its source origin. The owner selects an idea to
   generate content from it.
 - **Content_Post**: A generated piece of content ready for a social network. Each post carries its sources, passes the
   business's hard rules, and respects the target network's length and format limits.
 - **Generator**: The component of ContentBu that produces a Content_Post from an Idea using the Nebius_Reasoner and the
-  applicable Style_Pack.
+  applicable Style_Pack. The Generator returns structured output containing `post_text` and a list of claims, each with
+  a `source_capture_id` referencing an existing Capture.
+- **Post_Status**: The lifecycle state of a Content_Post: `draft`, `approved`, or `posted`. A Content_Post starts as
+  `draft`, moves to `approved` when the owner approves, and moves to `posted` when the owner marks it as posted. Editing
+  an approved post reverts its status to `draft`.
 - **Nebius_Reasoner**: The reasoning service ContentBu calls to generate text. It exposes an OpenAI-compatible API and
   uses the Nemotron model family for text generation.
+- **Nebius_Call_Log**: A persistent record of each call ContentBu makes to the Nebius_Reasoner, storing the model ID,
+  input token count, output token count, estimated cost, latency in milliseconds, business ID, and call purpose. Scoped
+  per Business.
 - **Style_Pack**: The only thing an app adds to the skeleton: its channels, content formats, prompts, visual templates,
   hard rules, and networks. Each business has one style pack.
 - **ContaBu_Style_Pack**: The style pack for the ContaBu business. Text-first content: deadlines, rule changes,
   explainers, data carousels. Networks: LinkedIn and X. Hard rules: no personalized tax advice; every number cites its
   source.
-- **Hard_Rule**: A business-specific rule defined in the style pack and enforced by the Rule_Checker. ContaBu hard rules:
-  no personalized tax advice, and every number cites its source.
-- **Rule_Checker**: The component of ContentBu that validates each Content_Post against the business's hard rules and
-  the target network's length and format limits.
-- **Source**: The origin of a claim in a Content_Post. Every claim maps to an existing source — a capture the owner
-  provided or a source ContentBu verified. No invented projects, clients, or numbers.
-- **Claim**: An assertion within a Content_Post that must be traceable to an existing Source. Every claim links back to
-  its source.
+- **Hard_Rule**: A business-specific rule defined in the style pack and enforced on every Content_Post. ContaBu hard
+  rules: no personalized tax advice, and every number cites its source.
+- **Rule_Checker**: The component of ContentBu that performs deterministic, blocking validation of each Content_Post —
+  network length limits and sourced-number coverage. Advisory, non-blocking checks (e.g., "no personalized tax advice")
+  are handled by the LLM_Reviewer.
+- **LLM_Reviewer**: The component of ContentBu that performs advisory, non-blocking checks on a Content_Post using the
+  Nebius_Reasoner. The LLM_Reviewer flags posts that may violate business rules requiring human judgment (e.g., "no
+  personalized tax advice"), attaching the flag and reason without blocking the post.
+- **Source**: The origin of a Claim in a Content_Post. For this milestone, a Source is a Capture the owner provided.
+  Every claim maps to an existing Source via `source_capture_id`. No invented projects, clients, or numbers.
+- **Claim**: An assertion within a Content_Post, returned as structured output by the Generator. Each Claim contains a
+  `text` field and a `source_capture_id` field referencing an existing Capture. Every Claim must be traceable to an
+  existing Source.
 - **Network**: A social network a Content_Post targets. Each network defines a maximum length and format constraints.
   ContaBu targets LinkedIn and X.
-- **Status**: The lifecycle state of a Content_Post: `idea` → `draft` → `approved` → `posted`.
 - **Owner_Edit**: A modification the owner makes to a Content_Post. Each edit is stored in Memory and shapes the next
-  generation.
+  generation. Editing an approved Content_Post reverts its Post_Status to `draft`.
 - **Voice_Sample**: Example content in the business's voice, stored in the Business_Profile. The Generator uses voice
   samples to match the business's tone.
 - **Trusted_Source**: A source the business has identified as authoritative for its topics. The Generator prefers
@@ -94,25 +109,29 @@ with a record of where it came from and when.
 
 #### Acceptance Criteria
 
-1. WHEN a Capture is submitted, THE ContentBu SHALL store a record with the fields: source type, content,
-   classification, and timestamp.
+1. WHEN a Capture is classified as `business_relevant`, THE ContentBu SHALL store a Capture record with the fields:
+   source type, content, classification, and timestamp.
 2. THE Capture record SHALL record the source type as `manual` for this milestone.
 3. THE Capture record SHALL record the timestamp at the moment the capture is received.
-4. THE ContentBu SHALL persist each Capture to the database scoped to the Business that owns it.
+4. THE ContentBu SHALL persist each Capture record to the database scoped to the Business that owns it.
+5. THE ContentBu SHALL NOT store a Capture record for any Capture classified as `personal`.
 
 ### Requirement 3: Capture Classification
 
 **User Story:** As a business owner, I want ContentBu to separate my business research from my personal browsing, so
-that only business-relevant material reaches my idea board.
+that only business-relevant material reaches my idea board and my personal content is never stored.
 
 #### Acceptance Criteria
 
-1. WHEN a Capture is received, THE Classifier SHALL classify it as `business_relevant` or `personal`.
-2. IF a Capture is classified as `personal`, THEN THE ContentBu SHALL discard that Capture and SHALL NOT store it in
-   Memory or present it on the Idea_Board.
-3. IF a Capture is classified as `business_relevant`, THEN THE ContentBu SHALL store that Capture in the Business's
-   Memory.
-4. THE Classifier SHALL record the classification alongside the Capture at the time of classification.
+1. WHEN a Capture is received, THE Classifier SHALL classify it in memory as `business_relevant` or `personal`; the
+   classification is not persisted for personal captures.
+2. IF a Capture is classified as `personal`, THEN THE ContentBu SHALL increment that Business's Discarded_Counter and
+   SHALL NOT write any Capture record, SHALL NOT store the content in Memory, and SHALL NOT present it on the
+   Idea_Board.
+3. IF a Capture is classified as `business_relevant`, THEN THE ContentBu SHALL store the Capture record in the
+   Business's Memory and proceed to idea generation.
+4. WHEN a Capture is classified as `personal`, THE ContentBu SHALL notify the owner with the current Discarded_Counter
+   count (e.g., "1 item discarded as personal"), displaying only the count and not the content.
 
 ### Requirement 4: Per-Business Memory
 
@@ -176,10 +195,19 @@ is honest and my audience trusts me.
 
 #### Acceptance Criteria
 
-1. THE Generator SHALL attach a Source to every Claim in a Content_Post.
-2. THE ContentBu SHALL NOT include any Claim in a Content_Post that does not map to an existing Source.
-3. THE ContentBu SHALL NOT invent projects, clients, or numbers in a Content_Post.
-4. WHEN the owner views a Content_Post, THE ContentBu SHALL display the Sources for each Claim.
+1. WHEN the Generator produces a Content_Post, THE Generator SHALL return structured output containing `post_text`
+   and a `claims` list, where each claim contains a `text` field and a `source_capture_id` field referencing an
+   existing Capture in the Business's Memory.
+2. THE pipeline SHALL perform a deterministic check: for each claim, resolve `source_capture_id` against existing
+   Capture IDs in the Business's Memory. Any claim whose `source_capture_id` does not resolve to a real Capture SHALL
+   be dropped before the Content_Post is saved.
+3. IF any number (digit sequence) in the final `post_text` is not covered by at least one retained claim, THEN THE
+   ContentBu SHALL flag the Content_Post as non-compliant.
+4. WHEN claims are dropped, THE ContentBu SHALL inform the owner which claims were dropped and why (unresolved
+   `source_capture_id`).
+5. For this milestone, Sources are Captures only; no external verified sources are used.
+6. WHEN the owner views a Content_Post, THE ContentBu SHALL display each retained claim with its source Capture
+   reference.
 
 ### Requirement 9: Network Length and Format Limits
 
@@ -201,25 +229,37 @@ publish content that violates them.
 
 #### Acceptance Criteria
 
-1. WHERE a Style_Pack defines Hard_Rules, THE Rule_Checker SHALL validate each Content_Post against those Hard_Rules.
-2. IF a Content_Post violates a Hard_Rule, THEN THE Rule_Checker SHALL flag the Content_Post as non-compliant and SHALL
-   report which Hard_Rule was violated.
-3. THE ContaBu_Style_Pack SHALL define the Hard_Rules: no personalized tax advice, and every number cites its Source.
-4. THE ContentBu SHALL NOT present a Content_Post to the owner as compliant while it has unresolved Hard_Rule
-   violations.
+1. THE Rule_Checker SHALL perform deterministic, blocking checks on each Content_Post: the network length limit (as
+   defined in Requirement 9) and sourced-number coverage (any number in `post_text` must be covered by a retained
+   claim, as defined in Requirement 8).
+2. IF a Content_Post fails a deterministic check, THEN THE Rule_Checker SHALL flag the Content_Post as non-compliant
+   and SHALL report which check failed. THE ContentBu SHALL NOT present a Content_Post as compliant while it has an
+   unresolved deterministic violation.
+3. WHERE a Style_Pack defines advisory Hard_Rules requiring human judgment, THE LLM_Reviewer SHALL review each
+   Content_Post using the Nebius_Reasoner. For the ContaBu_Style_Pack, the advisory rule is: no personalized tax
+   advice.
+4. IF the LLM_Reviewer flags a Content_Post, THE ContentBu SHALL attach the flag and the reviewer's reason to the
+   Content_Post. The Content_Post SHALL NOT be blocked by an advisory flag.
+5. THE owner SHALL see the advisory flag and reason and SHALL decide whether to edit or approve the Content_Post.
 
-### Requirement 11: Content Post Status Tracking
+### Requirement 11: Status Tracking
 
-**User Story:** As a business owner, I want to track where each post is in the pipeline, so that I know what is an idea,
-a draft, approved, or posted.
+**User Story:** As a business owner, I want to track the state of my ideas and posts, so that I know what is new, used,
+rejected, a draft, approved, or posted.
 
 #### Acceptance Criteria
 
-1. THE ContentBu SHALL assign a Status to each Content_Post from the set: `idea`, `draft`, `approved`, `posted`.
-2. WHEN an Idea is selected for generation, THE ContentBu SHALL set the resulting Content_Post status to `draft`.
-3. WHEN the owner approves a draft Content_Post, THE ContentBu SHALL set the Status to `approved`.
-4. WHEN the owner marks an approved Content_Post as posted, THE ContentBu SHALL set the Status to `posted`.
-5. THE Status SHALL advance only in the order: `idea` → `draft` → `approved` → `posted`.
+1. THE ContentBu SHALL assign an Idea_Status to each Idea from the set: `new`, `used`, `rejected`.
+2. WHEN an Idea is created, THE ContentBu SHALL set the Idea_Status to `new`.
+3. WHEN an Idea is selected for content generation, THE ContentBu SHALL set the Idea_Status to `used` and SHALL create
+   a Content_Post with Post_Status `draft`.
+4. WHEN the owner rejects an Idea, THE ContentBu SHALL set the Idea_Status to `rejected`.
+5. THE ContentBu SHALL assign a Post_Status to each Content_Post from the set: `draft`, `approved`, `posted`.
+6. WHEN the owner approves a draft Content_Post, THE ContentBu SHALL set the Post_Status to `approved`.
+7. WHEN the owner marks an approved Content_Post as posted, THE ContentBu SHALL set the Post_Status to `posted`.
+8. WHEN the owner edits an approved Content_Post, THE ContentBu SHALL revert the Post_Status to `draft`.
+9. The Post_Status SHALL advance only in the order: `draft` → `approved` → `posted`, except that editing an approved
+   post reverts the Post_Status to `draft`.
 
 ### Requirement 12: End-to-End Loop for a Single Manual Capture
 
@@ -249,35 +289,120 @@ state survives restarts and the API can serialize data consistently.
 4. FOR ALL data models, serializing to JSON and deserializing back SHALL produce an equivalent object.
 5. THE ContentBu SHALL apply database schema changes through Alembic migrations.
 
+### Requirement 14: Idea Rejection
+
+**User Story:** As a business owner, I want to reject ideas I don't like, so that ContentBu learns my preferences and
+avoids generating similar ideas in the future.
+
+#### Acceptance Criteria
+
+1. WHEN the owner rejects an Idea, THE ContentBu SHALL set the Idea's status to `rejected`.
+2. THE ContentBu SHALL store the rejected Idea in the Business's Memory.
+3. WHEN new Ideas are generated, THE Generator SHALL use the stored rejected Ideas from Memory to avoid generating
+   similar Ideas.
+4. THE Idea_Board SHALL NOT display Ideas with status `rejected`.
+
+### Requirement 15: Minimal Web UI
+
+**User Story:** As a business owner, I want a mobile-first web interface with three screens, so that I can submit
+captures, browse my idea board, and review and approve generated posts from my phone.
+
+#### Acceptance Criteria
+
+1. THE ContentBu SHALL provide a React PWA, mobile-first, with three screens: Submit Capture, Idea Board, and Post
+   View.
+2. WHEN the owner submits a capture on the Submit Capture screen, THE ContentBu SHALL provide a form where the owner
+   enters text content and submits a manual capture. WHEN a capture is discarded as personal, THE ContentBu SHALL
+   display "N item(s) discarded as personal" with the current Discarded_Counter count.
+3. THE Idea Board screen SHALL display all Ideas with status `new` for the Business. Each Idea SHALL show its source
+   origin, identifying the Capture or Captures the Idea originated from (e.g., "From what you captured on Tuesday
+   about…"). THE Idea Board screen SHALL display a "Reject" button on each Idea. WHEN the owner taps "Reject", THE
+   ContentBu SHALL set the Idea's status to `rejected` (per Requirement 14) and SHALL remove it from the Idea Board.
+4. THE Post View screen SHALL display the post text, each claim with its source Capture reference, the rule-check
+   results (deterministic flags and LLM-based advisory flags with reasons), and an Edit and Approve button. WHEN the
+   owner edits the post text, THE ContentBu SHALL save the edit and revert the Post_Status to `draft`. WHEN the owner
+   approves, THE ContentBu SHALL set the Post_Status to `approved`. WHEN a Content_Post has Post_Status `approved`,
+   THE Post View screen SHALL display a "Mark as posted" button. WHEN the owner taps "Mark as posted", THE ContentBu
+   SHALL set the Post_Status to `posted` (per Requirement 11).
+5. THE UI SHALL be installable as a PWA on iOS and Android.
+
+### Requirement 16: Nebius Call Logging
+
+**User Story:** As a developer, I want every Nebius API call to be logged, so that I can monitor usage, cost, and
+latency per business.
+
+#### Acceptance Criteria
+
+1. WHEN the ContentBu calls the Nebius_Reasoner, THE ContentBu SHALL log: model ID, input token count, output token
+   count, estimated cost, latency in milliseconds, business ID, and call purpose (e.g., "generation",
+   "llm_review").
+2. THE log entry SHALL be persisted to the database scoped to the Business.
+3. THE ContentBu SHALL expose an endpoint to retrieve Nebius_Call_Logs per Business.
+
+### Requirement 17: Nebius Error Handling
+
+**User Story:** As a business owner, I want ContentBu to handle Nebius failures gracefully, so that a timeout or bad
+response doesn't break my workflow or save a broken post.
+
+#### Acceptance Criteria
+
+1. WHEN a Nebius call times out, THE ContentBu SHALL retry once. IF the retry also times out, THEN THE ContentBu SHALL
+   surface a clear error message to the owner and SHALL NOT save a partial or broken Content_Post.
+2. WHEN the Nebius_Reasoner returns invalid structured output (not parseable as the expected schema), THE ContentBu
+   SHALL NOT save the Content_Post. THE ContentBu SHALL surface a clear error message to the owner.
+3. THE ContentBu SHALL NOT save any Content_Post in a broken or partial state due to a Nebius error.
+4. THE owner SHALL see a human-readable error message (e.g., "Content generation failed. Please try again.") for any
+   Nebius failure.
+
+### Requirement 18: Configurable Model IDs
+
+**User Story:** As a developer, I want Nebius model IDs to be configurable via environment variables, so that I can
+swap models without changing code.
+
+#### Acceptance Criteria
+
+1. THE ContentBu SHALL read the Nebius model ID for text generation from an environment variable (e.g.,
+   `NEBIUS_TEXT_MODEL`).
+2. THE ContentBu SHALL read the Nebius model ID for LLM-based review from an environment variable (e.g.,
+   `NEBIUS_REVIEW_MODEL`).
+3. IF an environment variable is not set, THE ContentBu SHALL use a documented default model ID.
+4. THE ContentBu SHALL document the available environment variables and their defaults.
+
 ## Correctness Properties
 
 The following properties are suitable for property-based testing with Hypothesis (backend, pytest). They verify
 invariants of ContentBu's own logic. LLM-dependent steps (classification, generation) are mocked to isolate the
 pipeline logic; integration tests with a small number of representative examples cover the live Nebius_Reasoner calls.
 
-### Property 1: Privacy Boundary — Personal Captures Never Reach the Idea Board
+### Property 1: Privacy Boundary — No Personal Capture Record Exists in the Database
 
-**Invariant:** No Capture classified as `personal` ever appears on the Idea_Board, in Memory, or in any Content_Post.
+**Invariant:** No Capture classified as `personal` is ever persisted to the database. The database contains Capture
+records only for Captures classified as `business_relevant`.
 
-**Property:** For any sequence of Captures submitted to a Business, every Idea on the Idea_Board, every entry in
-Memory, and every Claim in a Content_Post traces back only to Captures classified as `business_relevant`. A
-`personal`-classified Capture has no downstream presence anywhere in the pipeline.
+**Property:** For any sequence of Captures submitted to a Business with a mix of `business_relevant` and `personal`
+classifications, after processing, the database contains Capture records only for Captures classified as
+`business_relevant`. No Capture row with personal content exists. The Discarded_Counter may increment, but no personal
+content is stored.
 
-**Test approach:** Generate Captures with random classifications (`business_relevant` and `personal`). After processing,
-assert that no Idea, Memory entry, or Content_Post references any Capture classified as `personal`. This is a core
-safety property and must be verified with property-based testing.
+**Test approach:** Generate Captures with random classifications (`business_relevant` and `personal`). After
+processing, assert that every Capture record in the database corresponds to a `business_relevant`-classified Capture,
+and that no Capture row contains content from a `personal`-classified Capture. Verify that the Discarded_Counter equals
+the count of `personal`-classified Captures. This is a core safety property and must be verified with
+property-based testing.
 
-### Property 2: Source Traceability — Every Claim Maps to an Existing Source
+### Property 2: Source Traceability — Only Claims With Valid Source Capture IDs Are Retained
 
-**Invariant:** Every Claim in a Content_Post maps to an existing Source (a Capture or verified source).
+**Invariant:** The saved Content_Post contains only claims whose `source_capture_id` resolves to a real Capture in
+the Business's Memory. Claims with invalid `source_capture_id` values are dropped before saving.
 
-**Property:** For any Content_Post produced by the Generator, every Claim in that post has at least one Source, and
-every Source referenced by a Claim exists in the Business's Memory or capture store. No Claim references a Source that
-does not exist.
+**Property:** For any structured Generator output containing a mix of valid and invalid `source_capture_id` values,
+after the pipeline runs, the saved Content_Post contains only claims whose `source_capture_id` resolved to an
+existing Capture. Claims with invalid IDs are absent from the saved post.
 
-**Test approach:** Generate Content_Posts (with the Generator's LLM call mocked to produce posts with claims linked to
-source IDs). After generation, assert that every Claim's Source ID resolves to an existing Capture or verified source
-in the Business's data. This is a round-trip property: claims → sources → captures must close the loop.
+**Test approach:** Generate structured Generator outputs with claims referencing a mix of existing Capture IDs and
+non-existent IDs (with the Generator's LLM call mocked). After the pipeline runs, assert that every retained claim in
+the saved Content_Post has a `source_capture_id` that resolves to an existing Capture, and that no claim with an
+invalid `source_capture_id` is present.
 
 ### Property 3: Network Length Limit — No Post Exceeds Its Limit
 
@@ -301,29 +426,33 @@ Business.
 **Test approach:** Create two Businesses, submit Captures to each, and generate content for each. Assert that A's data
 is absent from B's queries and vice versa, for all data models.
 
-### Property 5: Source Traceability Round-Trip — Capture to Post to Source
+### Property 5: Sourced Numbers — Every Number in post_text Is Covered by a Retained Claim
 
-**Invariant:** A Content_Post can be traced back to the Captures it originated from, and every Source in the post
-resolves to a real Capture.
+**Invariant:** Every digit sequence (number) present in the final `post_text` of a saved Content_Post is covered by
+at least one retained claim.
 
-**Property:** For any Content_Post generated from an Idea, following the chain Content_Post → Sources → Captures →
-Idea → original Capture yields only Captures that exist in the Business's Memory and that were classified as
-`business_relevant`. The chain is closed: no dangling references.
+**Property:** For any saved Content_Post, every digit sequence in `post_text` appears in the text of at least one
+retained claim. A number in `post_text` not covered by any retained claim causes the post to be flagged as
+non-compliant.
 
-**Test approach:** Generate Ideas and Content_Posts from Captures (with LLM mocked). For each Content_Post, follow its
-source references back to Captures and assert every reference resolves to an existing, business-relevant Capture.
+**Test approach:** Generate Content_Posts with numbers embedded in `post_text` and numbers embedded in claim text
+(with the Generator's LLM call mocked). For each saved post, assert that every digit sequence in `post_text` is
+covered by at least one retained claim's text. When a number is uncovered, assert the post is flagged as
+non-compliant.
 
 ### Property 6: Status Transition Validity
 
-**Invariant:** Content_Post Status advances only in the order `idea` → `draft` → `approved` → `posted`; no backward or
-skipped transitions.
+**Invariant:** Idea_Status and Post_Status follow their defined state machines with no invalid transitions.
 
-**Property:** For any sequence of Status transitions applied to a Content_Post, each transition moves to the next
-state in the defined order. An attempt to skip a state or move backward is rejected.
+**Property:** For any sequence of status-update operations applied to an Idea or a Content_Post, each transition is
+valid for the corresponding state machine:
+- Idea transitions: `new` → `used`, `new` → `rejected`. No other transitions are valid.
+- Post transitions: `draft` → `approved`, `approved` → `posted`, `approved` → `draft` (on edit). No backward
+  transition from `posted`, and no skip from `draft` to `posted`.
 
-**Test approach:** Generate random sequences of status-update operations. Assert that valid forward transitions
-succeed and produce the expected state, while backward or skipped transitions are rejected and leave the Status
-unchanged.
+**Test approach:** Generate random sequences of status-update operations for both Ideas and Content_Posts. Assert that
+valid transitions succeed and produce the expected state, while invalid transitions (e.g., `used` → `new`,
+`posted` → `draft`, `draft` → `posted`) are rejected and leave the status unchanged.
 
 ### Property 7: Data Model Serialization Round-Trip
 
@@ -342,17 +471,21 @@ the backbone of the API and database layers.
 ### Privacy Boundary
 
 The privacy boundary is a core safety property of ContentBu. Every Capture is classified on arrival:
-business-relevant material enters Memory; personal material is discarded immediately and never stored, never reaches
-the Idea_Board, and never appears in a Content_Post. This boundary must be verified with property-based testing
-(Property 1) and must hold for all capture sources, not just manual captures. Later specs that add WhatsApp, browser
-extension, and MCP connector capture channels inherit this same invariant.
+business-relevant material enters Memory; personal material is never stored — its content and classification are not
+persisted. Only the Business's Discarded_Counter is incremented. Personal material never reaches the Idea_Board and
+never appears in a Content_Post. The owner is notified with the count (e.g., "1 item discarded as personal"), not the
+content. This boundary must be verified with property-based testing (Property 1) and must hold for all capture
+sources, not just manual captures. Later specs that add WhatsApp, browser extension, and MCP connector capture
+channels inherit this same invariant.
 
 ### Honesty Rules
 
-ContentBu only tells the truth. Every Claim in a Content_Post maps to an existing Source. No invented projects,
-clients, or numbers. This is enforced by the Generator (which attaches Sources to claims), the Rule_Checker (which
-validates source traceability), and verified by property-based testing (Properties 2 and 5). If a Claim cannot be
-mapped to an existing Source, the Generator excludes it from the post.
+ContentBu only tells the truth. The Generator returns structured output with `post_text` and a list of claims, each
+referencing an existing Capture by `source_capture_id`. The pipeline performs a deterministic check: claims whose
+`source_capture_id` does not resolve to a real Capture are dropped before the post is saved. Any number in `post_text`
+not covered by a retained claim flags the post as non-compliant. For this milestone, sources are Captures only. This
+is entirely deterministic — no LLM is involved in the check. It is verified by property-based testing (Properties 2
+and 5). No invented projects, clients, or numbers are permitted.
 
 ### Per-Business Data Isolation
 
@@ -368,6 +501,8 @@ documentation.
 
 ### Hard Rules per Business
 
-Hard Rules are defined in the Style_Pack and enforced by the Rule_Checker on every Content_Post. For ContaBu: no
-personalized tax advice, and every number cites its Source. The Rule_Checker flags non-compliant posts and reports
-which Hard_Rule was violated. A post with unresolved violations is not presented as compliant.
+Hard Rules are defined in the Style_Pack and enforced on every Content_Post in two categories. Deterministic rules —
+the network length limit and sourced-number coverage — are checked in code by the Rule_Checker and are blocking: a
+post failing a deterministic check is flagged as non-compliant. Advisory rules requiring human judgment — such as
+"no personalized tax advice" for ContaBu — are checked by the LLM_Reviewer and are non-blocking: the flag and reason are
+attached to the post, and the owner decides whether to edit or approve.
