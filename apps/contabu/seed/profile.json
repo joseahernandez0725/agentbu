@@ -1,0 +1,41 @@
+{
+  "style_pack": "contabu",
+  "profile": {
+    "name": "ContaBu",
+    "description": "AI-assisted bookkeeping software built for bookkeepers who serve small businesses in the United States, many of them run by immigrant owners in construction, cleaning and restaurants. The bookkeeper reviews and edits everything; the AI categorizes transactions and explains the numbers in English or Spanish.",
+    "audience": [
+      "Independent bookkeepers and small bookkeeping offices in the US",
+      "Small-business owners in construction, cleaning and restaurants, many of them Spanish-speaking immigrants",
+      "Self-employed contractors who file a Schedule C"
+    ],
+    "topics": [
+      "Federal and California tax deadlines (quarterly estimated taxes, 1099-NEC, payroll filings)",
+      "IRS and state rule changes that affect small businesses",
+      "Bookkeeping basics: separating personal and business money, keeping receipts, monthly reconciliation",
+      "Reading a profit and loss statement",
+      "Common categorization mistakes and how to avoid them",
+      "Industry-specific bookkeeping for construction, cleaning and restaurants",
+      "Working with a bookkeeper: what to send, when, and why"
+    ],
+    "trusted_sources": [
+      "irs.gov",
+      "IRS Newsroom",
+      "ftb.ca.gov (California Franchise Tax Board)",
+      "cdtfa.ca.gov (California sales and use tax)",
+      "edd.ca.gov (California payroll taxes)",
+      "sba.gov"
+    ],
+    "voice_samples": [
+      "Most bookkeeping problems I see don't start with taxes. They start with one bank account.\n\nWhen personal and business money live together, every month turns into detective work: Was that Home Depot charge for a job or for the house? Was that Zelle a client payment or a loan from your cousin?\n\nThe fix is boring and it works: open a separate business account, run every business dollar through it, and pay yourself from it on purpose.\n\nYour bookkeeper will thank you. Your future self at tax time will thank you more.",
+      "\"Tengo los recibos, están en la camioneta.\"\n\nLo escuchamos seguido, y lo entendemos: cuando estás trabajando todo el día, guardar papelitos es lo último en la lista.\n\nPero un gasto sin recibo es un gasto que cuesta defender. Un hábito simple: tómale foto al recibo en el momento, antes de guardarlo en el bolsillo. Diez segundos hoy te ahorran horas buscando después.\n\nNo necesitas un sistema perfecto. Necesitas uno que uses.",
+      "Your P&L answers one question: did the business make money this month?\n\nTop line: what came in.\nMiddle: what it cost to do the work.\nBottom line: what's left.\n\nIf you only read one report a month, read this one.",
+      "Lo que tu contador necesita cada mes:\n\n- Estados de cuenta del banco y tarjetas\n- Fotos de recibos\n- Facturas que mandaste\n- Cualquier préstamo o compra grande\n\nMándalo junto, una vez al mes. Así no hay sorpresas en abril."
+    ],
+    "hard_rules": [
+      "No personalized tax advice: explain the rule and tell readers to check their own case with a tax professional",
+      "Every number, date and amount must come from a source the owner captured",
+      "Educate, don't sell: at most one soft mention of ContaBu per post",
+      "Plain language: no jargon without a one-line explanation"
+    ]
+  }
+}

@@ -119,7 +119,8 @@ with a record of where it came from and when.
 ### Requirement 3: Capture Classification
 
 **User Story:** As a business owner, I want ContentBu to separate my business research from my personal browsing, so
-that only business-relevant material reaches my idea board and my personal content is never stored.
+that only business-relevant material reaches my idea board and my personal content is never stored, with the option to
+override a personal classification when I confirm a capture is for my business.
 
 #### Acceptance Criteria
 
@@ -132,6 +133,13 @@ that only business-relevant material reaches my idea board and my personal conte
    Business's Memory and proceed to idea generation.
 4. WHEN a Capture is classified as `personal`, THE ContentBu SHALL notify the owner with the current Discarded_Counter
    count (e.g., "1 item discarded as personal"), displaying only the count and not the content.
+5. IF a manual Capture is classified as `personal` and the owner resubmits with `owner_override` set to `true`, THEN
+   THE ContentBu SHALL skip the Classifier and store the Capture directly as `business_relevant` with explicit owner
+   consent, and SHALL proceed to idea generation.
+6. THE owner override SHALL be available for manual captures only. Passive capture sources added in later specs SHALL
+   NOT provide an override option.
+7. WHEN an owner override is applied, THE Discarded_Counter SHALL still reflect the original `personal` classification,
+   and the Capture SHALL be stored as `business_relevant`.
 
 ### Requirement 4: Per-Business Memory
 
@@ -376,18 +384,23 @@ pipeline logic; integration tests with a small number of representative examples
 
 ### Property 1: Privacy Boundary — No Personal Capture Record Exists in the Database
 
-**Invariant:** No Capture classified as `personal` is ever persisted to the database. The database contains Capture
-records only for Captures classified as `business_relevant`.
+**Invariant:** No Capture classified as `personal` is ever persisted to the database unless the owner explicitly
+overrides with `owner_override=true` (manual captures only). The database contains Capture records only for Captures
+classified as `business_relevant` or overridden to `business_relevant` by explicit owner consent.
 
-**Property:** For any sequence of Captures submitted to a Business with a mix of `business_relevant` and `personal`
-classifications, after processing, the database contains Capture records only for Captures classified as
-`business_relevant`. No Capture row with personal content exists. The Discarded_Counter may increment, but no personal
-content is stored.
+**Property:** For any sequence of manual Captures submitted to a Business with a mix of `business_relevant` and
+`personal` classifications, some with `owner_override=true` and some without, after processing, the database contains
+Capture records only for Captures classified as `business_relevant` or personal Captures with `owner_override=true`.
+No Capture row with personal content exists unless `owner_override` was explicitly `true`. The Discarded_Counter
+equals the count of all `personal`-classified Captures (including those later overridden).
 
-**Test approach:** Generate Captures with random classifications (`business_relevant` and `personal`). After
-processing, assert that every Capture record in the database corresponds to a `business_relevant`-classified Capture,
-and that no Capture row contains content from a `personal`-classified Capture. Verify that the Discarded_Counter equals
-the count of `personal`-classified Captures. This is a core safety property and must be verified with
+**Test approach:** Generate Captures with random classifications (`business_relevant` and `personal`) and random
+`owner_override` flags. After processing, assert that every Capture record in the database corresponds to either a
+`business_relevant`-classified Capture or a `personal`-classified Capture with `owner_override=true`. Assert that no
+Capture row contains content from a `personal`-classified Capture submitted without override. Verify that the
+Discarded_Counter equals the count of all `personal`-classified Captures (including overridden ones). The property
+tests both paths: the normal path (personal, no override → not stored) and the override path (personal +
+`owner_override=true` → stored as `business_relevant`). This is a core safety property and must be verified with
 property-based testing.
 
 ### Property 2: Source Traceability — Only Claims With Valid Source Capture IDs Are Retained
