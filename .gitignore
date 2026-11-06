@@ -1,0 +1,47 @@
+# Secrets: the repo will be public. Keys live only in environment variables.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+service-account*.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.hypothesis/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Node / web
+node_modules/
+dist/
+build/
+.vite/
+coverage/
+*.tsbuildinfo
+
+# Local data and generated media
+*.db
+*.sqlite
+*.sqlite3
+/data/
+/media/
+/renders/
+*.onnx
+*.bin
+
+# Logs and OS / editor files
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+
+# Note: /.kiro must NOT be ignored (hackathon rule).
