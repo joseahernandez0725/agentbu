@@ -13,7 +13,7 @@ calls.
 ## Tasks
 
 - [ ] 1. Project setup and configuration
-  - [ ] 1.1 Initialize backend project structure and dependencies
+  - [x] 1.1 Initialize backend project structure and dependencies
     - Create `skeleton/backend/` with `pyproject.toml` targeting Python 3.14
     - Add dependencies: FastAPI, SQLAlchemy 2, alembic, asyncpg, pydantic, pydantic-settings, openai SDK, jinja2,
       pytest, pytest-asyncio, hypothesis, httpx
@@ -34,6 +34,8 @@ calls.
     - Encode verified per-model costs: `nemotron-3-super-120b-a12b` → input $0.30/1M, output $0.90/1M;
       `Nemotron-3_5-Lightning` → input $0.06/1M, output $0.24/1M
     - Also read an optional `.env` file in `skeleton/backend/`; real environment variables override it
+    - Add optional `TEST_DATABASE_URL` to Settings and change `conftest.py` to read it through Settings, so tests
+      find the test DB from `.env` too; when it is missing, skip with the reason "TEST_DATABASE_URL not set"
     - Document all env vars and defaults in Settings docstring and `skeleton/backend/README.md`
     - _Requirements: 18.1, 18.2, 18.3, 18.4_
 
