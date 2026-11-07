@@ -1,0 +1,21 @@
+{#-
+Classification prompt (professional-services).
+Variables (all required, StrictUndefined):
+  topics    list[str]  Business topics (relevance is judged against these).
+  audience  list[str]  Business audience.
+  content   str        The captured content to classify.
+-#}
+Decide whether the captured content is relevant to this business or personal.
+
+Business topics:
+{% for t in topics %}- {{ t }}
+{% endfor %}
+Business audience:
+{% for a in audience %}- {{ a }}
+{% endfor %}
+Content:
+{{ content }}
+
+"business_relevant" means useful for educating the audience on the topics above. "personal" means anything else (private life, entertainment, shopping, unrelated browsing).
+
+Respond only with JSON: {"classification": "business_relevant" | "personal"}

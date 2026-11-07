@@ -1,0 +1,19 @@
+{#-
+Review prompt (professional-services).
+Variables (all required, StrictUndefined):
+  post_text       str                Post to review.
+  advisory_rules  list[AdvisoryRule] Rules to evaluate (slug, description, prompt_instruction).
+-#}
+Review the post below against each rule. This review is advisory only.
+
+Post:
+{{ post_text }}
+
+Rules:
+{% for r in advisory_rules %}
+- {{ r.slug }}: {{ r.description }} {{ r.prompt_instruction }}
+{% endfor %}
+
+For every rule, say whether the post violates it and give a short reason.
+
+Respond only with JSON: {"flags": [{"rule": "<rule slug>", "flagged": true | false, "reason": "..."}]}

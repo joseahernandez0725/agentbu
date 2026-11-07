@@ -169,6 +169,15 @@ class MemoryRepository:
             raise
         return business, prof, created
 
+    async def get_style_pack_slug(self, business_id: UUID) -> str:
+        """The industry slug in ``businesses.style_pack``; NotFoundError if absent."""
+        slug = await self._session.scalar(
+            select(Business.style_pack).where(Business.id == business_id)
+        )
+        if slug is None:
+            raise NotFoundError(f"business not found: {business_id}")
+        return slug
+
     # -- captures ----------------------------------------------------------
 
     async def add_capture(self, business_id: UUID, capture: CaptureInput) -> Capture:

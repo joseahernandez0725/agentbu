@@ -128,8 +128,8 @@ calls.
     - Unit test: load the file twice against the test DB and assert one business, one profile, fields match
     - _Requirements: 1.1, 1.2, 1.3, 1.4_
 
-- [ ] 3. Style pack system
-  - [ ] 3.1 Define StylePack protocol and supporting types
+- [x] 3. Style pack system
+  - [x] 3.1 Define StylePack protocol and supporting types
     - Define `StylePack` Protocol: `slug`, `network(slug)`, `networks()`, `deterministic_checks` property,
       `advisory_rules` property, prompt templates (`generation_prompt`, `idea_prompt`,
       `classification_prompt`, `review_prompt` as Jinja2 `PromptTemplate`)
@@ -138,7 +138,7 @@ calls.
       `CheckResult` dataclass (check_slug, passed, reason)
     - _Requirements: 7.1, 9.3, 10.1, 10.3_
 
-  - [ ] 3.2 Implement professional-services style pack
+  - [x] 3.2 Implement professional-services style pack
     - Create `apps/professional-services/style/` with the industry's pack: slug `professional-services`
     - Networks: `x` (max_length=280), `linkedin` (max_length=3000)
     - Deterministic checks configured: `LengthLimitCheck`, `NumberCoverageCheck`
@@ -148,7 +148,7 @@ calls.
     - Hard rules: no personalized tax advice; every number cites its source
     - _Requirements: 9.4, 10.3_
 
-  - [ ] 3.3 Implement Style Pack Loader
+  - [x] 3.3 Implement Style Pack Loader
     - Create loader that reads the `style_pack` industry slug from the `businesses` table and returns the
       corresponding `StylePack` instance
     - Discover packs by industry folder: slug `<industry>` resolves to `apps/<industry>/style/`; the loader knows no
@@ -158,20 +158,20 @@ calls.
     - No global `ACTIVE_STYLE_PACK` env var — selection is per-business via the database column
     - _Requirements: 7.1, 13.1_
 
-- [ ] 4. Pure domain logic and rule checks
-  - [ ] 4.1 Implement claim resolution function
+- [x] 4. Pure domain logic and rule checks
+  - [x] 4.1 Implement claim resolution function
     - Implement `resolve_claims(raw_claims, valid_capture_ids) -> (retained, dropped)` as a pure function
     - Parse each `source_capture_id` string to UUID; drop on parse failure (ValueError, AttributeError)
     - Partition into retained (UUID in valid_capture_ids) and dropped (not in set or unparseable)
     - Return `RetainedClaim` instances for retained, raw `RawClaim` for dropped
     - _Requirements: 8.1, 8.2_
 
-  - [ ] 4.2 Implement LengthLimitCheck
+  - [x] 4.2 Implement LengthLimitCheck
     - Implement `LengthLimitCheck` as a `DeterministicCheck`: `len(post_text) <= network.max_length`
     - Return `CheckResult` with passed/failed and human-readable reason on failure
     - _Requirements: 9.1, 9.2, 10.1_
 
-  - [ ] 4.3 Implement NumberCoverageCheck
+  - [x] 4.3 Implement NumberCoverageCheck
     - Implement `NumberCoverageCheck` as a `DeterministicCheck`: extract digit sequences from `post_text`
       with `re.findall(r"\d+", post_text)`, extract covered numbers from all retained claims' text,
       compute uncovered set
@@ -179,14 +179,14 @@ calls.
     - A number is "covered" iff it appears verbatim in at least one retained claim's text
     - _Requirements: 8.3, 10.1_
 
-  - [ ] 4.4 Implement RuleChecker aggregator
+  - [x] 4.4 Implement RuleChecker aggregator
     - Implement `RuleChecker` that runs a list of `DeterministicCheck`s supplied by the style pack
     - Return `DeterministicReport` (`compliant: bool`, `failures: list[CheckResult]`) — compliant iff all
       checks pass
     - Pure, deterministic, synchronous — no Nebius, no DB
     - _Requirements: 7.5, 10.1, 10.2_
 
-  - [ ] 4.5 Write property test for network length limit
+  - [x] 4.5 Write property test for network length limit
     - **Property 3: Network Length Limit — No Post Exceeds Its Limit**
     - **Validates: Requirements 7.3, 9.1, 9.2, 10.1**
     - Generate `post_text` of random length and networks with random `max_length` via Hypothesis
@@ -195,7 +195,7 @@ calls.
     - No Nebius, no DB needed — pure function test
     - Tag: `# Feature: skeleton-core, Property 3: Network Length Limit`
 
-  - [ ] 4.6 Write property test for sourced numbers
+  - [x] 4.6 Write property test for sourced numbers
     - **Property 5: Sourced Numbers — Every Number in post_text Is Covered**
     - **Validates: Requirements 8.3, 10.1**
     - Generate `post_text` and claims with random digit sequences via Hypothesis (numbers only in claims,

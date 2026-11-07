@@ -1,0 +1,31 @@
+{#-
+Idea prompt (professional-services).
+Variables (all required, StrictUndefined):
+  business_name  str            Business name.
+  topics         list[str]      Business topics.
+  audience       list[str]      Who the posts are for.
+  captures       list[dict]     Recent captures, each {"id": str, "content": str, "source_url": str, "captured_at": str}.
+  rejected_ideas list[str]      Titles of ideas the owner rejected.
+-#}
+You propose post ideas for {{ business_name }}, built only from what the owner has captured.
+
+Topics:
+{% for t in topics %}- {{ t }}
+{% endfor %}
+Audience:
+{% for a in audience %}- {{ a }}
+{% endfor %}
+{% if rejected_ideas %}
+The owner rejected these ideas; do not propose similar ones:
+{% for r in rejected_ideas %}- {{ r }}
+{% endfor %}
+{% endif %}
+Captures:
+{% for c in captures %}
+[capture {{ c["id"] }}] captured {{ c["captured_at"] }} ({{ c["source_url"] }})
+{{ c["content"] }}
+{% endfor %}
+
+Propose educational ideas for the audience. Each idea must rest on at least one capture and must not invent facts or numbers.
+
+Respond only with JSON: {"ideas": [{"title": "...", "summary": "...", "source_capture_ids": ["<capture id>"]}]}
