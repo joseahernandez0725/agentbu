@@ -1,0 +1,79 @@
+"""Nebius-backed ``Generator`` (task 5.5, Requirements 5.2, 7.1-7.4, 8.1).
+
+Like ``NebiusClassifier``, the ``business_id`` needed for call logging is bound at
+construction (one instance per business/request). The style pack arrives per call,
+as the ``Generator`` Protocol defines.
+
+Honesty: every capture's real id is placed in the prompt so claims can cite it.
+Claim ids are returned verbatim; resolution happens later in the pipeline.
+``CaptureOut`` carries no source URL, so an empty string is passed for it rather
+than inventing one.
+
+Client errors propagate unchanged. Owner content is only placed in the prompt;
+it is never logged here.
+"""
+
+from __future__ import annotations
+
+from uuid import UUID
+
+from contentbu.components.nebius import NebiusClient
+from contentbu.config import Settings
+from contentbu.schemas import (
+    BusinessProfileOut,
+    CaptureOut,
+    GenerationMemory,
+    IdeaOut,
+    RawPost,
+)
+from contentbu.style.types import Network, StylePack
+
+GENERATION_PURPOSE = "generation"
+
+
+class NebiusGenerator:
+    def __init__(self, client: NebiusClient, settings: Settings, *, business_id: UUID) -> None:
+        self._client = client
+        self._model_id = settings.NEBIUS_TEXT_MODEL
+        self._business_id = business_id
+
+    async def generate(
+        self,
+        idea: IdeaOut,
+        captures: list[CaptureOut],
+        profile: BusinessProfileOut,
+        memory: GenerationMemory,
+        network: Network,
+        style_pack: StylePack,
+    ) -> RawPost:
+        # Industry rules first, then the business's own; duplicates dropped.
+        hard_rules = list(dict.fromkeys([*getattr(style_pack, "hard_rules", ()), *profile.hard_rules]))
+        prompt = style_pack.generation_prompt.render(
+            business_name=profile.name,
+            description=profile.description or "",
+            audience=list(profile.audience),
+            voice_samples=list(profile.voice_samples),
+            owner_edits=[
+                {"original": e.previous_text, "edited": e.new_text} for e in memory.owner_edits
+            ],
+            rejected_ideas=list(memory.rejected_ideas),
+            idea_title=idea.concept,
+            idea_summary="",
+            captures=[
+                {"id": str(c.id), "content": c.content, "source_url": ""} for c in captures
+            ],
+            network_name=network.display_name,
+            max_length=network.max_length,
+            hard_rules=hard_rules,
+        )
+        response = await self._client.complete(
+            messages=[{"role": "user", "content": prompt}],
+            response_schema=RawPost,
+            model_id=self._model_id,
+            purpose=GENERATION_PURPOSE,
+            business_id=self._business_id,
+        )
+        return response.parsed
+
+
+__all__ = ["GENERATION_PURPOSE", "NebiusGenerator"]

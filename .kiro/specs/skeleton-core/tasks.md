@@ -210,8 +210,8 @@ calls.
     - Test NumberCoverageCheck with no numbers, all covered, partially uncovered, edge cases
     - _Requirements: 8.1, 8.2, 8.3, 9.1, 9.2_
 
-- [ ] 5. Nebius client and domain components
-  - [ ] 5.1 Implement NebiusClient wrapper
+- [x] 5. Nebius client and domain components
+  - [x] 5.1 Implement NebiusClient wrapper
     - Create `NebiusClient` using the `openai` SDK async client with custom `base_url` from Settings
     - Implement `complete(messages, response_schema, model_id, purpose, business_id) -> NebiusResponse`
     - Use `response_format={"type":"json_schema","json_schema":{...}}` for structured output,
@@ -224,7 +224,7 @@ calls.
       write `Nebius_Call_Log` row scoped to business via repository
     - _Requirements: 16.1, 16.2, 17.1, 17.2, 17.3_
 
-  - [ ] 5.2 Define domain component protocols
+  - [x] 5.2 Define domain component protocols
     - Define `Classifier` Protocol: `async classify(content, business_context) -> Classification`
     - Define `Generator` Protocol: `async generate(idea, captures, profile, memory, network,
       style_pack) -> RawPost`
@@ -234,7 +234,7 @@ calls.
       `Classification` (business_relevant | personal) types
     - _Requirements: 3.1, 7.1, 7.2, 10.3_
 
-  - [ ] 5.3 Implement fake components for testing
+  - [x] 5.3 Implement fake components for testing
     - `FakeClassifier`: returns predetermined classification from a queue/strategy — no Nebius, no I/O
     - `FakeGenerator`: returns canned `RawPost` values (with configurable `source_capture_id`s, possibly
       malformed); records received payload as a spy for Property 8
@@ -244,14 +244,14 @@ calls.
       once then succeeds for single-retry-then-success edge case
     - _Requirements: 3.1, 7.1, 10.3, 17.1, 17.2, 17.3_
 
-  - [ ] 5.4 Implement NebiusClassifier
+  - [x] 5.4 Implement NebiusClassifier
     - Implement `NebiusClassifier` using `NebiusClient` with `NEBIUS_FAST_MODEL`
     - Send capture content + business context (topics/audience) with structured output
       `{ "classification": "business_relevant" | "personal" }`
     - Use the style pack's `classification_prompt` template
     - _Requirements: 3.1, 3.3_
 
-  - [ ] 5.5 Implement NebiusGenerator
+  - [x] 5.5 Implement NebiusGenerator
     - Implement `NebiusGenerator` using `NebiusClient` with `NEBIUS_TEXT_MODEL`
     - Assemble prompt from idea, captures, profile (voice samples, trusted sources), memory (owner edits,
       rejected ideas), network, and style pack's `generation_prompt` template
@@ -259,7 +259,7 @@ calls.
     - Parse into `RawPost` Pydantic model
     - _Requirements: 5.2, 7.1, 7.2, 7.3, 7.4, 8.1_
 
-  - [ ] 5.6 Implement NebiusLLMReviewer
+  - [x] 5.6 Implement NebiusLLMReviewer
     - Implement `NebiusLLMReviewer` using `NebiusClient` with `NEBIUS_REVIEW_MODEL`
     - Evaluate style pack's `advisory_rules` against `post_text` using the `review_prompt` template
     - Force structured output: `{ "flags": [{ "rule": str, "flagged": bool, "reason": str }] }`
