@@ -43,6 +43,54 @@
         "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
         "timestamp": 1794083021425
       }
+    ],
+    "2.1 Define SQLAlchemy 2 ORM models for all entities": [
+      {
+        "executionId": "66a79d25-a35e-46c4-b1d6-21cca0c142d0",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794083355164
+      },
+      {
+        "executionId": "66a79d25-a35e-46c4-b1d6-21cca0c142d0",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794083465473
+      }
+    ],
+    "2.2 Set up Alembic with async engine and create initial migration": [
+      {
+        "executionId": "66a79d25-a35e-46c4-b1d6-21cca0c142d0",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794083471138
+      },
+      {
+        "executionId": "66a79d25-a35e-46c4-b1d6-21cca0c142d0",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794083909707
+      }
+    ],
+    "2.3 Implement MemoryRepository with business-scoped queries": [
+      {
+        "executionId": "66a79d25-a35e-46c4-b1d6-21cca0c142d0",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794083913360
+      },
+      {
+        "executionId": "66a79d25-a35e-46c4-b1d6-21cca0c142d0",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794084145999
+      }
+    ],
+    "2.4 Define Pydantic v2 API schemas for all data models": [
+      {
+        "executionId": "66a79d25-a35e-46c4-b1d6-21cca0c142d0",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794084148379
+      },
+      {
+        "executionId": "66a79d25-a35e-46c4-b1d6-21cca0c142d0",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794084228513
+      }
     ]
   }
 }

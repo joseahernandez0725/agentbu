@@ -43,3 +43,22 @@ pytest
 ```
 
 Unit tests do not depend on `.env`. Database tests need `TEST_DATABASE_URL` (environment or `.env`).
+
+## Migrations (Alembic)
+
+Config is `alembic.ini` (script location `alembic/`). `alembic/env.py` uses the async engine (`asyncpg`) and
+`Base.metadata` from `contentbu.models`. It only reads database URLs, so `NEBIUS_API_KEY` is not needed.
+Run from this folder (`skeleton/backend/`).
+
+URL resolution, first match wins: `-x url=...`, `-x db=test` (`TEST_DATABASE_URL`), `ALEMBIC_DATABASE_URL`, `DATABASE_URL`.
+
+```
+alembic upgrade head                  # apply to DATABASE_URL (canonical way to change the schema)
+alembic -x db=test upgrade head       # apply to TEST_DATABASE_URL
+alembic -x db=test downgrade base     # drop everything
+alembic -x db=test check              # fail if models drift from the migrations
+alembic -x db=test revision --autogenerate -m "message"   # new migration; review it by hand
+alembic upgrade head --sql            # print SQL without connecting
+```
+
+The initial migration is `alembic/versions/0001_initial.py`.

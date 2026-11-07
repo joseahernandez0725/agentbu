@@ -48,7 +48,7 @@ calls.
     - _Requirements: 15.1, 15.5_
 
 - [ ] 2. Database layer
-  - [ ] 2.1 Define SQLAlchemy 2 ORM models for all entities
+  - [x] 2.1 Define SQLAlchemy 2 ORM models for all entities
     - Create models for: `businesses` (with `style_pack` VARCHAR NOT NULL column holding the industry slug), `business_profiles`
       (1:1 with business, JSONB for audience/topics/trusted_sources/voice_samples/hard_rules),
       `discarded_counters` (1:1, count default 0), `captures` (source_type, content, classification with
@@ -62,13 +62,13 @@ calls.
       indexed `business_id` FKs on all business-scoped tables
     - _Requirements: 1.1, 1.2, 2.1, 2.2, 4.1, 4.2, 13.1_
 
-  - [ ] 2.2 Set up Alembic with async engine and create initial migration
+  - [x] 2.2 Set up Alembic with async engine and create initial migration
     - Configure `alembic.ini` at `skeleton/backend/` with script location `skeleton/backend/alembic/`
     - Configure migration env with `async_engine_from_config` for async stack consistency with the app
     - Create `0001_initial` migration with all tables, indexes, and CHECK constraints
     - _Requirements: 13.5_
 
-  - [ ] 2.3 Implement MemoryRepository with business-scoped queries
+  - [x] 2.3 Implement MemoryRepository with business-scoped queries
     - Implement async repository methods: `add_capture`, `list_captures`, `get_capture_ids`,
       `increment_discarded`, `add_idea`, `list_ideas` (with optional status filter), `update_idea_status`,
       `save_post` (with claims and advisory_flags in a single transaction), `add_owner_edit`,
@@ -78,7 +78,7 @@ calls.
     - `get_capture_ids` returns `set[UUID]` for the claim resolver to validate `source_capture_id` values
     - _Requirements: 2.4, 2.5, 4.1, 4.3, 4.4, 13.1_
 
-  - [ ] 2.4 Define Pydantic v2 API schemas for all data models
+  - [x] 2.4 Define Pydantic v2 API schemas for all data models
     - Create request/response schemas: `BusinessOut`, `BusinessProfileOut`/`UpdateProfileIn`,
       `CaptureSubmitIn` (content, owner_override), `CaptureSubmitOut` (discarded_count + override_available,
       or IdeaOut), `IdeaOut`, `ContentPostOut` (with nested `ClaimOut` and `AdvisoryFlagOut`), `EditPostIn`,
