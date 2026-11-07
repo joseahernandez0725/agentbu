@@ -1,7 +1,8 @@
 """Shared pytest fixtures and configuration for ContentBu backend tests.
 
-The test database connection is configured via the ``TEST_DATABASE_URL``
-environment variable (a separate database that tests are free to wipe).
+The test database connection is configured via ``TEST_DATABASE_URL`` (read
+through ``contentbu.config``, so it may come from the environment or ``.env``;
+a separate database that tests are free to wipe).
 Fixtures use SQLAlchemy 2.0 async with ``asyncpg`` and are structured so
 that future tasks can extend them with model metadata and table
 creation/teardown.
@@ -18,6 +19,8 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
+
+from contentbu.config import DatabaseTestSettings
 
 # ---------------------------------------------------------------------------
 # Hypothesis settings — at least 100 examples for property-based tests
@@ -42,10 +45,10 @@ settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "dev"))
 # ---------------------------------------------------------------------------
 
 def _get_test_database_url() -> str:
-    """Return ``TEST_DATABASE_URL`` or skip the test if it is not set."""
-    url = os.environ.get("TEST_DATABASE_URL")
+    """Return ``TEST_DATABASE_URL`` (env or ``.env``) or skip if it is not set."""
+    url = DatabaseTestSettings().TEST_DATABASE_URL
     if not url:
-        pytest.skip("TEST_DATABASE_URL environment variable not set")
+        pytest.skip("TEST_DATABASE_URL not set")
     return url
 
 

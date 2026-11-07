@@ -1,6 +1,101 @@
 """Application configuration (Settings).
 
-This module is a placeholder — the full ``Settings`` implementation is added
-in task 1.2.  It will use ``pydantic-settings`` to read environment variables
-with documented defaults (see ``.env.example`` for the variable list).
+Settings are read from environment variables. An optional ``.env`` file in
+``skeleton/backend/`` is also read (resolved relative to this package, not the
+current working directory). Real environment variables override ``.env``.
+Secrets (API keys, database passwords) live only in the environment or in the
+gitignored ``.env``; never commit them.
+
+Environment variables
+---------------------
+=====================  ========  ==========================================================
+Variable               Required  Default / meaning
+=====================  ========  ==========================================================
+DATABASE_URL           yes       SQLAlchemy async URL, e.g. ``postgresql+asyncpg://...``
+TEST_DATABASE_URL      no        Separate database that tests may wipe. Tests skip without it.
+NEBIUS_API_KEY         yes       Nebius Token Factory API key.
+NEBIUS_BASE_URL        no        ``https://api.tokenfactory.nebius.com/v1/``
+NEBIUS_TEXT_MODEL      no        ``nvidia/nemotron-3-super-120b-a12b`` (text generation)
+NEBIUS_FAST_MODEL      no        ``nvidia/Nemotron-3_5-Lightning`` (classification, ideas)
+NEBIUS_REVIEW_MODEL    no        Same as ``NEBIUS_FAST_MODEL`` (LLM advisory review)
+NEBIUS_TIMEOUT_S       no        ``30`` (per-call timeout, seconds)
+NEBIUS_MODEL_RATES     no        JSON map ``model_id -> {input_per_1k, output_per_1k}`` in USD
+                                 per 1K tokens, used for cost estimation. Default:
+                                 super-120b: 0.0003 in / 0.0009 out ($0.30 / $0.90 per 1M);
+                                 Lightning: 0.00006 in / 0.00024 out ($0.06 / $0.24 per 1M).
+=====================  ========  ==========================================================
+
+The style pack is per business (``businesses.style_pack``); there is no global
+style-pack variable.
 """
+
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import BaseModel, Field, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# contentbu/config.py -> contentbu/ -> skeleton/backend/
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+ENV_FILE = BACKEND_DIR / ".env"
+
+
+class ModelRate(BaseModel):
+    """Cost of a model in USD per 1K tokens."""
+
+    input_per_1k: float = Field(ge=0)
+    output_per_1k: float = Field(ge=0)
+
+
+DEFAULT_TEXT_MODEL = "nvidia/nemotron-3-super-120b-a12b"
+DEFAULT_FAST_MODEL = "nvidia/Nemotron-3_5-Lightning"
+
+DEFAULT_MODEL_RATES: dict[str, ModelRate] = {
+    DEFAULT_TEXT_MODEL: ModelRate(input_per_1k=0.0003, output_per_1k=0.0009),
+    DEFAULT_FAST_MODEL: ModelRate(input_per_1k=0.00006, output_per_1k=0.00024),
+}
+
+
+class DatabaseTestSettings(BaseSettings):
+    """Minimal settings that only need the test database URL.
+
+    Lets ``conftest.py`` find ``TEST_DATABASE_URL`` (env or ``.env``) without
+    requiring the full set of required variables.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=ENV_FILE,
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    TEST_DATABASE_URL: str | None = None
+
+
+class Settings(DatabaseTestSettings):
+    """ContentBu settings. See the module docstring for all variables and defaults."""
+
+    DATABASE_URL: str
+    NEBIUS_API_KEY: str
+    NEBIUS_BASE_URL: str = "https://api.tokenfactory.nebius.com/v1/"
+    NEBIUS_TEXT_MODEL: str = DEFAULT_TEXT_MODEL
+    NEBIUS_FAST_MODEL: str = DEFAULT_FAST_MODEL
+    NEBIUS_REVIEW_MODEL: str | None = None  # falls back to NEBIUS_FAST_MODEL
+    NEBIUS_TIMEOUT_S: float = Field(default=30, gt=0)
+    NEBIUS_MODEL_RATES: dict[str, ModelRate] = Field(
+        default_factory=lambda: dict(DEFAULT_MODEL_RATES)
+    )
+
+    @model_validator(mode="after")
+    def _review_defaults_to_fast(self) -> Settings:
+        if not self.NEBIUS_REVIEW_MODEL:
+            self.NEBIUS_REVIEW_MODEL = self.NEBIUS_FAST_MODEL
+        return self
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return the process-wide Settings instance."""
+    return Settings()  # type: ignore[call-arg]

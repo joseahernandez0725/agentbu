@@ -12,7 +12,7 @@ calls.
 
 ## Tasks
 
-- [ ] 1. Project setup and configuration
+- [x] 1. Project setup and configuration
   - [x] 1.1 Initialize backend project structure and dependencies
     - Create `skeleton/backend/` with `pyproject.toml` targeting Python 3.14
     - Add dependencies: FastAPI, SQLAlchemy 2, alembic, asyncpg, pydantic, pydantic-settings, openai SDK, jinja2,
@@ -24,7 +24,7 @@ calls.
     - Create `conftest.py` with async DB session fixtures pointing to `TEST_DATABASE_URL`
     - _Requirements: 13.1, 13.5, 18.4_
 
-  - [ ] 1.2 Implement Settings configuration with environment variables
+  - [x] 1.2 Implement Settings configuration with environment variables
     - Create `pydantic-settings` `Settings` class reading: `DATABASE_URL` (required),
       `NEBIUS_API_KEY` (required), `NEBIUS_BASE_URL` (default `https://api.tokenfactory.nebius.com/v1/`),
       `NEBIUS_TEXT_MODEL` (default `nvidia/nemotron-3-super-120b-a12b`),
@@ -39,7 +39,7 @@ calls.
     - Document all env vars and defaults in Settings docstring and `skeleton/backend/README.md`
     - _Requirements: 18.1, 18.2, 18.3, 18.4_
 
-  - [ ] 1.3 Initialize web project structure and dependencies
+  - [x] 1.3 Initialize web project structure and dependencies
     - Create `skeleton/web/` with Vite + React + TypeScript
     - Configure PWA: manifest.json, service worker registration, installability meta tags for iOS and Android
     - Add dependencies: react-router, API client (fetch wrapper or tanstack-query), vitest, fast-check,
