@@ -11,7 +11,8 @@ The core safety properties of ContentBu must be verified with property-based tes
 
 - **Nothing classified as personal ever reaches the idea board.** Every capture is classified
   business-relevant → memory; personal → discarded. The boundary must hold.
-- **Every Master of the Fixes promotional post contains the CSLB license number.** California law; a hard rule per business.
+- **Every construction promotional post contains the business's license number.** CSLB in California; the industry
+  defines the rule and the business supplies the number.
 - **No post exceeds its network's length limit.** Each network's format/length constraints are respected.
 - **Every claim in a post maps to an existing source.** No invented projects, clients or numbers.
 
@@ -19,6 +20,7 @@ The core safety properties of ContentBu must be verified with property-based tes
 
 - **Run tests on save.**
 - **EN/ES strings check.** Bilingual content must have both languages where required.
+- **New industry:** creating `apps/<industry>/style/` generates that industry's tests and sample content.
 
 ## Tooling
 

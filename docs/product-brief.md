@@ -1,31 +1,32 @@
 # ContentBu — Product Brief
 
 > *Every search leaves a ghost. ContentBu turns it into content.*
+> **Your research is already your content.**
 
 **Category:** Kiroween 2026 · Skeleton Crew
 **Author:** Jose Hernandez (founder of ContaBu)
-**Status:** brief v1, Nov 6, 2026. This is the input Kiro uses to generate the steering docs and the first specs.
+**Status:** brief v2, Nov 7, 2026. Scope narrowed into phases; apps reorganized by industry. This is the input Kiro uses
+to keep the steering docs and specs in sync.
 
 ---
 
 ## 1. The problem
 
-Small-business owners research their trade every day. A contractor looks up a new building code on site. A bookkeeper
-reads an IRS update between clients. They ask ChatGPT about a permit rule. **All of that knowledge disappears into
-their browser history and chat logs.**
+Small-business owners research their trade every day. A contractor looks up a new rebate on site. A bookkeeper reads an
+IRS update between clients. They ask ChatGPT about a permit rule. **All of that knowledge disappears into their browser
+history and chat logs.**
 
 Meanwhile, their social accounts sit empty. They know that useful content grows an audience, but they have no time, they
 don't like writing, and often they don't write comfortably in English.
 
 ## 2. The idea
 
-**ContentBu is an AI ghostwriter for small businesses.** It captures what the owner *already* researches and turns it into
-**educational posts for the owner's customers**, in the owner's voice.
+**ContentBu is an AI ghostwriter for small businesses.** It captures what the owner *already* researches — in Google and in
+AI chats — and turns it into **educational posts for the owner's customers**, in the owner's voice.
 
-- The goal is **audience growth and visibility through useful content**, not ads. Educate, don't sell. The same pipeline can
-  produce promotional posts, but that is not the core.
-- **It only tells the truth.** Every post is built from material the owner captured or from sources ContentBu verified,
-  and every claim links back to its source. No invented projects, clients or numbers.
+- The goal is **audience growth and visibility through useful content**, not ads. Educate, don't sell.
+- **It only tells the truth.** Every post is built from material the owner captured, and every claim links back to its
+  source. No invented projects, clients or numbers. No AI-generated images.
 - **It learns each business.** Every capture, accepted idea, rejected idea and **edit the owner makes** goes into that
   business's memory, and that memory shapes the next generation.
 
@@ -35,13 +36,15 @@ The name: *Content* + *Bu* (Business). Said out loud, "Bu" is "Boo". The ghostwr
 
 | | Owner A: **Master of the Fixes** | Owner B: **ContaBu** |
 |---|---|---|
+| Industry (app) | `construction` | `professional-services` |
 | Business | Bilingual general contractor, Bay Area, CA | B2B AI bookkeeping software startup |
 | Owner | Andrés, on job sites all day, **iPhone**, speaks Spanish first | Jose, at a desk, **Android** + laptop |
 | Their customers | Homeowners in the Bay Area (English and Spanish) | Bookkeepers and small-business owners |
-| Where they research | Phone: Google, YouTube, ChatGPT | Laptop browser + phone |
-| Content style | **Visual**: job-site photos, before/after, short reels with voice-over, EN + ES | **Text-first**: deadlines, rule changes, explainers, data carousels |
-| Main networks | Instagram, Facebook, TikTok | LinkedIn, X |
-| Hard rules | CSLB license number on every promotional post (California law); only real projects | No personalized tax advice; every number cites its source |
+| Where they research | Phone: Google, YouTube, ChatGPT | Laptop: Google, ChatGPT, Claude |
+| What goes in | **Real job-site photos** + what Andrés researched | Links, searches and AI chats, with their sources |
+| What comes out | Photo + bilingual text (EN + ES) about that job, informative cards | Text posts and informative cards/carousels |
+| Main networks | Instagram, Facebook | LinkedIn, X |
+| Hard rules | License number on every promotional post (CSLB in California); only real projects | No personalized tax advice; every number cites its source |
 
 ## 4. How it works: the skeleton
 
@@ -51,20 +54,19 @@ The name: *Content* + *Bu* (Business). Said out loud, "Bu" is "Boo". The ghostwr
    └───────────┴──── learns from edits ◄──┘
 ```
 
-### 4.1 Capture: three sources, in priority order
-1. **What the owner researches** (passive or one-tap):
-   - **WhatsApp:** the owner forwards a link, a screenshot, a photo or a **voice note** to ContentBu's number. Works on
-     iPhone and Android with nothing to install. ⭐ Primary channel.
-   - **Browser extension** (desktop): opt-in capture of business-related searches and pages. Personal browsing is
-     filtered out *before* anything leaves the browser.
-2. **What the owner saves on purpose:**
-   - **MCP connector** for ChatGPT and Claude: "save this for content" in the middle of a chat.
-   - **Share → ContentBu** (installable PWA, Android share target) and a **voice-note button** inside the app.
-3. **What ContentBu researches on its own:** web research on the owner's topics, triggered by **how long the account has
-   gone without new material or posts**. It fills gaps; it never floods.
+### 4.1 Capture (phase 1)
+1. **What the owner researches in AI chats — MCP connector** for ChatGPT and Claude: "save this for content" in the middle
+   of a chat. It saves the research **with its sources**, not a loose draft.
+2. **What the owner researches in Google — browser extension** (desktop, Manifest V3): opt-in capture of business-related
+   searches and pages. Personal browsing is filtered out *before* anything leaves the browser.
+3. **What the owner saves by hand — the PWA:** paste a link or text, and **upload photos** (the main input for Master of
+   the Fixes; iPhone PWAs have no share target, so photos are uploaded inside the app).
 
 Every capture is classified: **business-relevant → memory; personal → discarded.** Only business information ever reaches
 the idea board.
+
+Later phases add WhatsApp (links, photos, voice notes) and self-research triggered by how long the account has gone
+without new material.
 
 ### 4.2 Memory (per business)
 Profile, audience, topics, trusted sources, voice samples, hard rules, captures, ideas used and rejected, and the owner's
@@ -72,90 +74,129 @@ edits. **"Learning" means this memory, not model training.** It must be demonstr
 post reflects that edit.
 
 ### 4.3 Idea board
-The owner opens the app and sees **content ideas that came from their own research**. Each idea shows its sources: *"From
-what you searched on Tuesday about the new heat-pump rebate"*. One tap turns an idea into content.
+The owner opens the app and sees **content ideas that came from their own research**. Each idea shows where it came from:
+*"From what you asked ChatGPT on Tuesday about quarterly taxes"*. One tap turns an idea into content.
 
 ### 4.4 Content
-Generated by the business's **style pack** (see §5). Each piece carries its sources, passes that business's hard rules, and
-respects the length and format limits of each network.
+Generated by the industry's **style pack** (see §5). Each piece carries its sources, passes the hard rules, and respects the
+length and format limits of each network.
 
-### 4.5 Calendar
-A simple publishing plan per network. **ContentBu does not publish** in v1: the owner copies or exports. Each item shows
-its status: idea → draft → approved → posted.
+- **Text posts** — the cheapest output, the base of everything.
+- **Informative cards and carousels** — text and data laid out on the industry's visual template (Pillow). Composed, never
+  AI-generated.
+- **Photo posts (construction)** — a vision model reads the owner's real photo, and the post can **combine the photo with
+  something the owner researched** (the heat pump installed in Hayward + the rebate Andrés looked up, with its source).
+
+### 4.5 Calendar and "Copy & open"
+A simple publishing plan per network. **ContentBu does not publish.** A **"Copy & open"** button copies the post and opens
+the network's compose window; the owner publishes, then marks it posted with its link. Status: idea → draft → approved →
+posted.
 
 ## 5. Skeleton vs. apps (why this is Skeleton Crew)
 
-The **skeleton** owns capture, memory, idea board, generation pipeline, rule checks, calendar, voice and video rendering.
+The **skeleton** owns capture, memory, idea board, generation pipeline, rule checks, calendar and card rendering.
 
-A **style pack** is the only thing an app adds: its channels, content formats, prompts, visual templates, hard rules and
-networks. **Two apps, same skeleton, visibly different products:**
+**Two levels:**
 
-- `apps/contabu/`: text-first, deadlines and explainers, LinkedIn/X, desktop capture via the extension.
-- `apps/master-of-the-fixes/`: photo and video-first, bilingual reels, Instagram/Facebook/TikTok, WhatsApp voice notes from
-  the job site.
+| Level | Where | What it defines |
+|---|---|---|
+| **Industry** = the app | `apps/<industry>/` | What goes in (photos or sources), formats, networks, card templates, prompts, industry rules, its home screen |
+| **Business** = data inside the app | `apps/<industry>/businesses/<business>/profile.json` | Name, voice samples, audience, topics, trusted sources, license number and state |
 
-**Adding a third business takes minutes:** creating `apps/<business>/style/` triggers a **Kiro hook** that wires the new style
-into the skeleton, generates its tests and sample content, and documents it in the README.
+Rules live at both levels: the industry says "show the license on promotional posts"; the business supplies its number
+and state (CSLB is California only).
 
-## 6. Non-goals (v1)
+**Two apps, same skeleton, visibly different products** (the rule asks for two separate folders for two applications):
 
-- Auto-publishing to social networks (Meta and LinkedIn APIs need slow app reviews).
-- AI-generated images or video. We **compose** visuals from the owner's real photos and clips.
-- Native mobile apps. The PWA + WhatsApp cover iPhone and Android.
+- `apps/professional-services/` — sources in, text and data carousels out, LinkedIn/X. Business: ContaBu.
+- `apps/construction/` — real photos in, bilingual photo posts out, Instagram/Facebook. Business: Master of the Fixes.
+
+Each app folder has its own style pack, card templates, home screen, README and subdomain, so it reads as an application,
+not a config file.
+
+**Adding an industry takes minutes:** creating `apps/<industry>/style/` triggers a **Kiro hook** that wires the new style
+into the skeleton, generates its tests and sample content, and documents it in the README. The demo shows it live with a
+third industry, **restaurant** (a real restaurant with permission, or a fictional one clearly labeled as an example).
+
+## 6. What makes it different
+
+See the private competitor notes for sources. In short:
+
+- **Schedulers with MCP** (Buffer, Typefully, Postiz) save a loose idea or draft from a chat. ContentBu saves the
+  **research with its sources**, filters out what is personal, shows where each idea came from, and writes posts that
+  never invent a number.
+- **Article-to-post extensions** turn one page into one post, on demand. ContentBu captures in the background and builds
+  ideas from many captures.
+- **Read-later tools** (Readwise, Recall) save what you read but don't create posts.
+- **Contractor tools** (CompanyCam) turn a job photo into a caption. ContentBu combines the photo with the owner's own
+  research, in two languages, with the license rule enforced.
+
+## 7. Non-goals (v1)
+
+- Publishing to social networks or linking social accounts by OAuth (Meta and LinkedIn need slow app reviews). The owner
+  publishes with "Copy & open".
+- AI-generated images or video. We **compose** visuals from templates and the owner's real photos.
+- Native mobile apps. The PWA covers iPhone and Android.
+- More than two real industries before the deadline. Beauty, offices, outdoor work, etc. come after the hackathon.
 - Any code or data from ContaBu's product. ContentBu is built from scratch; ContaBu is only a demo business.
 
-## 7. Technology
+## 8. Technology
 
 | Layer | Choice | Why |
 |---|---|---|
-| Backend | Python 3.12, FastAPI, SQLAlchemy 2 + Alembic, PostgreSQL | Same family as ContaBu, for a future integration |
+| Backend | Python 3.14, FastAPI, SQLAlchemy 2 + Alembic, PostgreSQL 18 | Same family as ContaBu, for a future integration |
 | Frontend | React + Vite, installable **PWA** (mobile-first) | One app for phone and desktop |
 | Reasoning | **Nebius Token Factory**, OpenAI-compatible API. Nemotron family for text, Nemotron VL for photos | Low cost (cents per business per month) |
-| Voice | **Kokoro-82M** (`kokoro-onnx`), CPU, English and Spanish voices | Free, local, no GPU |
-| Transcription | faster-whisper (small), CPU | Voice notes from WhatsApp and the app |
-| Video and images | Pillow + ffmpeg: vertical 9:16 reels, cards and carousels from real photos | Free, honest, fast |
-| Capture | WhatsApp Cloud API (Telegram bot as fallback), MCP server, Chrome extension (Manifest V3) | Phone-first owners |
+| Cards | Pillow, from per-industry templates | Free, honest, fast |
+| Capture | MCP server, Chrome extension (Manifest V3), PWA upload | Where owners research today |
+| Phase 2 | ffmpeg slideshows from real photos with captions; optional Kokoro-82M voice (CPU) | Short videos without AI-generated footage |
 | Hosting | Google Cloud Run (scales to zero) + Firebase Hosting + Cloudflare DNS, at `*.contabu.com` | Near-zero cost until the end of judging |
 
-## 8. The demo for judges
+## 9. The demo for judges
 
 - **Public door (no AI calls):** both businesses with real captured research, idea boards, content and calendars already
   generated. Free to browse.
 - **Judges' door (password in the Devpost form):** judges can send a capture and generate new content live, with rate limits.
 - Must stay online and free until **Jan 29, 2027**.
+- **The video opens with the research, not the post:** a real question in ChatGPT → "save this for content" → Monday's
+  idea board says where the idea came from → a sourced post and card. Then Andrés's job photo + the rebate he looked up →
+  a bilingual post. Then a third industry created in minutes by a Kiro hook.
 
-## 9. How we use Kiro (plan)
+## 10. How we use Kiro (plan)
 
-- **Steering:** product, tech, structure, testing, privacy, plus one steering doc per style pack.
-- **Specs:** skeleton core · capture · idea board · content pipeline · style pack ContaBu · style pack Master of the Fixes · media rendering.
-- **Hooks:** "new style pack" auto-wiring · run tests on save · EN/ES strings check · keep the README and the Kiro write-up up to date.
+- **Steering:** product, tech, structure, testing, privacy, plus one steering doc per industry.
+- **Specs:** skeleton core · capture (MCP + extension) · cards · industry professional-services · industry construction ·
+  new-industry hook · (phase 2) short video.
+- **Hooks:** "new industry" auto-wiring · run tests on save · EN/ES strings check · keep the README and the Kiro write-up up
+  to date.
 - **MCP:** Kiro uses MCP servers to build (library docs, GitHub, Playwright for UI checks), **and ContentBu is itself an MCP
   server** that Kiro calls during development to test capture.
 - **Property-based testing** on the product's invariants:
   - nothing classified as personal ever reaches the idea board;
-  - every Master of the Fixes promotional post contains the CSLB license number;
+  - every construction promotional post contains the business's license number;
   - no post exceeds its network's length limit;
   - every claim in a post maps to an existing source.
 - **Custom agents:** a brand-voice reviewer and a compliance reviewer.
 - A running build log in `docs/kiro-log.md` with screenshots, written as we go.
 
-## 10. Milestones (deadline: Dec 4, 2026, 2:00 PM PT)
+## 11. Phases (deadline: Dec 4, 2026, 2:00 PM PT)
 
-| Week | Dates | Done when |
+| Phase | Dates | Done when |
 |---|---|---|
-| 1 | Nov 6 – 12 | Repo, steering, skeleton spec. **Core loop works end to end for one source:** capture → memory → idea board → one text post (ContaBu) |
-| 2 | Nov 13 – 19 | Master of the Fixes style pack: photo cards and a bilingual reel with voice. WhatsApp capture. Learning from edits. **First deploy. Pilot with Andrés begins** |
-| 3 | Nov 20 – 26 | **Feature freeze Nov 22.** MCP connector, extension, self-research by cadence, new-style hook, property tests. (Thanksgiving Nov 26) |
-| 4 | Nov 27 – Dec 4 | Polish only. Demo doors, README by judging criterion, Kiro write-up, video < 3 min, blog post, social post. **Submit by Dec 3** |
+| **1** | Nov 7 – 16 | Skeleton core (capture → memory → idea board → text post) · informative cards · MCP connector · browser extension · "Copy & open" · both industries (professional-services text + cards; construction photo posts) · new-industry hook · **first deploy** |
+| **2** | Nov 17 – 22 | Real use and measuring (cost per post, edits, rejections). If phase 1 holds: **short videos from the owner's photos**. If not: fix and polish. **Feature freeze Nov 22** |
+| Polish | Nov 23 – Dec 3 | Demo doors, README by judging criterion, Kiro write-up, video < 3 min, blog post, social post. **Submit by Dec 3** |
+| **3** | After the hackathon | Complex videos, linking social accounts, WhatsApp and voice notes, self-research, more industries |
 
-**If time runs short, cut from week 3, never from the core loop.**
+**If time runs short, cut from the end of phase 1 (the hook, then the extension), never from the core loop or the MCP
+connector.**
 
-## 11. Success = the five judging criteria
+## 12. Success = the five judging criteria
 
 | Criterion | What proves it |
 |---|---|
-| Potential Impact | Two real businesses using it; real numbers from the pilot; Spanish voice notes in, bilingual content out |
+| Potential Impact | Two real businesses using it; real numbers from real use; bilingual content for immigrant-owned businesses |
 | Technological Implementation | Every Kiro feature used for a real reason, with a build log |
 | Design | Four finished screens, phone-first, tasteful ghost theme, polished empty/loading/error states |
-| Innovation | Content from the owner's own research (searches, AI chats, voice notes), with sources, and a memory that learns |
-| Presentation | One clear story in under 3 minutes: Andrés's voice note on site → Monday's idea board → bilingual reel |
+| Innovation | Content from the owner's own research (AI chats and searches), with sources, and a memory that learns |
+| Presentation | One clear story in under 3 minutes: a question in ChatGPT → Monday's idea board → a sourced post |

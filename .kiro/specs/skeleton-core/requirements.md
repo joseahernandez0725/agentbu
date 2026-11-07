@@ -3,9 +3,13 @@
 ## Introduction
 
 The **skeleton-core** is the shared foundation of ContentBu. It establishes the per-business data model, the capture
-pipeline, and the end-to-end loop that turns a single manual capture into one generated text post for the ContaBu style
-pack. Everything else in ContentBu — additional capture channels, the Master of the Fixes style pack, media rendering,
-and the calendar — builds on top of this skeleton.
+pipeline, and the end-to-end loop that turns a single manual capture into one generated text post for the
+professional-services style pack (the industry app that the ContaBu business belongs to). Everything else in
+ContentBu — the MCP connector and browser extension, informative cards, "Copy & open", the construction industry app
+(Master of the Fixes), and the calendar — builds on top of this skeleton in later specs.
+
+Apps are organized on two levels: an **industry** is the app (`apps/<industry>/`, which owns the style pack) and a
+**business** is data inside that app (`apps/<industry>/businesses/<business>/profile.json`).
 
 This spec covers three pillars:
 
@@ -17,16 +21,29 @@ This spec covers three pillars:
    classification (business-relevant or personal), and timestamp. Every capture is classified on arrival:
    business-relevant material enters memory; personal material is discarded and never reaches the idea board.
 3. **End-to-end loop for a single manual capture** — capture → memory → idea board → one generated text post, using the
-   Nebius Token Factory (OpenAI-compatible API, Nemotron family for text) and the ContaBu style pack.
+   Nebius Token Factory (OpenAI-compatible API, Nemotron family for text) and the professional-services style pack.
 
-The skeleton is built in Python 3.12 with FastAPI, SQLAlchemy 2 + Alembic, and PostgreSQL for the backend, and React +
+The skeleton is built in Python 3.14 with FastAPI, SQLAlchemy 2 + Alembic, and PostgreSQL for the backend, and React +
 Vite PWA for the web frontend. Reasoning goes through the Nebius Token Factory, an OpenAI-compatible API surface.
+
+## Out of Scope
+
+The following are covered by later specs and are NOT part of skeleton-core:
+
+- The MCP connector and the browser extension (phase-1 capture specs), and photo upload.
+- Informative cards and carousels (card rendering).
+- "Copy & open" and the calendar. In skeleton-core the owner only marks a post as posted.
+- The `construction` industry app (Master of the Fixes) and the new-industry hook.
+- WhatsApp, voice notes and video (phases 2 and 3).
 
 ## Glossary
 
 - **ContentBu**: The overall system — an AI ghostwriter for small businesses. This spec defines its skeleton core.
-- **Business**: A single business entity that uses ContentBu. Each business has its own profile, memory, style pack,
-  and data. In this milestone, the ContaBu business is the sole business.
+- **Industry**: An app of ContentBu, living in `apps/<industry>/` (e.g., `professional-services`, `construction`). An
+  industry owns the Style_Pack: its inputs, formats, networks, prompts, industry rules, and visual templates.
+- **Business**: A single business entity that uses ContentBu, belonging to one Industry. Each business has its own
+  profile and memory, and its data lives in `apps/<industry>/businesses/<business>/profile.json`. In this milestone,
+  the ContaBu business (industry `professional-services`) is the sole business.
 - **Business_Profile**: The persistent record describing a business: name, description, audience, topics, trusted
   sources, voice samples, and hard rules.
 - **Memory**: The per-business data store holding captures, ideas used and rejected, and owner edits. Memory is scoped
@@ -35,7 +52,8 @@ Vite PWA for the web frontend. Reasoning goes through the Nebius Token Factory, 
 - **Capture**: A single piece of incoming material from any source. Each capture has a source type, content, a
   classification, and a timestamp.
 - **Source_Type**: The origin channel of a capture. In this milestone the only source type is `manual`. Other source
-  types (WhatsApp, browser extension, MCP connector) are added by later specs.
+  types (MCP connector, browser extension, photo upload) are added by later specs; WhatsApp and voice notes are phase 3
+  (after the hackathon).
 - **Classification**: The label assigned to a capture on arrival: `business_relevant` or `personal`. Business-relevant
   captures enter memory; personal captures are discarded.
 - **Discarded_Counter**: A per-business count of Captures classified as `personal` and discarded. The counter stores
@@ -61,12 +79,14 @@ Vite PWA for the web frontend. Reasoning goes through the Nebius Token Factory, 
   input token count, output token count, estimated cost, latency in milliseconds, business ID, and call purpose. Scoped
   per Business.
 - **Style_Pack**: The only thing an app adds to the skeleton: its channels, content formats, prompts, visual templates,
-  hard rules, and networks. Each business has one style pack.
-- **ContaBu_Style_Pack**: The style pack for the ContaBu business. Text-first content: deadlines, rule changes,
-  explainers, data carousels. Networks: LinkedIn and X. Hard rules: no personalized tax advice; every number cites its
-  source.
-- **Hard_Rule**: A business-specific rule defined in the style pack and enforced on every Content_Post. ContaBu hard
-  rules: no personalized tax advice, and every number cites its source.
+  hard rules, and networks. A style pack belongs to an Industry; every business in that industry uses it. A business
+  selects its pack through `businesses.style_pack`, which holds the industry slug.
+- **Professional_Services_Style_Pack**: The style pack of the `professional-services` industry, in
+  `apps/professional-services/style/`. Text-first content: deadlines, rule changes, explainers. Networks: LinkedIn and
+  X. Hard rules: no personalized tax advice; every number cites its source. The ContaBu business uses it.
+- **Hard_Rule**: A rule defined in the style pack and enforced on every Content_Post. Rules live at two levels: the
+  industry defines the rule and the business supplies any data it needs. Professional-services hard rules: no
+  personalized tax advice, and every number cites its source.
 - **Rule_Checker**: The component of ContentBu that performs deterministic, blocking validation of each Content_Post —
   network length limits and sourced-number coverage. Advisory, non-blocking checks (e.g., "no personalized tax advice")
   are handled by the LLM_Reviewer.
@@ -79,7 +99,7 @@ Vite PWA for the web frontend. Reasoning goes through the Nebius Token Factory, 
   `text` field and a `source_capture_id` field referencing an existing Capture. Every Claim must be traceable to an
   existing Source.
 - **Network**: A social network a Content_Post targets. Each network defines a maximum length and format constraints.
-  ContaBu targets LinkedIn and X.
+  The professional-services industry targets LinkedIn and X.
 - **Owner_Edit**: A modification the owner makes to a Content_Post. Each edit is stored in Memory and shapes the next
   generation. Editing an approved Content_Post reverts its Post_Status to `draft`.
 - **Voice_Sample**: Example content in the business's voice, stored in the Business_Profile. The Generator uses voice
@@ -228,7 +248,7 @@ by the platform and display correctly.
 2. IF a Content_Post exceeds the Network length limit, THEN THE Rule_Checker SHALL flag the Content_Post as
    non-compliant.
 3. THE ContentBu SHALL define length limits per Network in the Style_Pack configuration.
-4. THE ContaBu_Style_Pack SHALL define length limits for LinkedIn and X.
+4. THE Professional_Services_Style_Pack SHALL define length limits for LinkedIn and X.
 
 ### Requirement 10: Hard Rules Enforcement
 
@@ -244,7 +264,7 @@ publish content that violates them.
    and SHALL report which check failed. THE ContentBu SHALL NOT present a Content_Post as compliant while it has an
    unresolved deterministic violation.
 3. WHERE a Style_Pack defines advisory Hard_Rules requiring human judgment, THE LLM_Reviewer SHALL review each
-   Content_Post using the Nebius_Reasoner. For the ContaBu_Style_Pack, the advisory rule is: no personalized tax
+   Content_Post using the Nebius_Reasoner. For the Professional_Services_Style_Pack, the advisory rule is: no personalized tax
    advice.
 4. IF the LLM_Reviewer flags a Content_Post, THE ContentBu SHALL attach the flag and the reviewer's reason to the
    Content_Post. The Content_Post SHALL NOT be blocked by an advisory flag.
@@ -277,7 +297,7 @@ core loop works end to end for my business.
 #### Acceptance Criteria
 
 1. WHEN a manual Capture is submitted and classified as `business_relevant`, THE ContentBu SHALL execute the loop:
-   Capture → Memory → Idea_Board → Content_Post for the ContaBu_Style_Pack.
+   Capture → Memory → Idea_Board → Content_Post for the Professional_Services_Style_Pack.
 2. THE ContentBu SHALL complete the loop using the Nebius_Reasoner for text generation.
 3. THE ContentBu SHALL present the resulting Content_Post with its Sources and Rule_Checker validation result.
 4. IF a manual Capture is classified as `personal`, THEN THE ContentBu SHALL NOT execute the loop and SHALL discard the
@@ -517,5 +537,5 @@ documentation.
 Hard Rules are defined in the Style_Pack and enforced on every Content_Post in two categories. Deterministic rules —
 the network length limit and sourced-number coverage — are checked in code by the Rule_Checker and are blocking: a
 post failing a deterministic check is flagged as non-compliant. Advisory rules requiring human judgment — such as
-"no personalized tax advice" for ContaBu — are checked by the LLM_Reviewer and are non-blocking: the flag and reason are
-attached to the post, and the owner decides whether to edit or approve.
+"no personalized tax advice" for professional-services — are checked by the LLM_Reviewer and are non-blocking: the
+flag and reason are attached to the post, and the owner decides whether to edit or approve.

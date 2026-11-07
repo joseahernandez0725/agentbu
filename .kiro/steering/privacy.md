@@ -3,7 +3,8 @@
 ## Personal vs. business
 
 Every capture is classified on arrival: **business-relevant → memory; personal → discarded.** Only business information
-ever reaches the idea board. The browser extension filters out personal browsing **before anything leaves the browser**.
+ever reaches the idea board. The browser extension filters out personal browsing **before anything leaves the browser**,
+and capture through the MCP connector and the extension is opt-in.
 
 ## Memory is per-business, not model training
 
@@ -15,14 +16,22 @@ that any model is trained on it.** Learning must be demonstrable: the owner edit
 
 - Every claim in a post links back to its source.
 - No invented projects, clients or numbers.
-- Visuals are composed from the owner's real photos and clips — never AI-generated images or video (v1 non-goal).
+- Visuals (cards, carousels, photo posts) are composed from templates and the owner's real photos, never AI-generated
+  images or video (v1 non-goal).
+- ContentBu does not publish for the owner. "Copy & open" hands the post to the owner, who publishes it.
 
-## Hard rules per business
+## Hard rules: industry and business
 
-Hard rules live in the business's style pack and are enforced by the rule-check step of the pipeline.
+Rules live at both levels and are enforced by the rule-check step of the pipeline.
 
-- **Master of the Fixes:** CSLB license number on every promotional post (California law); only real projects.
-- **ContaBu:** no personalized tax advice; every number cites its source.
+- **Industry** (style pack in `apps/<industry>/style/`) defines the rule.
+- **Business** (`apps/<industry>/businesses/<business>/profile.json`) supplies the data the rule needs.
+
+Examples:
+
+- **construction:** license number on every promotional post, only real projects. Master of the Fixes supplies its CSLB
+  number and state (California law).
+- **professional-services:** no personalized tax advice; every number cites its source. Applies to ContaBu.
 
 ## Data isolation
 

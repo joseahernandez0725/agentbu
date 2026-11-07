@@ -3,7 +3,8 @@
 ## Overview
 
 The **skeleton-core** is the shared foundation of ContentBu. It implements three pillars on top of which every later
-spec (additional capture channels, the Master of the Fixes style pack, media rendering, calendar) is built:
+spec (MCP connector and browser extension, informative cards, "Copy & open", the construction industry app, calendar)
+is built:
 
 1. **Business profile and memory** — the per-business data store (profile, captures, ideas used/rejected, owner
    edits). Learning means this memory shapes the next generation, not model training, and the learning must be
@@ -11,7 +12,10 @@ spec (additional capture channels, the Master of the Fixes style pack, media ren
 2. **Capture data model** — the record for incoming manual material, classified on arrival into `business_relevant`
    (persisted) or `personal` (discarded, only a counter increments).
 3. **End-to-end loop for a single manual capture** — capture → classify → memory → idea board → one generated text
-   post for the ContaBu style pack, via the Nebius Token Factory.
+   post for the professional-services style pack, via the Nebius Token Factory.
+
+**Out of scope here (later specs):** the MCP connector, the browser extension, informative cards, "Copy & open", the
+calendar, and the `construction` industry app.
 
 This design covers the backend (Python 3.14, FastAPI + SQLAlchemy 2 + Alembic + PostgreSQL), the web frontend (React +
 Vite PWA), the Nebius integration, the style-pack interface, the pipeline orchestration, and the property-based testing
@@ -53,8 +57,8 @@ flowchart TB
     subgraph DB["PostgreSQL"]
         Tables[(businesses, profiles, captures, ideas, posts, claims, edits, logs)]
     end
-    subgraph App["apps/contabu/style"]
-        ContaBu["ContaBu Style Pack (networks, prompts, rules)"]
+    subgraph App["apps/professional-services/style"]
+        ProfServ["Professional-services Style Pack (networks, prompts, rules)"]
     end
     subgraph Ext["Nebius Token Factory"]
         NebiusAPI["Nemotron text models (OpenAI-compatible API)"]
@@ -76,7 +80,7 @@ flowchart TB
     LLMR --> SP
     RC --> SP
     Repo -->|business.style_pack slug| SP
-    SP --> ContaBu
+    SP --> ProfServ
     Nebius --> NebiusAPI
     Nebius -->|logs| Repo
     Repo --> Tables
@@ -94,11 +98,14 @@ flowchart TB
 - **Domain components behind interfaces.** `Classifier`, `Generator`, `Rule_Checker`, and `LLM_Reviewer` are defined
   as protocols. The LLM-backed implementations call Nebius; tests substitute fakes/mocks so property-based tests
   exercise pure skeleton logic without network calls.
-- **Style pack as a plugin.** The skeleton never imports ContaBu directly. It loads a `StylePack` instance through a
-  loader that reads the `style_pack` slug from the business's database record (e.g., `contabu`,
-  `master-of-the-fixes`) and returns the corresponding `StylePack` instance. There is no global `ACTIVE_STYLE_PACK`
-  environment variable; both businesses run side by side in one deployment. ContaBu supplies networks, prompt
-  templates, and hard-rule definitions. Adding a third business means adding a style pack, not editing the skeleton.
+- **Two-level apps; style pack as a plugin.** An *industry* is the app (`apps/<industry>/`, owning the style pack) and
+  a *business* is data inside it (`apps/<industry>/businesses/<business>/profile.json`). The skeleton never imports an
+  industry module directly. It loads a `StylePack` instance through a loader that reads the `style_pack` slug from the
+  business's database record, which holds an **industry slug** (e.g., `professional-services`, `construction`), and
+  returns the corresponding `StylePack`. There is no global `ACTIVE_STYLE_PACK` environment variable; several
+  industries run side by side in one deployment. The industry supplies networks, prompt templates, and hard-rule
+  definitions; the business supplies the data the rules need. Adding an industry means adding a folder under `apps/`,
+  not editing the skeleton. In this spec only `professional-services` exists.
 - **Deterministic checks in code, advisory checks via LLM.** Per the requirements, blocking validation (length limit,
   sourced-number coverage) is deterministic and in code; advisory validation (e.g. "no personalized tax advice") uses
   the Nebius_Reasoner and attaches a non-blocking flag with a reason.
@@ -172,7 +179,7 @@ database record and never imports an app module directly.
 from typing import Protocol
 
 class StylePack(Protocol):
-    slug: str                       # e.g. "contabu"
+    slug: str                       # industry slug, e.g. "professional-services"
     def network(self, slug: str) -> "Network": ...
     def networks(self) -> dict[str, "Network"]: ...
     @property
@@ -186,9 +193,11 @@ class StylePack(Protocol):
     review_prompt: "PromptTemplate"
 ```
 
-The **Style Pack Loader** takes a `style_pack` slug (read from the `businesses` table) and returns the corresponding
-`StylePack` instance. Both `contabu` and `master-of-the-fixes` resolve to their respective packs and can coexist in a
-single deployment.
+The **Style Pack Loader** takes a `style_pack` industry slug (read from the `businesses` table) and returns the
+corresponding `StylePack` instance. It discovers packs by scanning `apps/<industry>/style/` and knows no industry by
+name, so a new industry only adds a folder. An unknown slug raises a clear error naming the slug. Several industries
+can coexist in a single deployment; this spec ships `professional-services` only (`construction` arrives in a later
+spec).
 
 ```python
 @dataclass(frozen=True)
@@ -204,12 +213,12 @@ class AdvisoryRule:
     prompt_instruction: str   # injected into the LLM_Reviewer prompt
 ```
 
-**ContaBu networks:** `x` with `max_length = 280`, `linkedin` with `max_length = 3000`.
+**Professional-services networks:** `x` with `max_length = 280`, `linkedin` with `max_length = 3000`.
 
 ### DeterministicCheck (extensible rule engine)
 
 The Rule_Checker runs a list of deterministic checks supplied by the style pack. The skeleton ships reusable checks;
-the style pack selects which apply. For ContaBu, the configured checks are `LengthLimitCheck` and
+the style pack selects which apply. For professional-services, the configured checks are `LengthLimitCheck` and
 `NumberCoverageCheck`.
 
 ```python
@@ -287,7 +296,7 @@ LLM-backed implementation is `NebiusGenerator`, which uses `NEBIUS_TEXT_MODEL` f
 inject a `FakeGenerator` returning canned `RawPost` values so claim resolution and rule checks run against controlled
 data.
 
-**Generation prompt constraints (ContaBu):** The `generation_prompt` template instructs the model to use bullet
+**Generation prompt constraints (professional-services):** The `generation_prompt` template instructs the model to use bullet
 points instead of numbered lists and to never add numbers that are not present in a sourced claim's text. This
 prompt-level constraint supports the deterministic `NumberCoverageCheck` — if the model never introduces numbers
 outside of sourced claims, the checker is far less likely to flag generated posts, and any number that does appear is
@@ -409,7 +418,7 @@ erDiagram
 
     businesses {
         uuid id PK
-        varchar style_pack "e.g. contabu"
+        varchar style_pack "industry slug, e.g. professional-services"
         timestamp created_at
     }
     business_profiles {
@@ -502,13 +511,13 @@ erDiagram
 Models use SQLAlchemy 2.0 `Mapped` / `mapped_column` typed declarations. UUIDs are `PG UUID` (PostgreSQL-native).
 JSONB fields use `JSONB`. All `business_id` foreign keys are indexed. Async sessions via `asyncpg`.
 
-The `businesses` table has a `style_pack` column (`VARCHAR`, `NOT NULL`) holding the style-pack slug for that business
-(e.g., `contabu`, `master-of-the-fixes`). The Style Pack Loader reads this column to resolve which `StylePack` to use
-for a given business; there is no global environment variable.
+The `businesses` table has a `style_pack` column (`VARCHAR`, `NOT NULL`) holding the **industry slug** of that
+business (e.g., `professional-services`, `construction`). The Style Pack Loader reads this column to resolve which
+`StylePack` to use for a given business; there is no global environment variable.
 
 Key constraints:
 
-- `businesses.style_pack` — `NOT NULL`. Holds the style-pack slug (e.g., `contabu`).
+- `businesses.style_pack` — `NOT NULL`. Holds the industry slug (e.g., `professional-services`).
 - `business_profiles.business_id` — `UNIQUE` (1:1 with business).
 - `discarded_counters.business_id` — `UNIQUE` (1:1 with business).
 - `captures.classification` — `CHECK (classification = 'business_relevant')`. This column exists so business-relevant
@@ -568,8 +577,9 @@ class ContentPostOut(BaseModel):
 ### REST API design
 
 All endpoints are prefixed `/api` and scoped by `business_id` in the path. The ContaBu business is the sole business
-for this milestone; it is created via a seed script/migration with `style_pack = 'contabu'` so the demo and tests have
-a known business.
+for this milestone; it is loaded by the seed loader (`python -m contentbu.seed`) from
+`apps/professional-services/businesses/contabu/profile.json`, whose `style_pack` is `professional-services`, so the
+demo and tests have a known business.
 
 | Method | Path | Purpose | Body / Query |
 |---|---|---|---|
@@ -605,7 +615,7 @@ interfaces (not the LLM implementations), and orchestrate one DB transaction eac
 1. Load business context (topics/audience) from the profile.
 2. If `owner_override` is `true`: skip the classifier entirely. Store the capture directly as
    `business_relevant` (explicit owner consent) and proceed to step 4. This path is available for manual captures
-   only; passive capture sources (WhatsApp, browser extension, MCP — added in later specs) get no override option.
+   only; passive capture sources (browser extension, MCP connector — added in later specs; WhatsApp is phase 3) get no override option.
 3. If `owner_override` is `false` (default): `classification = await classifier.classify(content, context)` using
    `NEBIUS_FAST_MODEL`.
    - If `personal`: `count = await repo.increment_discarded(business_id)`; return

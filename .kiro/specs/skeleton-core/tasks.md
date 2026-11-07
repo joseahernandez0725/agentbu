@@ -4,7 +4,7 @@
 
 The skeleton-core is the shared foundation of ContentBu. This plan implements the per-business data model, the
 capture pipeline, and the end-to-end loop that turns a single manual capture into one generated text post for the
-ContaBu style pack. The implementation follows a layered architecture: project setup → database layer → style pack
+professional-services style pack (the industry of the ContaBu business). The implementation follows a layered architecture: project setup → database layer → style pack
 → pure domain logic → Nebius client and components → pipeline services → API → web frontend → integration tests. Each
 step builds on the previous, with property-based tests placed close to the logic they verify. LLM-backed components
 are defined as Protocols with fakes for testing, so the safety-critical pipeline logic is exercised without network
@@ -49,7 +49,7 @@ calls.
 
 - [ ] 2. Database layer
   - [ ] 2.1 Define SQLAlchemy 2 ORM models for all entities
-    - Create models for: `businesses` (with `style_pack` VARCHAR NOT NULL column), `business_profiles`
+    - Create models for: `businesses` (with `style_pack` VARCHAR NOT NULL column holding the industry slug), `business_profiles`
       (1:1 with business, JSONB for audience/topics/trusted_sources/voice_samples/hard_rules),
       `discarded_counters` (1:1, count default 0), `captures` (source_type, content, classification with
       CHECK = business_relevant), `ideas` (status CHECK in new/used/rejected, concept),
@@ -114,15 +114,17 @@ calls.
     - Test that personal captures are never stored (privacy boundary at the repository level)
     - _Requirements: 2.4, 2.5, 4.3_
 
-  - [ ] 2.8 Implement the app seed loader and load the ContaBu profile
-    - Create `skeleton/backend/contentbu/seed.py` with a CLI (`python -m contentbu.seed --app contabu`) that
-      reads `apps/<app>/seed/profile.json` and creates or updates the Business (`style_pack` from the file)
-      and its Business_Profile through the repository
-    - The loader is generic: it knows nothing about ContaBu; any folder under `apps/` with a
-      `seed/profile.json` can be loaded the same way
+  - [ ] 2.8 Implement the business seed loader and load the ContaBu profile
+    - Create `skeleton/backend/contentbu/seed.py` with a CLI (`python -m contentbu.seed --industry professional-services
+      --business contabu`; omit `--business` to load every business of the industry) that reads
+      `apps/<industry>/businesses/<business>/profile.json` and creates or updates the Business (`style_pack` holds
+      the industry slug, from the file) and its Business_Profile through the repository
+    - The loader is generic: it knows nothing about ContaBu or any industry; any folder under
+      `apps/<industry>/businesses/` with a `profile.json` can be loaded the same way
     - Idempotent: running it twice leaves one Business and one Business_Profile, updated to the file's values
     - Validate the file with the Pydantic profile schema before writing; fail with a clear message if invalid
-    - Use `apps/contabu/seed/profile.json` (already written) as the ContaBu data; do not invent profile content
+    - Use `apps/professional-services/businesses/contabu/profile.json` (already written, `style_pack` is
+      `professional-services`) as the ContaBu data; do not invent profile content
     - Unit test: load the file twice against the test DB and assert one business, one profile, fields match
     - _Requirements: 1.1, 1.2, 1.3, 1.4_
 
@@ -136,8 +138,8 @@ calls.
       `CheckResult` dataclass (check_slug, passed, reason)
     - _Requirements: 7.1, 9.3, 10.1, 10.3_
 
-  - [ ] 3.2 Implement ContaBu style pack
-    - Create `apps/contabu/style/` with the ContaBu pack: slug `contabu`
+  - [ ] 3.2 Implement professional-services style pack
+    - Create `apps/professional-services/style/` with the industry's pack: slug `professional-services`
     - Networks: `x` (max_length=280), `linkedin` (max_length=3000)
     - Deterministic checks configured: `LengthLimitCheck`, `NumberCoverageCheck`
     - Advisory rules: `no_personalized_tax_advice` with prompt instruction
@@ -147,10 +149,11 @@ calls.
     - _Requirements: 9.4, 10.3_
 
   - [ ] 3.3 Implement Style Pack Loader
-    - Create loader that reads `style_pack` slug from the `businesses` table and returns the corresponding
-      `StylePack` instance
-    - Discover packs by slug under `apps/<slug>/style/`; the loader knows no app by name, so a new app only adds a
-      folder. In this spec only `contabu` exists; the `master-of-the-fixes` pack comes in a later spec
+    - Create loader that reads the `style_pack` industry slug from the `businesses` table and returns the
+      corresponding `StylePack` instance
+    - Discover packs by industry folder: slug `<industry>` resolves to `apps/<industry>/style/`; the loader knows no
+      industry by name, so a new industry only adds a folder. In this spec only `professional-services` exists; the
+      `construction` pack comes in a later spec
     - An unknown slug raises a clear error naming the slug; several packs coexist in one deployment
     - No global `ACTIVE_STYLE_PACK` env var — selection is per-business via the database column
     - _Requirements: 7.1, 13.1_
@@ -508,8 +511,11 @@ calls.
   testing, so pipeline logic is exercised without network calls
 - The DB is real (local PostgreSQL 18 via `TEST_DATABASE_URL`) for property tests that exercise persistence
   and scoping; no Docker on the dev machine
-- The ContaBu style pack lives in `apps/contabu/style/` per the repo structure; the skeleton loads it via the
-  Style Pack Loader and never imports it directly
+- Apps are two-level: the professional-services style pack lives in `apps/professional-services/style/` and the
+  ContaBu business data in `apps/professional-services/businesses/contabu/profile.json`; the skeleton loads the pack
+  via the Style Pack Loader and never imports it directly
+- Out of scope (later specs): MCP connector, browser extension, informative cards, "Copy & open", the
+  `construction` industry app
 - All 18 requirements are covered by implementation tasks; all 10 correctness properties have dedicated
   property-based test sub-tasks
 
