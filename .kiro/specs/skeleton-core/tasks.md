@@ -47,7 +47,7 @@ calls.
     - Set up vitest config with fast-check and jsdom environment; set up Playwright config
     - _Requirements: 15.1, 15.5_
 
-- [ ] 2. Database layer
+- [x] 2. Database layer
   - [x] 2.1 Define SQLAlchemy 2 ORM models for all entities
     - Create models for: `businesses` (with `style_pack` VARCHAR NOT NULL column holding the industry slug), `business_profiles`
       (1:1 with business, JSONB for audience/topics/trusted_sources/voice_samples/hard_rules),
@@ -89,7 +89,7 @@ calls.
     - Schemas are independent types — no ORM leakage through the API
     - _Requirements: 13.3, 13.4, 8.1_
 
-  - [ ] 2.5 Write property test for memory isolation
+  - [x] 2.5 Write property test for memory isolation
     - **Property 4: Memory Isolation — No Cross-Business Data Leakage**
     - **Validates: Requirements 1.3, 2.4, 4.3, 6.3, 16.2**
     - Create two businesses, submit captures to each, generate content for each; assert A's data is absent
@@ -99,7 +99,7 @@ calls.
       via `TEST_DATABASE_URL`
     - Tag: `# Feature: skeleton-core, Property 4: Memory Isolation`
 
-  - [ ] 2.6 Write property test for serialization round-trip
+  - [x] 2.6 Write property test for serialization round-trip
     - **Property 7: Data Model Serialization Round-Trip**
     - **Validates: Requirements 13.3, 13.4**
     - Generate random instances of BusinessProfile, Capture, Idea, ContentPost (including nested claims
@@ -114,7 +114,7 @@ calls.
     - Test that personal captures are never stored (privacy boundary at the repository level)
     - _Requirements: 2.4, 2.5, 4.3_
 
-  - [ ] 2.8 Implement the business seed loader and load the ContaBu profile
+  - [x] 2.8 Implement the business seed loader and load the ContaBu profile
     - Create `skeleton/backend/contentbu/seed.py` with a CLI (`python -m contentbu.seed --industry professional-services
       --business contabu`; omit `--business` to load every business of the industry) that reads
       `apps/<industry>/businesses/<business>/profile.json` and creates or updates the Business (`style_pack` holds

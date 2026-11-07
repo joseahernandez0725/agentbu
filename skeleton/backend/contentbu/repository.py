@@ -26,6 +26,8 @@ from sqlalchemy.orm import selectinload
 
 from contentbu.models import (
     AdvisoryFlag,
+    Business,
+    BusinessProfile,
     Capture,
     Claim,
     ContentPost,
@@ -50,6 +52,17 @@ class PersonalCaptureError(ValueError):
 # ---------------------------------------------------------------------------
 # Input types (internal; not API schemas)
 # ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class BusinessProfileInput:
+    name: str
+    description: str | None = None
+    audience: tuple[str, ...] = ()
+    topics: tuple[str, ...] = ()
+    trusted_sources: tuple[str, ...] = ()
+    voice_samples: tuple[str, ...] = ()
+    hard_rules: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -109,6 +122,52 @@ class MemoryRepository:
 
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
+
+    # -- business + profile (seed) ------------------------------------------
+
+    async def upsert_business_profile(
+        self, style_pack: str, profile: BusinessProfileInput
+    ) -> tuple[Business, BusinessProfile, bool]:
+        """Create or update a business and its profile, in one transaction.
+
+        There is no slug column, so a business is identified by the pair
+        (``style_pack``, profile ``name``). If several match (pre-existing
+        duplicates), the oldest one is updated. Returns
+        ``(business, profile, created)``.
+        """
+        try:
+            found = await self._session.execute(
+                select(Business, BusinessProfile)
+                .join(BusinessProfile, BusinessProfile.business_id == Business.id)
+                .where(
+                    Business.style_pack == style_pack,
+                    BusinessProfile.name == profile.name,
+                )
+                .order_by(Business.created_at, Business.id)
+                .limit(1)
+                .execution_options(populate_existing=True)
+            )
+            row = found.first()
+            created = row is None
+            if row is None:
+                business = Business(style_pack=style_pack)
+                self._session.add(business)
+                await self._session.flush()
+                prof = BusinessProfile(business_id=business.id, name=profile.name)
+                self._session.add(prof)
+            else:
+                business, prof = row
+            prof.description = profile.description
+            prof.audience = list(profile.audience)
+            prof.topics = list(profile.topics)
+            prof.trusted_sources = list(profile.trusted_sources)
+            prof.voice_samples = list(profile.voice_samples)
+            prof.hard_rules = list(profile.hard_rules)
+            await self._session.commit()
+        except Exception:
+            await self._session.rollback()
+            raise
+        return business, prof, created
 
     # -- captures ----------------------------------------------------------
 
@@ -367,6 +426,7 @@ class MemoryRepository:
 
 __all__ = [
     "AdvisoryFlagInput",
+    "BusinessProfileInput",
     "CaptureInput",
     "ClaimInput",
     "IdeaInput",

@@ -3,17 +3,26 @@
 The test database connection is configured via ``TEST_DATABASE_URL`` (read
 through ``contentbu.config``, so it may come from the environment or ``.env``;
 a separate database that tests are free to wipe).
-Fixtures use SQLAlchemy 2.0 async with ``asyncpg`` and are structured so
-that future tasks can extend them with model metadata and table
-creation/teardown.
+Fixtures use SQLAlchemy 2.0 async with ``asyncpg``.
+
+Schema lifecycle: the session-scoped ``migrated_schema`` fixture runs
+``alembic -x db=test downgrade base`` then ``upgrade head`` (a clean slate even
+after an aborted run) before the first DB test, and ``downgrade base`` at the
+end, even when tests fail. Alembic runs in a subprocess because ``env.py`` calls
+``asyncio.run``, which cannot run inside pytest's session event loop. No manual
+migration step is needed; without ``TEST_DATABASE_URL`` DB tests skip.
 """
 
 from __future__ import annotations
 
 import os
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 from hypothesis import HealthCheck, settings
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
     async_sessionmaker,
@@ -49,6 +58,10 @@ def _get_test_database_url() -> str:
     url = DatabaseTestSettings().TEST_DATABASE_URL
     if not url:
         pytest.skip("TEST_DATABASE_URL not set")
+    # The schema fixture runs ``downgrade base``: never point it at a real database.
+    name = make_url(url).database or ""
+    if not name.endswith("_test"):
+        pytest.exit(f"TEST_DATABASE_URL must name a *_test database, got {name!r}", 2)
     return url
 
 
@@ -62,8 +75,37 @@ def test_database_url() -> str:
     return _get_test_database_url()
 
 
+_BACKEND_DIR = Path(__file__).parent
+
+
+def _alembic(*args: str) -> None:
+    """Run ``python -m alembic -x db=test <args>`` in a fresh process."""
+    proc = subprocess.run(
+        [sys.executable, "-m", "alembic", "-x", "db=test", *args],
+        cwd=_BACKEND_DIR,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(
+            f"alembic {' '.join(args)} failed:\n{proc.stdout}\n{proc.stderr}"
+        )
+
+
 @pytest.fixture(scope="session")
-async def engine(test_database_url: str):
+def migrated_schema(test_database_url: str):
+    """Create the schema from the migrations, and drop it afterwards."""
+    _alembic("downgrade", "base")  # clear any stale schema from an aborted run
+    try:
+        _alembic("upgrade", "head")
+        yield
+    finally:
+        _alembic("downgrade", "base")
+
+
+@pytest.fixture(scope="session")
+async def engine(test_database_url: str, migrated_schema):
     """Session-scoped async engine for the test database.
 
     Uses ``asyncpg`` via SQLAlchemy 2.0 async.  The engine is created once

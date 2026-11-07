@@ -42,7 +42,9 @@ The style pack is per business (`businesses.style_pack`); there is no global sty
 pytest
 ```
 
-Unit tests do not depend on `.env`. Database tests need `TEST_DATABASE_URL` (environment or `.env`).
+Unit tests do not depend on `.env`. Database tests need `TEST_DATABASE_URL` (environment or `.env`) and create their own
+schema: the session fixture runs `alembic -x db=test downgrade base` + `upgrade head` first and `downgrade base` at the end
+(in a subprocess, since `env.py` uses `asyncio.run`). No manual migration step; the test database must be disposable.
 
 ## Migrations (Alembic)
 
