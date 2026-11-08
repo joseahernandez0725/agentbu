@@ -15,6 +15,18 @@
     "4.6 Write property test for sourced numbers": {
       "status": "passed",
       "lastRunTimestamp": 1794090419748
+    },
+    "6.4 Write property test for source traceability": {
+      "status": "passed",
+      "lastRunTimestamp": 1794092729447
+    },
+    "6.6 Write property test for advisory non-blocking": {
+      "status": "passed",
+      "lastRunTimestamp": 1794168739692
+    },
+    "6.10 Write property test for status transition validity": {
+      "status": "passed",
+      "lastRunTimestamp": 1794170741967
     }
   },
   "executionHistory": {
@@ -351,6 +363,145 @@
         "executionId": "7cb505d8-7e3a-46df-94ed-cf97f94fb928",
         "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
         "timestamp": 1794091539663
+      }
+    ],
+    "6.1 Implement submit_capture service": [
+      {
+        "executionId": "f15d5ddd-f2e2-4008-aafa-cddb04e4c845",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794092107558
+      },
+      {
+        "executionId": "f15d5ddd-f2e2-4008-aafa-cddb04e4c845",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794092205208
+      }
+    ],
+    "6.2 Write property test for privacy boundary": [
+      {
+        "executionId": "f15d5ddd-f2e2-4008-aafa-cddb04e4c845",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794092205905
+      },
+      {
+        "executionId": "f15d5ddd-f2e2-4008-aafa-cddb04e4c845",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794092443502
+      }
+    ],
+    "6.3 Implement generate_content service": [
+      {
+        "executionId": "f15d5ddd-f2e2-4008-aafa-cddb04e4c845",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794092443972
+      },
+      {
+        "executionId": "f15d5ddd-f2e2-4008-aafa-cddb04e4c845",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794092659313
+      }
+    ],
+    "6.4 Write property test for source traceability": [
+      {
+        "executionId": "f15d5ddd-f2e2-4008-aafa-cddb04e4c845",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794092659404
+      },
+      {
+        "executionId": "f15d5ddd-f2e2-4008-aafa-cddb04e4c845",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794092797374
+      }
+    ],
+    "6.5 Write property test for generator context assembly": [
+      {
+        "executionId": "f15d5ddd-f2e2-4008-aafa-cddb04e4c845",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794092796836
+      },
+      {
+        "executionId": "f15d5ddd-f2e2-4008-aafa-cddb04e4c845",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794168638414
+      }
+    ],
+    "6.6 Write property test for advisory non-blocking": [
+      {
+        "executionId": "f15d5ddd-f2e2-4008-aafa-cddb04e4c845",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794168638932
+      },
+      {
+        "executionId": "f15d5ddd-f2e2-4008-aafa-cddb04e4c845",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794168875710
+      }
+    ],
+    "6.7 Write property test for Nebius failure atomicity": [
+      {
+        "executionId": "f15d5ddd-f2e2-4008-aafa-cddb04e4c845",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794168875601
+      },
+      {
+        "executionId": "f15d5ddd-f2e2-4008-aafa-cddb04e4c845",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794169979282
+      }
+    ],
+    "6.8 Implement edit_post service": [
+      {
+        "executionId": "f15d5ddd-f2e2-4008-aafa-cddb04e4c845",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794169979115
+      },
+      {
+        "executionId": "f15d5ddd-f2e2-4008-aafa-cddb04e4c845",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794170193408
+      }
+    ],
+    "6.9 Implement status transition services": [
+      {
+        "executionId": "f15d5ddd-f2e2-4008-aafa-cddb04e4c845",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794170193865
+      },
+      {
+        "executionId": "f15d5ddd-f2e2-4008-aafa-cddb04e4c845",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794170508317
+      }
+    ],
+    "6.10 Write property test for status transition validity": [
+      {
+        "executionId": "f15d5ddd-f2e2-4008-aafa-cddb04e4c845",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794170508448
+      },
+      {
+        "executionId": "f15d5ddd-f2e2-4008-aafa-cddb04e4c845",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794170758403
+      }
+    ],
+    "6. Pipeline services": [
+      {
+        "executionId": "f15d5ddd-f2e2-4008-aafa-cddb04e4c845",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794170758572
+      }
+    ],
+    "7. Checkpoint - Backend pipeline complete": [
+      {
+        "executionId": "f15d5ddd-f2e2-4008-aafa-cddb04e4c845",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794170762545
+      },
+      {
+        "executionId": "f15d5ddd-f2e2-4008-aafa-cddb04e4c845",
+        "chatSessionId": "sess_2160e973-3368-45aa-bf07-5188a9e87c7e",
+        "timestamp": 1794171073718
       }
     ]
   }

@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -39,6 +39,15 @@ from contentbu.models import (
 )
 
 IDEA_STATUSES = frozenset({"new", "used", "rejected"})
+POST_STATUSES = frozenset({"draft", "approved", "posted"})
+
+
+class StatusConflictError(Exception):
+    """A conditional status transition found a different current status."""
+
+    def __init__(self, current_status: str) -> None:
+        super().__init__(f"current status is {current_status!r}")
+        self.current_status = current_status
 
 
 class NotFoundError(LookupError):
@@ -178,6 +187,17 @@ class MemoryRepository:
             raise NotFoundError(f"business not found: {business_id}")
         return slug
 
+    async def get_profile(self, business_id: UUID) -> BusinessProfile:
+        """The business's profile; NotFoundError if it has none."""
+        profile = await self._session.scalar(
+            select(BusinessProfile)
+            .where(BusinessProfile.business_id == business_id)
+            .execution_options(populate_existing=True)
+        )
+        if profile is None:
+            raise NotFoundError(f"business profile not found: {business_id}")
+        return profile
+
     # -- captures ----------------------------------------------------------
 
     async def add_capture(self, business_id: UUID, capture: CaptureInput) -> Capture:
@@ -250,6 +270,10 @@ class MemoryRepository:
             raise
         return await self._get_idea(business_id, row.id)
 
+    async def get_idea(self, business_id: UUID, idea_id: UUID) -> Idea:
+        """The idea with its captures; NotFoundError if missing or foreign."""
+        return await self._get_idea(business_id, idea_id)
+
     async def list_ideas(
         self, business_id: UUID, status: str | None = None
     ) -> list[Idea]:
@@ -280,6 +304,38 @@ class MemoryRepository:
 
     async def list_rejected_ideas(self, business_id: UUID) -> list[Idea]:
         return await self.list_ideas(business_id, status="rejected")
+
+    async def transition_idea_status(
+        self, business_id: UUID, idea_id: UUID, from_status: str, to_status: str
+    ) -> Idea:
+        """Atomically move an idea ``from_status -> to_status``.
+
+        A conditional ``UPDATE ... WHERE status = :from`` makes the check and
+        the write one statement, so concurrent callers cannot both succeed from
+        a stale read. Missing/foreign idea: NotFoundError. Status no longer
+        ``from_status``: :class:`StatusConflictError` with the current status.
+        """
+        if from_status not in IDEA_STATUSES or to_status not in IDEA_STATUSES:
+            raise ValueError(f"invalid idea status: {from_status!r} -> {to_status!r}")
+        try:
+            updated = await self._session.scalar(
+                update(Idea)
+                .where(
+                    Idea.id == idea_id,
+                    Idea.business_id == business_id,
+                    Idea.status == from_status,
+                )
+                .values(status=to_status)
+                .returning(Idea.id)
+            )
+            await self._session.commit()
+        except Exception:
+            await self._session.rollback()
+            raise
+        idea = await self._get_idea(business_id, idea_id)
+        if updated is None:
+            raise StatusConflictError(idea.status)
+        return idea
 
     # -- posts -------------------------------------------------------------
 
@@ -326,6 +382,75 @@ class MemoryRepository:
             await self._session.rollback()
             raise
         return await self._get_post(business_id, row.id)
+
+    async def get_post(self, business_id: UUID, post_id: UUID) -> ContentPost:
+        """The post with claims and flags; NotFoundError if missing or foreign."""
+        return await self._get_post(business_id, post_id)
+
+    async def apply_post_edit(
+        self,
+        business_id: UUID,
+        post_id: UUID,
+        new_text: str,
+        previous_text: str,
+        deterministic_compliant: bool,
+        non_compliance_reason: str | None,
+        advisory_flags: tuple[AdvisoryFlagInput, ...],
+    ) -> ContentPost:
+        """Apply an owner edit in ONE transaction.
+
+        Updates the text and compliance fields, replaces the advisory flags,
+        reverts the status to ``draft`` and inserts the Owner_Edit. Everything
+        is stored or nothing is.
+        """
+        try:
+            post = await self._get_post(business_id, post_id)
+            post.post_text = new_text
+            post.deterministic_compliant = deterministic_compliant
+            post.non_compliance_reason = non_compliance_reason
+            post.status = "draft"
+            post.advisory_flags = [
+                AdvisoryFlag(rule=f.rule, reason=f.reason) for f in advisory_flags
+            ]
+            self._session.add(
+                OwnerEdit(
+                    business_id=business_id,
+                    content_post_id=post_id,
+                    previous_text=previous_text,
+                    new_text=new_text,
+                )
+            )
+            await self._session.commit()
+        except Exception:
+            await self._session.rollback()
+            raise
+        return await self._get_post(business_id, post_id)
+
+    async def transition_post_status(
+        self, business_id: UUID, post_id: UUID, from_status: str, to_status: str
+    ) -> ContentPost:
+        """Atomically move a post ``from_status -> to_status`` (see ideas)."""
+        if from_status not in POST_STATUSES or to_status not in POST_STATUSES:
+            raise ValueError(f"invalid post status: {from_status!r} -> {to_status!r}")
+        try:
+            updated = await self._session.scalar(
+                update(ContentPost)
+                .where(
+                    ContentPost.id == post_id,
+                    ContentPost.business_id == business_id,
+                    ContentPost.status == from_status,
+                )
+                .values(status=to_status)
+                .returning(ContentPost.id)
+            )
+            await self._session.commit()
+        except Exception:
+            await self._session.rollback()
+            raise
+        post = await self._get_post(business_id, post_id)
+        if updated is None:
+            raise StatusConflictError(post.status)
+        return post
 
     # -- owner edits -------------------------------------------------------
 
@@ -443,5 +568,7 @@ __all__ = [
     "NebiusLogInput",
     "NotFoundError",
     "PersonalCaptureError",
+    "POST_STATUSES",
     "PostInput",
+    "StatusConflictError",
 ]

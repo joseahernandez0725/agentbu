@@ -1,0 +1,183 @@
+"""Content generation service: idea -> sourced, rule-checked draft post.
+
+Flow of :func:`generate_content`::
+
+    load idea (must be ``new``; status untouched) + memory
+    -> generator (network from the style pack)
+    -> resolve claims (drop unsourced ones, report why)
+    -> deterministic rule check (never blocks saving)
+    -> advisory LLM review (never changes deterministic compliance)
+    -> save_post(..., mark_idea_used=True): post + claims + flags + idea=used
+       in ONE transaction
+
+Failure semantics: everything before the final save is read-only or pure, so
+any error raised by the generator or reviewer (e.g. a Nebius error) leaves no
+post and the idea stays ``new``, ready to be selected again. A non-compliant
+post is still saved as a draft, flagged ``deterministic_compliant=False`` with
+its reason, so the owner can edit it (Req 11.3).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from uuid import UUID
+
+from contentbu.checks import RuleChecker, non_compliance_reason
+from contentbu.components.protocols import Generator, LLMReviewer
+from contentbu.repository import (
+    AdvisoryFlagInput,
+    ClaimInput,
+    MemoryRepository,
+    PostInput,
+)
+from contentbu.schemas import (
+    BusinessProfileOut,
+    CaptureOut,
+    ContentPostOut,
+    GenerationMemory,
+    IdeaOut,
+    OwnerEditMemory,
+    RawClaim,
+)
+from contentbu.services.claims import dropped_reason, resolve_claims
+from contentbu.style.types import StylePack
+
+
+class InvalidTransitionError(Exception):
+    """The requested state change is not allowed from the current status (maps to 409).
+
+    ``current_status`` (when known) is the entity's status at the time of the
+    refusal, so the API can report it.
+    """
+
+    def __init__(self, message: str = "", current_status: str | None = None) -> None:
+        super().__init__(message)
+        self.current_status = current_status
+
+
+class UnknownNetworkError(ValueError):
+    """The network slug is not defined by the business's style pack."""
+
+    def __init__(self, slug: str, pack_slug: str) -> None:
+        super().__init__(f"unknown network {slug!r} for style pack {pack_slug!r}")
+        self.slug = slug
+
+
+@dataclass(frozen=True)
+class GenerationDeps:
+    """Explicit dependencies of :func:`generate_content` (inject fakes in tests)."""
+
+    repository: MemoryRepository
+    generator: Generator
+    llm_reviewer: LLMReviewer
+    style_pack: StylePack
+
+
+@dataclass(frozen=True)
+class DroppedClaim:
+    """A claim removed because its source did not resolve (Req 8.4)."""
+
+    text: str
+    source_capture_id: str
+    reason: str
+
+
+@dataclass(frozen=True)
+class GenerationResult:
+    post: ContentPostOut
+    dropped_claims: tuple[DroppedClaim, ...] = ()
+
+
+def _dropped(claim: RawClaim) -> DroppedClaim:
+    return DroppedClaim(
+        text=claim.text,
+        source_capture_id=claim.source_capture_id,
+        reason=dropped_reason(claim),
+    )
+
+
+async def generate_content(
+    deps: GenerationDeps,
+    business_id: UUID,
+    idea_id: UUID,
+    network_slug: str,
+) -> GenerationResult:
+    repo = deps.repository
+    pack = deps.style_pack
+
+    # 1. Idea: NotFoundError if missing/foreign; conflict unless still new.
+    idea = await repo.get_idea(business_id, idea_id)
+    if idea.status != "new":
+        raise InvalidTransitionError(
+            f"idea {idea_id} is {idea.status!r}; only 'new' ideas can be generated",
+            current_status=idea.status,
+        )
+    try:
+        network = pack.network(network_slug)
+    except KeyError:
+        raise UnknownNetworkError(network_slug, pack.slug) from None
+
+    # 2. Memory. Everything is converted to ORM-free schemas.
+    idea_out = IdeaOut.model_validate(idea)
+    captures = [CaptureOut.model_validate(c) for c in idea.captures]
+    profile = BusinessProfileOut.model_validate(await repo.get_profile(business_id))
+    edits = await repo.list_owner_edits(business_id)
+    rejected = await repo.list_rejected_ideas(business_id)
+    memory = GenerationMemory(
+        owner_edits=[
+            OwnerEditMemory(previous_text=e.previous_text, new_text=e.new_text)
+            for e in edits
+        ],
+        rejected_ideas=[r.concept for r in rejected],
+    )
+
+    # 3. Generate (may raise a Nebius error: nothing has been written yet).
+    raw = await deps.generator.generate(
+        idea_out, captures, profile, memory, network, pack
+    )
+
+    # 4. Claims: keep only those whose source is one of this business's captures.
+    valid_ids = await repo.get_capture_ids(business_id)
+    retained, dropped = resolve_claims(raw.claims, valid_ids)
+
+    # 5. Deterministic rules (blocking-by-flag, not by refusal to save).
+    report = RuleChecker(pack.deterministic_checks).check(
+        raw.post_text, retained, network
+    )
+
+    # 6. Advisory review (may raise a Nebius error: still nothing written).
+    flags = await deps.llm_reviewer.review(raw.post_text, pack)
+
+    # 7. One transaction: post + claims + flags + idea -> used.
+    saved = await repo.save_post(
+        business_id,
+        PostInput(
+            idea_id=idea_id,
+            post_text=raw.post_text,
+            network=network.slug,
+            deterministic_compliant=report.compliant,
+            non_compliance_reason=non_compliance_reason(report),
+            claims=tuple(
+                ClaimInput(text=c.text, source_capture_id=c.source_capture_id)
+                for c in retained
+            ),
+            advisory_flags=tuple(
+                AdvisoryFlagInput(rule=f.rule, reason=f.reason) for f in flags
+            ),
+        ),
+        mark_idea_used=True,
+    )
+    return GenerationResult(
+        post=ContentPostOut.model_validate(saved),
+        dropped_claims=tuple(_dropped(c) for c in dropped),
+    )
+
+
+__all__ = [
+    "DroppedClaim",
+    "GenerationDeps",
+    "GenerationResult",
+    "InvalidTransitionError",
+    "UnknownNetworkError",
+    "generate_content",
+]

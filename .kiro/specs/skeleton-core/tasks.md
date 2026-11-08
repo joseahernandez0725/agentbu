@@ -266,8 +266,8 @@ calls.
     - Return `AdvisoryFlag` list — non-blocking, advisory only
     - _Requirements: 10.3, 10.4_
 
-- [ ] 6. Pipeline services
-  - [ ] 6.1 Implement submit_capture service
+- [x] 6. Pipeline services
+  - [x] 6.1 Implement submit_capture service
     - Implement `submit_capture(business_id, content, owner_override=False)`:
       1. Load business context (topics/audience) from the profile
       2. If `owner_override=true`: skip the classifier entirely, store the capture directly as
@@ -283,7 +283,7 @@ calls.
       overrides and resubmits
     - _Requirements: 2.1, 2.2, 2.3, 2.5, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 4.4, 6.1, 6.2, 12.1, 12.4_
 
-  - [ ] 6.2 Write property test for privacy boundary
+  - [x] 6.2 Write property test for privacy boundary
     - **Property 1: Privacy Boundary — No Personal Capture Is Persisted**
     - **Validates: Requirements 2.5, 3.1, 3.2, 3.4, 12.4**
     - Generate random capture texts + classification sequences + override flags via Hypothesis
@@ -296,7 +296,7 @@ calls.
       classification)
     - Tag: `# Feature: skeleton-core, Property 1: Privacy Boundary`
 
-  - [ ] 6.3 Implement generate_content service
+  - [x] 6.3 Implement generate_content service
     - Implement `generate_content(business_id, idea_id, network_slug)`:
       1. Load the idea (must belong to the business, must be `new`); do NOT change its status yet
       2. Load source captures, profile (voice samples), owner edits, and rejected ideas from memory
@@ -314,7 +314,7 @@ calls.
     - _Requirements: 5.1, 5.2, 7.1, 7.2, 7.3, 7.4, 7.5, 8.1, 8.2, 8.4, 8.5, 8.6, 10.1, 10.2, 10.4, 10.5,
       11.3, 12.1, 12.2, 12.3, 17.1, 17.2, 17.3_
 
-  - [ ] 6.4 Write property test for source traceability
+  - [x] 6.4 Write property test for source traceability
     - **Property 2: Source Traceability — Only Valid-Source Claims Are Retained**
     - **Validates: Requirements 7.4, 8.1, 8.2**
     - Use FakeGenerator returning `RawPost`s with claims referencing a mix of existing capture IDs,
@@ -323,7 +323,7 @@ calls.
       saved
     - Tag: `# Feature: skeleton-core, Property 2: Source Traceability`
 
-  - [ ] 6.5 Write property test for generator context assembly
+  - [x] 6.5 Write property test for generator context assembly
     - **Property 8: Generator Context Assembly — Memory Shapes Generation**
     - **Validates: Requirements 5.2, 7.2, 14.3**
     - Use FakeGenerator as a spy recording the received payload; real repository provides memory data
@@ -332,7 +332,7 @@ calls.
       idea
     - Tag: `# Feature: skeleton-core, Property 8: Generator Context Assembly`
 
-  - [ ] 6.6 Write property test for advisory non-blocking
+  - [x] 6.6 Write property test for advisory non-blocking
     - **Property 9: Advisory Flags Are Non-Blocking**
     - **Validates: Requirements 10.4**
     - Use FakeLLMReviewer returning arbitrary flag sets; FakeGenerator provides posts; real deterministic
@@ -342,7 +342,7 @@ calls.
       flags); the post can transition `draft → approved` regardless of flags
     - Tag: `# Feature: skeleton-core, Property 9: Advisory Non-Blocking`
 
-  - [ ] 6.7 Write property test for Nebius failure atomicity
+  - [x] 6.7 Write property test for Nebius failure atomicity
     - **Property 10: Nebius Failure Atomicity — No Broken Post Is Saved**
     - **Validates: Requirements 17.1, 17.2, 17.3**
     - Use FakeNebiusClient that raises on cue (timeout after retry, parse error, API error); Hypothesis
@@ -353,7 +353,7 @@ calls.
       same transaction as the post
     - Tag: `# Feature: skeleton-core, Property 10: Nebius Failure Atomicity`
 
-  - [ ] 6.8 Implement edit_post service
+  - [x] 6.8 Implement edit_post service
     - Implement `edit_post(business_id, post_id, new_text)`:
       1. Load the post (must belong to the business); record the previous text
       2. Store `Owner_Edit` in memory via `repo.add_owner_edit`
@@ -363,7 +363,7 @@ calls.
     - Default: re-run LLM review on edited text (configurable — default re-review)
     - _Requirements: 4.4, 5.1, 5.3, 11.8_
 
-  - [ ] 6.9 Implement status transition services
+  - [x] 6.9 Implement status transition services
     - Implement `approve_post(business_id, post_id)`: validate `draft → approved`; reject invalid
       transitions with 409 Conflict and current status
     - Implement `mark_posted(business_id, post_id)`: validate `approved → posted`; reject invalid
@@ -372,7 +372,7 @@ calls.
     - Invalid transitions leave status unchanged
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.9, 14.1, 14.2_
 
-  - [ ] 6.10 Write property test for status transition validity
+  - [x] 6.10 Write property test for status transition validity
     - **Property 6: Status Transition Validity**
     - **Validates: Requirements 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8, 11.9, 14.1, 14.4**
     - Generate random sequences of status-update operations for Ideas and Content_Posts via Hypothesis
@@ -383,7 +383,7 @@ calls.
     - Assert: `list_ideas(status='new')` returns only `new` ideas (rejected/used excluded)
     - Tag: `# Feature: skeleton-core, Property 6: Status Transition Validity`
 
-- [ ] 7. Checkpoint - Backend pipeline complete
+- [x] 7. Checkpoint - Backend pipeline complete
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 8. API layer
