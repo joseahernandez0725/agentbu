@@ -48,7 +48,8 @@ Source material. Use only these captures:
 
 Rules:
 {% for r in hard_rules %}- {{ r }}
-{% endfor %}- Use bullet points ("- ") instead of numbered lists.
+{% endfor %}- Plain text only: social networks do not render Markdown, so no **bold**, no # headings. No emojis unless the owner's posts above use them.
+- Use bullet points ("- ") instead of numbered lists.
 - Do not add any number, date or amount that is not present in the text of one of your claims, in digits or in words. When no source gives a figure, leave the quantity out.
 - Every factual statement must be listed as a claim with the source_capture_id of the capture it comes from. Do not invent projects, clients or numbers.
 - Keep post_text at most {{ max_length }} characters.

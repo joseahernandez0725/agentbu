@@ -60,7 +60,20 @@ async def _transition_post(
 async def approve_post(
     repo: MemoryRepository, business_id: UUID, post_id: UUID
 ) -> ContentPostOut:
-    """``draft -> approved``. Advisory flags never block approval."""
+    """``draft -> approved``. Deterministic violations block; advisory flags never do.
+
+    A post with ``deterministic_compliant=False`` is refused with
+    :class:`InvalidTransitionError` (409) whose message carries the stored
+    non-compliance reason. The owner edits the post (``edit_post`` re-runs the
+    checks) until it passes, then approves.
+    """
+    post = await repo.get_post(business_id, post_id)  # NotFoundError
+    if post.status == "draft" and not post.deterministic_compliant:
+        reason = post.non_compliance_reason or "deterministic rule check failed"
+        raise InvalidTransitionError(
+            f"post {post_id} cannot be approved: {reason}",
+            current_status=post.status,
+        )
     return await _transition_post(repo, business_id, post_id, "draft", "approved")
 
 

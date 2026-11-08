@@ -52,9 +52,16 @@ POST_MODEL = {
     "mark_posted": {"approved": "posted"},
     # edit: draft stays draft (allowed), approved reverts to draft, posted refused
     "edit": {"draft": "draft", "approved": "draft"},
+    # edit_bad: same transitions, but leaves the post non-compliant
+    "edit_bad": {"draft": "draft", "approved": "draft"},
 }
 
 _texts = count()
+
+
+def _letters(n: int) -> str:
+    """Digit-free unique token (digits would trip the sourced-number check)."""
+    return "".join(chr(97 + int(d)) for d in str(n))
 
 
 async def _cleanup(session_factory, business_id):
@@ -156,8 +163,13 @@ async def test_status_transitions_follow_state_machines(session_factory, idea_op
             # -- posts -----------------------------------------------------------
             post = first.post
             model_status = "draft"
+            model_compliant = True  # the generated "A post." has no numbers
             for op in post_ops:
                 expected = POST_MODEL[op].get(model_status)
+                # Deterministic violations block approval (draft -> approved only
+                # when compliant); edits re-run the checks on the new text.
+                if op == "approve" and expected is not None and not model_compliant:
+                    expected = None
                 try:
                     if op == "approve":
                         await approve_post(repo, business_id, post.id)
@@ -165,17 +177,25 @@ async def test_status_transitions_follow_state_machines(session_factory, idea_op
                         await mark_posted(repo, business_id, post.id)
                     else:
                         deps = EditDeps(repo, FakeLLMReviewer(), PACK)
-                        await edit_post(deps, business_id, post.id, f"Edited {next(_texts)}.")
+                        n = _letters(next(_texts))
+                        # "edit_bad" embeds a number no claim covers -> non-compliant.
+                        new_text = f"Edited {n}." if op == "edit" else f"Edited {n} 4242."
+                        await edit_post(deps, business_id, post.id, new_text)
+                        model_compliant = op == "edit"
                     raised = None
                 except InvalidTransitionError as exc:
                     raised = exc
                 if expected is None:
                     assert raised is not None, f"{op} from {model_status} must be refused"
                     assert raised.current_status == model_status
+                    if op == "approve" and model_status == "draft":
+                        assert "4242" in str(raised)  # carries the non-compliance reason
                 else:
                     assert raised is None, f"{op} from {model_status} must succeed"
                     model_status = expected
-                assert (await repo.get_post(business_id, post.id)).status == model_status
+                stored = await repo.get_post(business_id, post.id)
+                assert stored.status == model_status
+                assert stored.deterministic_compliant == model_compliant
     finally:
         await _cleanup(session_factory, business_id)
 

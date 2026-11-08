@@ -178,6 +178,36 @@ class MemoryRepository:
             raise
         return business, prof, created
 
+    async def get_business(self, business_id: UUID) -> Business:
+        """The business row; NotFoundError if absent."""
+        business = await self._session.scalar(
+            select(Business)
+            .where(Business.id == business_id)
+            .execution_options(populate_existing=True)
+        )
+        if business is None:
+            raise NotFoundError(f"business not found: {business_id}")
+        return business
+
+    async def update_profile(
+        self, business_id: UUID, profile: BusinessProfileInput
+    ) -> BusinessProfile:
+        """Replace the profile fields of an existing business (NotFoundError if absent)."""
+        try:
+            prof = await self.get_profile(business_id)
+            prof.name = profile.name
+            prof.description = profile.description
+            prof.audience = list(profile.audience)
+            prof.topics = list(profile.topics)
+            prof.trusted_sources = list(profile.trusted_sources)
+            prof.voice_samples = list(profile.voice_samples)
+            prof.hard_rules = list(profile.hard_rules)
+            await self._session.commit()
+        except Exception:
+            await self._session.rollback()
+            raise
+        return await self.get_profile(business_id)
+
     async def get_style_pack_slug(self, business_id: UUID) -> str:
         """The industry slug in ``businesses.style_pack``; NotFoundError if absent."""
         slug = await self._session.scalar(
@@ -230,6 +260,15 @@ class MemoryRepository:
             select(Capture.id).where(Capture.business_id == business_id)
         )
         return set(result)
+
+    async def get_discarded_count(self, business_id: UUID) -> int:
+        """Current Discarded_Counter (0 when nothing was discarded yet)."""
+        count = await self._session.scalar(
+            select(DiscardedCounter.count).where(
+                DiscardedCounter.business_id == business_id
+            )
+        )
+        return count or 0
 
     async def increment_discarded(self, business_id: UUID) -> int:
         """Atomically bump the discarded counter (creating it if missing)."""
@@ -386,6 +425,23 @@ class MemoryRepository:
     async def get_post(self, business_id: UUID, post_id: UUID) -> ContentPost:
         """The post with claims and flags; NotFoundError if missing or foreign."""
         return await self._get_post(business_id, post_id)
+
+    async def list_posts(
+        self, business_id: UUID, status: str | None = None
+    ) -> list[ContentPost]:
+        stmt = (
+            select(ContentPost)
+            .where(ContentPost.business_id == business_id)
+            .options(
+                selectinload(ContentPost.claims),
+                selectinload(ContentPost.advisory_flags),
+            )
+            .order_by(ContentPost.created_at, ContentPost.id)
+            .execution_options(populate_existing=True)
+        )
+        if status is not None:
+            stmt = stmt.where(ContentPost.status == status)
+        return list(await self._session.scalars(stmt))
 
     async def apply_post_edit(
         self,

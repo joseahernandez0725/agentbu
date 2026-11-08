@@ -262,7 +262,7 @@ publish content that violates them.
    claim, as defined in Requirement 8).
 2. IF a Content_Post fails a deterministic check, THEN THE Rule_Checker SHALL flag the Content_Post as non-compliant
    and SHALL report which check failed. THE ContentBu SHALL NOT present a Content_Post as compliant while it has an
-   unresolved deterministic violation.
+   unresolved deterministic violation, and SHALL NOT allow it to be approved (see Requirement 11.10).
 3. WHERE a Style_Pack defines advisory Hard_Rules requiring human judgment, THE LLM_Reviewer SHALL review each
    Content_Post using the Nebius_Reasoner. For the Professional_Services_Style_Pack, the advisory rule is: no personalized tax
    advice.
@@ -288,6 +288,9 @@ rejected, a draft, approved, or posted.
 8. WHEN the owner edits an approved Content_Post, THE ContentBu SHALL revert the Post_Status to `draft`.
 9. The Post_Status SHALL advance only in the order: `draft` → `approved` → `posted`, except that editing an approved
    post reverts the Post_Status to `draft`.
+10. IF the owner approves a draft Content_Post whose deterministic check result is non-compliant, THEN THE ContentBu
+    SHALL refuse the approval, SHALL leave the Post_Status `draft`, and SHALL report the non-compliance reason
+    (HTTP 409 Conflict). The owner edits the Content_Post until the deterministic checks pass (editing re-runs them), then approves. Advisory flags (Requirement 10.4) never block approval.
 
 ### Requirement 12: End-to-End Loop for a Single Manual Capture
 
@@ -349,7 +352,8 @@ captures, browse my idea board, and review and approve generated posts from my p
 4. THE Post View screen SHALL display the post text, each claim with its source Capture reference, the rule-check
    results (deterministic flags and LLM-based advisory flags with reasons), and an Edit and Approve button. WHEN the
    owner edits the post text, THE ContentBu SHALL save the edit and revert the Post_Status to `draft`. WHEN the owner
-   approves, THE ContentBu SHALL set the Post_Status to `approved`. WHEN a Content_Post has Post_Status `approved`,
+   approves, THE ContentBu SHALL set the Post_Status to `approved`, unless the post is deterministically non-compliant,
+   in which case the Approve action is refused and the reason is shown (Requirement 11.10). WHEN a Content_Post has Post_Status `approved`,
    THE Post View screen SHALL display a "Mark as posted" button. WHEN the owner taps "Mark as posted", THE ContentBu
    SHALL set the Post_Status to `posted` (per Requirement 11).
 5. THE UI SHALL be installable as a PWA on iOS and Android.
@@ -480,7 +484,7 @@ non-compliant.
 **Property:** For any sequence of status-update operations applied to an Idea or a Content_Post, each transition is
 valid for the corresponding state machine:
 - Idea transitions: `new` → `used`, `new` → `rejected`. No other transitions are valid.
-- Post transitions: `draft` → `approved`, `approved` → `posted`, `approved` → `draft` (on edit). No backward
+- Post transitions: `draft` → `approved` (only while deterministically compliant), `approved` → `posted`, `approved` → `draft` (on edit). No backward
   transition from `posted`, and no skip from `draft` to `posted`.
 
 **Test approach:** Generate random sequences of status-update operations for both Ideas and Content_Posts. Assert that

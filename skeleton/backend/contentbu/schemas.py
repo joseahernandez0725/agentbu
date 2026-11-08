@@ -151,6 +151,28 @@ class ContentPostOut(ApiModel):
     updated_at: dt.datetime
 
 
+class DroppedClaimOut(ApiModel):
+    """A generated claim removed because its source did not resolve (Req 8.4)."""
+
+    text: str
+    source_capture_id: str
+    reason: str
+
+
+class GeneratedPostOut(ContentPostOut):
+    """``ContentPostOut`` plus the claims dropped during generation (Req 8.4, 8.6)."""
+
+    dropped_claims: list[DroppedClaimOut] = Field(default_factory=list)
+
+
+class DiscardedCountOut(ApiModel):
+    discarded_count: int = Field(ge=0)
+
+
+class GeneratePostIn(ApiModel):
+    network: str = Field(min_length=1)
+
+
 class EditPostIn(ApiModel):
     post_text: str = Field(min_length=1)
 
@@ -215,7 +237,11 @@ __all__ = [
     "CaptureSubmitOut",
     "ClaimOut",
     "ContentPostOut",
+    "DiscardedCountOut",
+    "DroppedClaimOut",
     "EditPostIn",
+    "GeneratePostIn",
+    "GeneratedPostOut",
     "GenerationMemory",
     "IdeaOut",
     "IdeaStatus",

@@ -130,6 +130,48 @@ async def test_approve_invalid(env, start):
     assert (await repo.get_post(bid, post.id)).status == start
 
 
+async def test_approve_refused_for_non_compliant_post_until_edited(env):
+    from contentbu.services import EditDeps, edit_post
+
+    repo, bid, *_ = env
+    post = await _post(env)
+    # Make the stored draft non-compliant (uncovered number), as generation would.
+    await env[4].execute(
+        update(ContentPost)
+        .where(ContentPost.id == post.id)
+        .values(deterministic_compliant=False, non_compliance_reason="uncovered numbers: 99")
+    )
+    await env[4].commit()
+    with pytest.raises(InvalidTransitionError) as ei:
+        await approve_post(repo, bid, post.id)
+    assert ei.value.current_status == "draft"
+    assert "uncovered numbers: 99" in str(ei.value)
+    assert (await repo.get_post(bid, post.id)).status == "draft"
+
+    # Editing re-runs the checks; the fixed post can be approved.
+    edited = await edit_post(EditDeps(repo, FakeLLMReviewer(), PACK), bid, post.id, "Clean text.")
+    assert edited.deterministic_compliant is True
+    assert (await approve_post(repo, bid, post.id)).status == "approved"
+
+
+async def test_approve_ignores_advisory_flags(env):
+    repo, bid, _, cap, _ = env
+    idea = await _idea(env)
+    res = await generate_content(
+        GenerationDeps(
+            repo,
+            FakeGenerator.with_sources("A post.", [cap]),
+            FakeLLMReviewer(),
+            PACK,
+        ),
+        bid,
+        idea.id,
+        "x",
+    )
+    assert res.post.deterministic_compliant is True
+    assert (await approve_post(repo, bid, res.post.id)).status == "approved"
+
+
 @pytest.mark.parametrize("start", ["draft", "posted"])
 async def test_mark_posted_invalid(env, start):
     repo, bid, *_ = env

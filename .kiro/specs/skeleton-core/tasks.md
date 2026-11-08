@@ -386,8 +386,8 @@ calls.
 - [x] 7. Checkpoint - Backend pipeline complete
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 8. API layer
-  - [ ] 8.1 Implement FastAPI routers for all endpoints
+- [x] 8. API layer
+  - [x] 8.1 Implement FastAPI routers for all endpoints
     - Create routers with `/api` prefix, all scoped by `business_id` in the path:
       - `GET /businesses/{id}`, `GET/PUT /businesses/{id}/profile`
       - `POST /businesses/{id}/captures` (submit capture; runs classification or owner override)

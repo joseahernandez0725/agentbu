@@ -652,6 +652,9 @@ interfaces (not the LLM implementations), and orchestrate one DB transaction eac
 
 `approve_post`, `mark_posted`, `reject_idea` — validate the transition against the state machine, apply it, and
 reject invalid transitions (e.g. `posted → draft`, `draft → posted`, `used → new`) leaving the status unchanged.
+`approve_post` additionally enforces the deterministic gate: a draft with `deterministic_compliant == false` is refused
+with `InvalidTransitionError` (409, `current_status='draft'`, message carrying `non_compliance_reason`). The owner edits
+the post until it passes (`apply_post_edit` re-runs the checks), then approves. Advisory flags never block.
 
 ### Claim resolution and number-coverage algorithms
 
@@ -835,19 +838,22 @@ A number in `post_text` not covered by any retained claim causes the post to be 
 its state machine; invalid transitions are rejected and leave the status unchanged.
 
 - Idea: `new → used`, `new → rejected`. No `used → new`, `rejected → new`, `used → rejected`.
-- Post: `draft → approved`, `approved → posted`, `approved → draft` (on edit). No `posted → draft`,
-  `posted → approved`, `draft → posted`.
+- Post: `draft → approved` **only while `deterministic_compliant` is true**, `approved → posted`,
+  `approved → draft` (on edit). No `posted → draft`, `posted → approved`, `draft → posted`. Approving a non-compliant
+  draft is refused (409, status unchanged, reason reported); an edit re-runs the checks, so a fixed post becomes
+  approvable and an edit that introduces a violation makes it non-approvable again.
 - The new-ideas listing contains only ideas with `status == new` (rejected/used are excluded).
 
-**Validates: Requirements 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8, 11.9, 14.1, 14.4**
+**Validates: Requirements 10.2, 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8, 11.9, 11.10, 14.1, 14.4**
 
 - **Code path:** `services.approve_post`, `mark_posted`, `edit_post`, `reject_idea`, and the listing filter
   `list_ideas(status='new')`. Transition validation lives in the service layer. The `new → used` transition happens
   atomically with Content_Post creation in the `generate_content` save transaction — never at idea selection time.
 - **Mocking:** pure state-machine logic; no Nebius. The DB may be real or an in-memory fake repository; Hypothesis
   generates random sequences of operations.
-- **Assertion:** valid transitions produce the expected status; invalid ones are rejected (error) and the status is
-  unchanged; `list_ideas(new)` returns only `new` ideas.
+- **Assertion:** valid transitions produce the expected status; invalid ones (including approving a non-compliant
+  draft, whose error carries the non-compliance reason) are rejected and the status is unchanged;
+  `deterministic_compliant` always matches the last edit; `list_ideas(new)` returns only `new` ideas.
 
 ### Property 7: Data Model Serialization Round-Trip
 
@@ -887,7 +893,8 @@ and the post's `status` are unaffected by the advisory flag; the post remains ap
 - **Mocking:** `FakeLLMReviewer` returns arbitrary flag sets; `FakeGenerator` provides posts; the deterministic
   checker is real. Hypothesis generates random flag sets and posts.
 - **Assertion:** a flagged post's `deterministic_compliant` equals the deterministic report (unchanged by flags), and
-  the post can transition `draft → approved` regardless of flags.
+  the post can transition `draft → approved` regardless of flags (when it is deterministically compliant; a
+  deterministic violation, unlike an advisory flag, blocks approval — Property 6).
 
 ### Property 10: Nebius Failure Atomicity — No Broken Post Is Saved
 
@@ -928,14 +935,16 @@ error), no Content_Post is saved and a human-readable error is surfaced to the o
 
 - **Invalid status transitions:** the service rejects `used → new`, `rejected → new`, `used → rejected`,
   `posted → draft`, `posted → approved`, and `draft → posted` with HTTP 409 Conflict and the current status, leaving
-  the status unchanged.
+  the status unchanged. Approving a draft whose `deterministic_compliant` is false is also refused with 409 (current
+  status `draft`) and the `non_compliance_reason`; the owner edits the post until the checks pass.
 - **Cross-business access:** a request for business B's resource that belongs to business A returns 404 (scoped
   queries return nothing; we do not leak existence).
 - **Unresolved source_capture_id:** dropped claims are reported to the owner (Requirement 8.4) but do not fail
   generation — the post is saved with only the retained claims and its compliance flag.
 - **Non-compliant deterministic checks:** the post is still saved as a `draft` but flagged non-compliant with the
-  reason; it is never presented as compliant while an unresolved violation exists (Requirement 10.2). Advisory flags
-  never block (Requirement 10.4).
+  reason; it is never presented as compliant while an unresolved violation exists (Requirement 10.2), and
+  `approve_post` refuses it with 409 until an edit makes it pass (Requirement 11.10). Advisory flags never block
+  (Requirement 10.4).
 
 ### Frontend error and empty states
 
@@ -969,7 +978,7 @@ tests exercise skeleton logic, not Nebius.
 | 6 Status Transitions | none (pure logic) | random sequences of status operations | valid transitions succeed; invalid rejected, status unchanged; new-listing excludes non-new |
 | 7 Serialization Round-Trip | none | random model instances | deserialize(serialize(obj)) == obj |
 | 8 Generator Context Assembly | FakeGenerator (spy) | random profiles, edits, rejected ideas | payload includes voice samples, edits, rejected ideas |
-| 9 Advisory Non-Blocking | FakeLLMReviewer, FakeGenerator | random flag sets + posts | flags attached; compliant/status unaffected; still approvable |
+| 9 Advisory Non-Blocking | FakeLLMReviewer, FakeGenerator | random flag sets + posts | flags attached; compliant/status unaffected; still approvable (if deterministically compliant) |
 | 10 Nebius Failure Atomicity | FakeNebiusClient (raises) | failure type (timeout/parse/api) | no post saved; idea stays new; clear error; single-retry-then-success still saves |
 
 **Mocking approach (how components are mocked):**

@@ -28,7 +28,12 @@ from contentbu.repository import (
     MemoryRepository,
 )
 from contentbu.schemas import RawClaim, RawPost, RetainedClaim
-from contentbu.services import GenerationDeps, approve_post, generate_content
+from contentbu.services import (
+    GenerationDeps,
+    InvalidTransitionError,
+    approve_post,
+    generate_content,
+)
 from contentbu.style.loader import load_style_pack
 
 pytestmark = pytest.mark.integration
@@ -99,7 +104,7 @@ async def _load_post(session, post_id) -> ContentPost:
 
 
 # Feature: skeleton-core, Property 9: Advisory Non-Blocking
-# Validates: Requirements 10.4
+# Validates: Requirements 10.4, 11.10
 @settings(max_examples=100, deadline=None)
 @given(sc=_scenario)
 async def test_advisory_flags_are_non_blocking(session_factory, sc):
@@ -160,14 +165,21 @@ async def test_advisory_flags_are_non_blocking(session_factory, sc):
             )
             assert unflagged.advisory_flags == []
 
-            # Approval is not obstructed by flags (service level).
-            approved = await approve_post(repo, business_id, flagged.id)
-            assert approved.status == "approved"
-            assert len(approved.advisory_flags) == len(flags)
-            async with session_factory() as check:
-                again = await _load_post(check, flagged.id)
-                assert again.status == "approved"
-                assert len(again.advisory_flags) == len(flags)
-                assert again.deterministic_compliant == expected.compliant
+            # Approval depends only on the deterministic report, never on flags.
+            if expected.compliant:
+                approved = await approve_post(repo, business_id, flagged.id)
+                assert approved.status == "approved"
+                assert len(approved.advisory_flags) == len(flags)
+                async with session_factory() as check:
+                    again = await _load_post(check, flagged.id)
+                    assert again.status == "approved"
+                    assert len(again.advisory_flags) == len(flags)
+                    assert again.deterministic_compliant == expected.compliant
+            else:
+                # Same refusal with or without flags (the deterministic gate, not the flags).
+                for post in (flagged, unflagged):
+                    with pytest.raises(InvalidTransitionError):
+                        await approve_post(repo, business_id, post.id)
+                    assert (await repo.get_post(business_id, post.id)).status == "draft"
     finally:
         await _cleanup(session_factory, business_id)
