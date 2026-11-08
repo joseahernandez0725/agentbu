@@ -413,13 +413,13 @@ calls.
     - _Requirements: 13.2, 13.3, 13.4_
 
 - [ ] 9. Web frontend
-  - [ ] 9.1 Set up React PWA shell, routing, and API client
+  - [x] 9.1 Set up React PWA shell, routing, and API client
     - Create mobile-first app shell with three routes: Submit Capture, Idea Board, Post View
     - Implement API client wrapping fetch with base URL from env, error handling, loading/empty/error states
     - Configure PWA manifest and service worker for installability on iOS and Android
     - _Requirements: 15.1, 15.5_
 
-  - [ ] 9.2 Implement Submit Capture screen
+  - [x] 9.2 Implement Submit Capture screen
     - Form with text content input and submit button
     - On submit: call `POST /businesses/{id}/captures`
     - If discarded as personal: display "N item(s) discarded as personal" with Discarded_Counter count,
@@ -428,7 +428,7 @@ calls.
     - Show error state on Nebius failure with retry affordance
     - _Requirements: 3.4, 15.2_
 
-  - [ ] 9.3 Implement Idea Board screen
+  - [x] 9.3 Implement Idea Board screen
     - Display all ideas with status `new` for the business
     - Each idea shows source origin: "From what you captured on [date] about..." identifying the
       capture(s) the idea originated from
@@ -436,7 +436,7 @@ calls.
     - Tapping an idea initiates content generation (navigates to Post View)
     - _Requirements: 6.2, 6.3, 14.4, 15.3_
 
-  - [ ] 9.4 Implement Post View screen
+  - [x] 9.4 Implement Post View screen
     - Display post text, each claim with its source Capture reference
     - Display rule-check results: deterministic flags (non-compliance reason) and LLM-based advisory flags
       with reasons, shown distinctly

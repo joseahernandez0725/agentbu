@@ -1,13 +1,13 @@
 # ContentBu web (skeleton/web)
 
-React + Vite + TypeScript installable PWA, mobile-first. Currently project setup only; the three screens come in
-tasks 9.x of the skeleton-core spec.
+React + Vite + TypeScript installable PWA, mobile-first. Three screens: Submit Capture, Idea Board, Post View.
+Copy `.env.example` to `.env` and set `VITE_BUSINESS_ID` to the seeded business id.
 
 ## Commands
 
 ```
 npm install
-npm run dev         # Vite dev server, proxies /api to localhost:8000
+npm run dev         # Vite dev server, proxies /api to localhost:8001
 npm run build       # typecheck + production build (dist/)
 npm run typecheck
 npm test            # vitest (jsdom) + fast-check

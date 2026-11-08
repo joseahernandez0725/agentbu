@@ -1,0 +1,66 @@
+/** Wire types, mirroring skeleton/backend/contentbu/schemas.py (snake_case JSON). */
+export type IdeaStatus = "new" | "used" | "rejected";
+export type PostStatus = "draft" | "approved" | "posted";
+
+export interface Capture {
+  id: string;
+  business_id: string;
+  source_type: string;
+  content: string;
+  classification: string;
+  created_at: string;
+}
+
+export interface Idea {
+  id: string;
+  business_id: string;
+  status: IdeaStatus;
+  concept: string;
+  captures: Capture[];
+  created_at: string;
+  updated_at: string;
+}
+
+/** Either a personal-discard result or the idea created from the capture. */
+export interface CaptureSubmitResult {
+  discarded_count?: number;
+  override_available?: boolean;
+  idea?: Idea;
+}
+
+export interface Claim {
+  id: string;
+  text: string;
+  source_capture_id: string;
+}
+
+export interface AdvisoryFlag {
+  id: string;
+  rule: string;
+  reason: string;
+}
+
+export interface ContentPost {
+  id: string;
+  business_id: string;
+  idea_id: string;
+  post_text: string;
+  network: string;
+  status: PostStatus;
+  deterministic_compliant: boolean;
+  non_compliance_reason: string | null;
+  claims: Claim[];
+  advisory_flags: AdvisoryFlag[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DroppedClaim {
+  text: string;
+  source_capture_id: string;
+  reason: string;
+}
+
+export interface GeneratedPost extends ContentPost {
+  dropped_claims: DroppedClaim[];
+}

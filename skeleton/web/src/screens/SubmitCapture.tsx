@@ -1,0 +1,64 @@
+import { useMutation } from "@tanstack/react-query";
+import { useState, type FormEvent } from "react";
+import { useNavigate } from "react-router";
+import { useApi } from "../api/ApiContext";
+import { ErrorState } from "../components/States";
+import { discardedMessage } from "../format";
+
+export function SubmitCapture() {
+  const api = useApi();
+  const navigate = useNavigate();
+  const [content, setContent] = useState("");
+
+  const submit = useMutation({
+    mutationFn: (ownerOverride: boolean) => api.submitCapture(content, ownerOverride),
+    onSuccess: (result) => {
+      if (result.idea) {
+        setContent("");
+        navigate("/ideas");
+      }
+    },
+  });
+
+  const discarded =
+    submit.data && submit.data.discarded_count !== undefined ? submit.data : null;
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (content.trim()) submit.mutate(false);
+  }
+
+  return (
+    <section aria-labelledby="capture-title">
+      <h2 id="capture-title">Submit capture</h2>
+      <form onSubmit={onSubmit}>
+        <label htmlFor="capture-content">What did you research or learn?</label>
+        <textarea
+          id="capture-content"
+          rows={8}
+          value={content}
+          onChange={(e) => setContent(e.target.value)}
+          placeholder="Paste text or notes from your research"
+        />
+        <button type="submit" disabled={submit.isPending || !content.trim()}>
+          {submit.isPending ? "Submitting…" : "Submit"}
+        </button>
+      </form>
+
+      {discarded && (
+        <div role="status" className="state">
+          <p>{discardedMessage(discarded.discarded_count ?? 0)}</p>
+          {discarded.override_available && (
+            <button type="button" disabled={submit.isPending} onClick={() => submit.mutate(true)}>
+              It's for my business
+            </button>
+          )}
+        </div>
+      )}
+
+      {submit.isError && (
+        <ErrorState error={submit.error} onRetry={() => submit.mutate(false)} />
+      )}
+    </section>
+  );
+}

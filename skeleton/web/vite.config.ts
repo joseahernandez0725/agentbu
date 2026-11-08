@@ -3,7 +3,8 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [react()],
-  server: { proxy: { "/api": "http://localhost:8000" } },
+  // Ports 8001/5174 so ContentBu runs beside ContaBu (8000/5173).
+  server: { port: 5174, strictPort: true, proxy: { "/api": "http://localhost:8001" } },
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test-setup.ts"],
