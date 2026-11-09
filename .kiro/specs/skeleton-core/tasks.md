@@ -412,7 +412,7 @@ calls.
     - Test error cases: cross-business 404, invalid status transition 409, Nebius failure 502
     - _Requirements: 13.2, 13.3, 13.4_
 
-- [ ] 9. Web frontend
+- [x] 9. Web frontend
   - [x] 9.1 Set up React PWA shell, routing, and API client
     - Create mobile-first app shell with three routes: Submit Capture, Idea Board, Post View
     - Implement API client wrapping fetch with base URL from env, error handling, loading/empty/error states
@@ -496,7 +496,7 @@ calls.
     - With a deterministic fake, assert the output reflects the edit
     - _Requirements: 5.1, 5.2, 5.3, 5.4_
 
-- [ ] 11. Final checkpoint - Ensure all tests pass
+- [x] 11. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 - [x] 12. Live-test follow-ups
