@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol, runtime_checkable
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from contentbu.schemas import (
     BusinessProfileOut,
@@ -24,6 +24,7 @@ from contentbu.schemas import (
     GenerationMemory,
     IdeaOut,
     RawPost,
+    clip_title,
 )
 from contentbu.style.types import Network, StylePack
 
@@ -48,11 +49,26 @@ class BusinessContext:
 
 
 class IdeaConcept(BaseModel):
-    """A generated idea concept (becomes ``ideas.concept``)."""
+    """A generated idea: a short title (at most 80 characters) and a separate summary.
+
+    A longer title is shortened on construction, so no generator, real or fake, can
+    hand the pipeline a title the ``ideas.title`` column would reject.
+    """
 
     model_config = ConfigDict(frozen=True)
 
-    concept: str = Field(min_length=1)
+    title: str = Field(min_length=1)
+    summary: str = ""
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def _clip(cls, value: object) -> object:
+        return clip_title(value) if isinstance(value, str) else value
+
+    @field_validator("summary", mode="after")
+    @classmethod
+    def _strip_summary(cls, value: str) -> str:
+        return value.strip()
 
 
 class AdvisoryFlag(BaseModel):

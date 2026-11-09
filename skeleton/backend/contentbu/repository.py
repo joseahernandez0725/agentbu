@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import select, update
@@ -83,7 +84,8 @@ class CaptureInput:
 
 @dataclass(frozen=True)
 class IdeaInput:
-    concept: str
+    title: str
+    summary: str = ""
     capture_ids: tuple[UUID, ...] = ()
     status: str = "new"
 
@@ -107,6 +109,7 @@ class PostInput:
     network: str
     deterministic_compliant: bool
     non_compliance_reason: str | None = None
+    failed_checks: tuple[dict[str, Any], ...] = ()
     claims: tuple[ClaimInput, ...] = field(default_factory=tuple)
     advisory_flags: tuple[AdvisoryFlagInput, ...] = field(default_factory=tuple)
 
@@ -297,7 +300,10 @@ class MemoryRepository:
         try:
             await self._require_captures(business_id, set(idea.capture_ids))
             row = Idea(
-                business_id=business_id, concept=idea.concept, status=idea.status
+                business_id=business_id,
+                title=idea.title,
+                summary=idea.summary,
+                status=idea.status,
             )
             self._session.add(row)
             await self._session.flush()
@@ -404,6 +410,7 @@ class MemoryRepository:
                 status="draft",
                 deterministic_compliant=post.deterministic_compliant,
                 non_compliance_reason=post.non_compliance_reason,
+                failed_checks=list(post.failed_checks),
                 claims=[
                     Claim(text=c.text, source_capture_id=c.source_capture_id)
                     for c in post.claims
@@ -452,6 +459,7 @@ class MemoryRepository:
         deterministic_compliant: bool,
         non_compliance_reason: str | None,
         advisory_flags: tuple[AdvisoryFlagInput, ...],
+        failed_checks: tuple[dict[str, Any], ...] = (),
     ) -> ContentPost:
         """Apply an owner edit in ONE transaction.
 
@@ -464,6 +472,7 @@ class MemoryRepository:
             post.post_text = new_text
             post.deterministic_compliant = deterministic_compliant
             post.non_compliance_reason = non_compliance_reason
+            post.failed_checks = list(failed_checks)
             post.status = "draft"
             post.advisory_flags = [
                 AdvisoryFlag(rule=f.rule, reason=f.reason) for f in advisory_flags

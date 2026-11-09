@@ -23,6 +23,11 @@ class LengthLimitCheck:
                 f"Post is {length} characters, exceeding the {network.max_length}-character "
                 f"limit for {network.display_name} ({length - network.max_length} over)."
             ),
+            data={
+                "length": length,
+                "max_length": network.max_length,
+                "network": network.display_name,
+            },
         )
 
 

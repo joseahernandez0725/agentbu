@@ -10,7 +10,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Response, status
 
-from contentbu.api.deps import PipelineDep, RepoDep
+from contentbu.api.deps import PipelineDep, RepoDep, StylePackDep
 from contentbu.repository import BusinessProfileInput
 from contentbu.schemas import (
     BusinessOut,
@@ -27,6 +27,7 @@ from contentbu.schemas import (
     IdeaOut,
     IdeaStatus,
     NebiusCallLogOut,
+    NetworkOut,
     PostStatus,
     UpdateProfileIn,
 )
@@ -75,6 +76,18 @@ async def put_profile(
         ),
     )
     return BusinessProfileOut.model_validate(saved)
+
+
+# -- networks -----------------------------------------------------------------
+
+
+@router.get("/networks", response_model=list[NetworkOut])
+async def list_networks(style_pack: StylePackDep) -> list[NetworkOut]:
+    """The networks of this business's style pack (the web code hard-codes none)."""
+    return [
+        NetworkOut(slug=n.slug, display_name=n.display_name, max_length=n.max_length)
+        for n in style_pack.networks().values()
+    ]
 
 
 # -- captures -----------------------------------------------------------------

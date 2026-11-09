@@ -499,6 +499,42 @@ calls.
 - [ ] 11. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
+- [x] 12. Live-test follow-ups
+  - [x] 12.1 Per-purpose reasoning control
+    - Add `NEBIUS_REASONING_BY_PURPOSE` to Settings (default off for `classification`, `idea`, `llm_review`; on for
+      `generation`); document it in the Settings docstring, `.env.example` and the backend README
+    - `NebiusClient.complete` sends `extra_body={"chat_template_kwargs": {"enable_thinking": False}}` when the
+      purpose's reasoning is off, and nothing when it is on or the purpose is unknown
+    - Tests with a fake OpenAI client only (no live Nebius): each purpose, override of the setting, unknown purpose
+    - _Requirements: 18.5, 18.6_
+  - [x] 12.2 Idea title and summary
+    - Alembic `0002`: rename `ideas.concept` to `title` (`VARCHAR(80)`, existing values truncated), add
+      `ideas.summary`; update the ORM model, `IdeaInput`, `IdeaOut`, `IdeaConcept`, fakes
+    - Update `idea.j2` (title at most 80 characters, separate summary); `NebiusIdeaGenerator` returns both fields and
+      shortens an over-long title; `submit_capture` stores both; rejected ideas are passed by title
+    - `NebiusGenerator` passes `idea.title` and `idea.summary` to the generation prompt (`idea_summary` no longer empty)
+    - Idea Board card shows the title as heading, then the summary, then the origin
+    - _Requirements: 6.5, 6.6, 7.6, 15.8_
+  - [x] 12.3 Networks endpoint and Idea Board wiring
+    - `GET /api/businesses/{business_id}/networks` returns `slug`, `display_name`, `max_length` from the business's
+      style pack (404 for an unknown business)
+    - Idea Board loads networks through the API (loading and error states with retry); remove `NETWORKS` from
+      `src/config.ts`
+    - _Requirements: 15.7, 19.1, 19.2, 19.3_
+  - [x] 12.4 Structured failed checks and the Approve gate
+    - `CheckResult.data`; `LengthLimitCheck` and `NumberCoverageCheck` fill it; migration `0002` adds
+      `content_posts.failed_checks` (JSONB); generation and edit persist it; `ContentPostOut.failed_checks`
+    - Web: `describeFailedChecks`, Approve disabled when `deterministic_compliant` is false with the plain-language
+      message, no slugs or ids in the UI; the 409 message on approve is plain-language too
+    - _Requirements: 10.2, 15.6_
+  - [x] 12.5 Tests for the follow-ups
+    - Backend (pytest, fakes only): reasoning flag per purpose, networks endpoint, title/summary round trip and
+      80-character cap, summary reaches the generation prompt, failed checks persisted and re-computed on edit
+    - Web (vitest + fast-check): Property 11 (messages never show slugs or UUIDs, name every number, Approve disabled),
+      Idea Board uses API networks, idea card shows title and summary
+    - _Requirements: 6.5, 6.6, 7.6, 10.2, 15.6, 15.7, 15.8, 18.5, 18.6, 19.1_
+  - [x] 12.6 Run backend suite, typecheck, build and vitest
+    - _Requirements: all_
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for faster MVP. All ten property tests (Properties 1–10) are required, not optional
@@ -516,7 +552,7 @@ calls.
   via the Style Pack Loader and never imports it directly
 - Out of scope (later specs): MCP connector, browser extension, informative cards, "Copy & open", the
   `construction` industry app
-- All 18 requirements are covered by implementation tasks; all 10 correctness properties have dedicated
+- All 19 requirements are covered by implementation tasks; all correctness properties have dedicated
   property-based test sub-tasks
 
 ## Task Dependency Graph
@@ -532,7 +568,9 @@ calls.
     { "id": 5, "tasks": ["4.5", "4.6", "4.7", "5.3", "5.4", "5.5", "5.6", "9.5"] },
     { "id": 6, "tasks": ["6.1", "6.3", "6.8", "6.9"] },
     { "id": 7, "tasks": ["6.2", "6.4", "6.5", "6.6", "6.7", "6.10", "8.1"] },
-    { "id": 8, "tasks": ["8.2", "9.6", "10.1", "10.2", "10.3", "10.4", "10.5"] }
+    { "id": 8, "tasks": ["8.2", "9.6", "10.1", "10.2", "10.3", "10.4", "10.5"] },
+    { "id": 9, "tasks": ["12.1", "12.2", "12.3", "12.4"] },
+    { "id": 10, "tasks": ["12.5", "12.6"] }
   ]
 }
 ```

@@ -22,7 +22,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from uuid import UUID
 
-from contentbu.checks import RuleChecker, non_compliance_reason
+from contentbu.checks import RuleChecker, failed_checks_payload, non_compliance_reason
 from contentbu.components.protocols import Generator, LLMReviewer
 from contentbu.repository import (
     AdvisoryFlagInput,
@@ -128,7 +128,7 @@ async def generate_content(
             OwnerEditMemory(previous_text=e.previous_text, new_text=e.new_text)
             for e in edits
         ],
-        rejected_ideas=[r.concept for r in rejected],
+        rejected_ideas=[r.title for r in rejected],
     )
 
     # 3. Generate (may raise a Nebius error: nothing has been written yet).
@@ -157,6 +157,7 @@ async def generate_content(
             network=network.slug,
             deterministic_compliant=report.compliant,
             non_compliance_reason=non_compliance_reason(report),
+            failed_checks=tuple(failed_checks_payload(report)),
             claims=tuple(
                 ClaimInput(text=c.text, source_capture_id=c.source_capture_id)
                 for c in retained

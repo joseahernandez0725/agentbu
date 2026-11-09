@@ -19,6 +19,7 @@ Never commit secrets.
 | `NEBIUS_FAST_MODEL` | no | `nvidia/Nemotron-3_5-Lightning` | Classification and idea generation |
 | `NEBIUS_REVIEW_MODEL` | no | value of `NEBIUS_FAST_MODEL` | LLM advisory review |
 | `NEBIUS_TIMEOUT_S` | no | `30` | Per-call timeout in seconds |
+| `NEBIUS_REASONING_BY_PURPOSE` | no | `{"classification":false,"idea":false,"llm_review":false,"generation":true}` | JSON map purpose → reasoning on/off. Off sends `extra_body={"chat_template_kwargs": {"enable_thinking": False}}` (about 0.4 s instead of 2.3 s on Nebius, same answer). A purpose not listed keeps reasoning on |
 | `NEBIUS_MODEL_RATES` | no | see below | JSON map `model_id -> {input_per_1k, output_per_1k}` (USD per 1K tokens) for cost estimation |
 
 Default `NEBIUS_MODEL_RATES`:

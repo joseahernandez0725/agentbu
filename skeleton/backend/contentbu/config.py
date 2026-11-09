@@ -19,6 +19,11 @@ NEBIUS_TEXT_MODEL      no        ``nvidia/nemotron-3-super-120b-a12b`` (text gen
 NEBIUS_FAST_MODEL      no        ``nvidia/Nemotron-3_5-Lightning`` (classification, ideas)
 NEBIUS_REVIEW_MODEL    no        Same as ``NEBIUS_FAST_MODEL`` (LLM advisory review)
 NEBIUS_TIMEOUT_S       no        ``30`` (per-call timeout, seconds)
+NEBIUS_REASONING_BY_PURPOSE  no  JSON map ``purpose -> bool``: reasoning on (``true``) or off
+                                 (``false``) per call purpose. Default: classification, idea and
+                                 llm_review off (fast calls, same answer); generation on. A purpose
+                                 not in the map keeps reasoning on. Off sends
+                                 ``extra_body={"chat_template_kwargs": {"enable_thinking": False}}``.
 NEBIUS_MODEL_RATES     no        JSON map ``model_id -> {input_per_1k, output_per_1k}`` in USD
                                  per 1K tokens, used for cost estimation. Default:
                                  super-120b: 0.0003 in / 0.0009 out ($0.30 / $0.90 per 1M);
@@ -58,6 +63,16 @@ DEFAULT_MODEL_RATES: dict[str, ModelRate] = {
 }
 
 
+# Reasoning ("thinking") per call purpose. Fast calls skip it: on Nebius a classification
+# took 0.4 s instead of 2.3 s with the same answer. Generation keeps it on.
+DEFAULT_REASONING_BY_PURPOSE: dict[str, bool] = {
+    "classification": False,
+    "idea": False,
+    "llm_review": False,
+    "generation": True,
+}
+
+
 class DatabaseTestSettings(BaseSettings):
     """Minimal settings that only need the test database URL.
 
@@ -88,11 +103,18 @@ class Settings(DatabaseTestSettings):
         default_factory=lambda: dict(DEFAULT_MODEL_RATES)
     )
 
+    NEBIUS_REASONING_BY_PURPOSE: dict[str, bool] = Field(
+        default_factory=lambda: dict(DEFAULT_REASONING_BY_PURPOSE)
+    )
     @model_validator(mode="after")
     def _review_defaults_to_fast(self) -> Settings:
         if not self.NEBIUS_REVIEW_MODEL:
             self.NEBIUS_REVIEW_MODEL = self.NEBIUS_FAST_MODEL
         return self
+
+    def reasoning_enabled(self, purpose: str) -> bool:
+        """Whether reasoning is on for ``purpose``; a purpose not in the map keeps it on."""
+        return self.NEBIUS_REASONING_BY_PURPOSE.get(purpose, True)
 
 
 @lru_cache

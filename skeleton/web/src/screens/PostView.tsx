@@ -4,6 +4,7 @@ import { useLocation, useParams } from "react-router";
 import { useApi } from "../api/ApiContext";
 import type { Capture, ContentPost, DroppedClaim } from "../api/types";
 import { Empty, ErrorState, Loading } from "../components/States";
+import { describeFailedChecks } from "../failedChecks";
 import { formatDate, snippet } from "../format";
 
 function sourceLabel(id: string, captures: Capture[] | undefined): string {
@@ -109,9 +110,11 @@ function PostBody({ post, dropped }: { post: ContentPost; dropped: DroppedClaim[
         {post.deterministic_compliant ? (
           <p className="ok">Passed all deterministic checks.</p>
         ) : (
-          <p className="fail" role="alert">
-            Not compliant: {post.non_compliance_reason ?? "a deterministic check failed."}
-          </p>
+          <div className="fail" role="alert" id="non-compliance">
+            {describeFailedChecks(post.failed_checks ?? []).map((message) => (
+              <p key={message}>{message}</p>
+            ))}
+          </div>
         )}
         <h4>Advisory flags</h4>
         {post.advisory_flags.length === 0 ? (
@@ -134,7 +137,12 @@ function PostBody({ post, dropped }: { post: ContentPost; dropped: DroppedClaim[
           </button>
         )}
         {post.status === "draft" && (
-          <button type="button" disabled={approve.isPending} onClick={() => approve.mutate()}>
+          <button
+            type="button"
+            disabled={approve.isPending || !post.deterministic_compliant}
+            aria-describedby={post.deterministic_compliant ? undefined : "non-compliance"}
+            onClick={() => approve.mutate()}
+          >
             Approve
           </button>
         )}

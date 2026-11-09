@@ -37,6 +37,7 @@ class NumberCoverageCheck:
             self.slug,
             passed=False,
             reason=f"Numbers not covered by a claim: {', '.join(uncovered)}",
+            data={"numbers": uncovered},
         )
 
 

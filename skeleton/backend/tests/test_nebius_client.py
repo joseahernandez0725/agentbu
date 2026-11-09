@@ -212,3 +212,39 @@ async def test_log_row_written_via_real_repository(session_factory):
         async with session_factory() as s:
             await s.execute(delete(Business).where(Business.id == bid))
             await s.commit()
+# -- reasoning per purpose (fakes only, no live Nebius) ---------------------------------
+THINKING_OFF = {"chat_template_kwargs": {"enable_thinking": False}}
+async def _call_purpose(purpose: str, **settings_kw):
+    fake = FakeOpenAI(completion('{"classification": "ok"}'))
+    client = NebiusClient(make_settings(**settings_kw), client=fake)
+    await client.complete(
+        messages=[{"role": "user", "content": "x"}],
+        response_schema=Verdict,
+        model_id=MODEL,
+        purpose=purpose,
+        business_id=uuid4(),
+    )
+    return fake.calls[0]
+@pytest.mark.parametrize("purpose", ["classification", "idea", "llm_review"])
+async def test_fast_purposes_turn_reasoning_off_by_default(purpose):
+    call = await _call_purpose(purpose)
+    assert call["extra_body"] == THINKING_OFF
+async def test_generation_keeps_reasoning_on_by_default():
+    call = await _call_purpose("generation")
+    assert "extra_body" not in call
+async def test_unknown_purpose_keeps_reasoning_on():
+    call = await _call_purpose("something_else")
+    assert "extra_body" not in call
+async def test_reasoning_is_a_per_purpose_setting():
+    call = await _call_purpose(
+        "generation", NEBIUS_REASONING_BY_PURPOSE={"generation": False, "classification": True}
+    )
+    assert call["extra_body"] == THINKING_OFF
+    call = await _call_purpose(
+        "classification", NEBIUS_REASONING_BY_PURPOSE={"generation": False, "classification": True}
+    )
+    assert "extra_body" not in call
+async def test_retry_after_timeout_keeps_the_reasoning_override():
+    fake = FakeOpenAI(openai.APITimeoutError(request=REQ), completion('{"classification": "ok"}'))
+    await run(fake)
+    assert [c["extra_body"] for c in fake.calls] == [THINKING_OFF, THINKING_OFF]

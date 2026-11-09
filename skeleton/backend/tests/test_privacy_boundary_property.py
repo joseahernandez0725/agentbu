@@ -93,7 +93,7 @@ async def test_privacy_boundary_no_personal_capture_persisted(session_factory, s
         try:
             clf = FakeClassifier([c for _, c in classified])
             gen = FakeIdeaGenerator(
-                default=lambda capture, ctx: IdeaConcept(concept=f"idea: {capture.content}")
+                default=lambda capture, ctx: IdeaConcept(title=f"idea: {capture.content}")
             )
             deps = CaptureDeps(repo, clf, gen)
 
@@ -114,7 +114,7 @@ async def test_privacy_boundary_no_personal_capture_persisted(session_factory, s
             # Personal-only content never appears in captures or ideas.
             for secret in never_stored:
                 assert all(cap.content != secret for cap in captures)
-                assert all(secret not in i.concept for i in ideas)
+                assert all(secret not in i.title for i in ideas)
                 assert all(secret not in c2.content for i in ideas for c2 in i.captures)
 
             # Counter oracle: personal-classified, non-override submissions.

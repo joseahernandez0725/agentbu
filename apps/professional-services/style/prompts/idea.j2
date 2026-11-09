@@ -6,6 +6,7 @@ Variables (all required, StrictUndefined):
   audience       list[str]      Who the posts are for.
   captures       list[dict]     Recent captures, each {"id": str, "content": str, "source_url": str, "captured_at": str}.
   rejected_ideas list[str]      Titles of ideas the owner rejected.
+Output contract: "title" is at most 80 characters (a longer one is shortened by the app); "summary" is separate.
 -#}
 You propose post ideas for {{ business_name }}, built only from what the owner has captured.
 
@@ -27,5 +28,8 @@ Captures:
 {% endfor %}
 
 Propose educational ideas for the audience. Each idea must rest on at least one capture and must not invent facts or numbers.
+Each idea has two separate fields:
+- title: a short headline, at most 80 characters, no trailing period. Keep the explanation out of the title.
+- summary: one or two sentences saying what the post would explain and why it helps the audience.
 
 Respond only with JSON: {"ideas": [{"title": "...", "summary": "...", "source_capture_ids": ["<capture id>"]}]}

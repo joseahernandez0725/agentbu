@@ -61,6 +61,14 @@ The following are covered by later specs and are NOT part of skeleton-core:
 - **Classifier**: The component of ContentBu that assigns a classification to each capture.
 - **Idea**: A content concept derived from one or more business-relevant captures. Each idea records the captures and
   sources it originated from. Ideas live on the Idea_Board.
+- **Idea_Title**: The short headline of an Idea, at most 80 characters. Shown as the heading of the Idea_Board card.
+- **Idea_Summary**: A separate, longer explanation of an Idea (one or two sentences). It is not part of the title. The
+  Generator receives it as context.
+- **Failed_Check**: The structured record of one failed deterministic check on a Content_Post: the check slug (an
+  internal identifier) plus the data needed to explain it (for example the uncovered numbers). The owner never sees the
+  slug; the UI turns the Failed_Check into a plain-language message.
+- **Reasoning_Mode**: Whether the Nebius_Reasoner is asked to "think" before answering. It is configured per call
+  purpose: off for fast calls (classification, idea, llm_review), on for generation.
 - **Idea_Status**: The lifecycle state of an Idea: `new`, `used`, or `rejected`. An Idea starts as `new`, moves to
   `used` when generation is triggered, and moves to `rejected` when the owner rejects it.
 - **Idea_Board**: The per-business collection of ideas, each displaying its source origin. The owner selects an idea to
@@ -201,6 +209,10 @@ captures into posts with one tap.
    originated from.
 3. THE ContentBu SHALL present the Idea_Board scoped to the requesting Business.
 4. WHEN the owner selects an Idea, THE ContentBu SHALL initiate content generation from that Idea.
+5. EACH Idea SHALL have a title of at most 80 characters and a separate summary. THE ContentBu SHALL store them in
+   separate fields (`title`, `summary`) and SHALL NOT join them into a single text.
+6. WHEN the idea generator returns a title longer than 80 characters, THE ContentBu SHALL shorten it to 80 characters
+   or fewer before saving; the Idea SHALL never be saved with a longer title.
 
 ### Requirement 7: Content Generation
 
@@ -215,6 +227,7 @@ ready-to-use content in my business's voice.
 3. THE Generator SHALL produce a text Content_Post suitable for the target network defined by the Style_Pack.
 4. THE Content_Post SHALL carry the Sources for every claim it contains.
 5. THE Generator SHALL pass the generated Content_Post to the Rule_Checker before presenting it to the owner.
+6. THE Generator SHALL pass both the Idea_Title and the Idea_Summary to the generation prompt.
 
 ### Requirement 8: Source Tracking and Honesty
 
@@ -262,7 +275,9 @@ publish content that violates them.
    claim, as defined in Requirement 8).
 2. IF a Content_Post fails a deterministic check, THEN THE Rule_Checker SHALL flag the Content_Post as non-compliant
    and SHALL report which check failed. THE ContentBu SHALL NOT present a Content_Post as compliant while it has an
-   unresolved deterministic violation, and SHALL NOT allow it to be approved (see Requirement 11.10).
+   unresolved deterministic violation, and SHALL NOT allow it to be approved (see Requirement 11.10). THE ContentBu
+   SHALL expose the result as a list of Failed_Checks (check slug plus explanatory data) alongside the stored
+   non-compliance reason, so clients can explain it without parsing text.
 3. WHERE a Style_Pack defines advisory Hard_Rules requiring human judgment, THE LLM_Reviewer SHALL review each
    Content_Post using the Nebius_Reasoner. For the Professional_Services_Style_Pack, the advisory rule is: no personalized tax
    advice.
@@ -353,10 +368,20 @@ captures, browse my idea board, and review and approve generated posts from my p
    results (deterministic flags and LLM-based advisory flags with reasons), and an Edit and Approve button. WHEN the
    owner edits the post text, THE ContentBu SHALL save the edit and revert the Post_Status to `draft`. WHEN the owner
    approves, THE ContentBu SHALL set the Post_Status to `approved`, unless the post is deterministically non-compliant,
-   in which case the Approve action is refused and the reason is shown (Requirement 11.10). WHEN a Content_Post has Post_Status `approved`,
+   in which case the Approve action is refused and the reason is shown (Requirement 11.10; see 15.6). WHEN a Content_Post has Post_Status `approved`,
    THE Post View screen SHALL display a "Mark as posted" button. WHEN the owner taps "Mark as posted", THE ContentBu
    SHALL set the Post_Status to `posted` (per Requirement 11).
 5. THE UI SHALL be installable as a PWA on iOS and Android.
+6. WHEN a Content_Post has `deterministic_compliant` false, THE Post View screen SHALL disable the Approve button and
+   SHALL show a plain-language message built from its Failed_Checks, for example "These numbers have no source: 40.
+   Edit the post to remove them or add the source." for the number-coverage check. THE message SHALL name every
+   uncovered number, and SHALL NOT contain check slugs, UUIDs or any other raw identifier. A Failed_Check the UI does
+   not know SHALL fall back to a generic plain-language message.
+7. THE Idea Board SHALL load the networks for the generate action from the Networks endpoint (Requirement 19); the web
+   code SHALL NOT hard-code a list of networks. WHILE the networks are loading or failed to load, THE Generate action
+   SHALL be unavailable and the card SHALL show a loading or error state with a retry.
+8. EACH Idea Board card SHALL show the Idea_Title as its heading, the Idea_Summary below it (when not empty), and the
+   source origin.
 
 ### Requirement 16: Nebius Call Logging
 
@@ -399,6 +424,25 @@ swap models without changing code.
    `NEBIUS_REVIEW_MODEL`).
 3. IF an environment variable is not set, THE ContentBu SHALL use a documented default model ID.
 4. THE ContentBu SHALL document the available environment variables and their defaults.
+5. THE ContentBu SHALL configure the Reasoning_Mode per call purpose through a setting
+   (`NEBIUS_REASONING_BY_PURPOSE`). The default is off for `classification`, `idea` and `llm_review`, and on for
+   `generation`. A purpose missing from the setting SHALL keep reasoning on.
+6. WHEN the Reasoning_Mode for a purpose is off, THE ContentBu SHALL send `extra_body={"chat_template_kwargs":
+   {"enable_thinking": False}}` with that Nebius request. WHEN it is on, THE ContentBu SHALL send no reasoning
+   override, leaving the model's default behavior.
+
+### Requirement 19: Networks Endpoint
+
+**User Story:** As a business owner, I want the networks I can publish to come from my industry's style pack, so that
+the app offers exactly what my industry supports and a new industry needs no web code change.
+
+#### Acceptance Criteria
+
+1. THE ContentBu SHALL expose `GET /api/businesses/{business_id}/networks`, returning for each Network of the
+   business's Style_Pack its `slug`, `display_name` and `max_length`.
+2. THE endpoint SHALL return the networks of the business's own Style_Pack only, and SHALL return 404 for an unknown
+   business.
+3. THE web code SHALL NOT contain a hard-coded list of networks.
 
 ## Correctness Properties
 

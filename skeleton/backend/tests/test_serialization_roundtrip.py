@@ -97,7 +97,7 @@ ideas = st.builds(
     id=uuids,
     business_id=uuids,
     status=st.sampled_from(["new", "used", "rejected"]),
-    concept=texts,
+    title=texts,
     captures=st.lists(captures, max_size=3),
     created_at=datetimes,
     updated_at=datetimes,

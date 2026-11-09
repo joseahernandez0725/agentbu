@@ -57,7 +57,7 @@ async def nebius_component_factory(
     settings = get_settings()
     client = NebiusClient(settings, log_sink=repo)
     profile = await repo.get_profile(business_id)
-    rejected = [i.concept for i in await repo.list_rejected_ideas(business_id)]
+    rejected = [i.title for i in await repo.list_rejected_ideas(business_id)]
     return Components(
         classifier=NebiusClassifier(
             client, settings, business_id=business_id, style_pack=style_pack
@@ -98,6 +98,15 @@ async def get_repo(business_id: UUID, session: SessionDep) -> MemoryRepository:
 RepoDep = Annotated[MemoryRepository, Depends(get_repo)]
 
 
+async def get_style_pack(request: Request, business_id: UUID, repo: RepoDep) -> StylePack:
+    """The business's style pack alone (no LLM components are built)."""
+    apps_dir: Path | str | None = request.app.state.apps_dir
+    return load_style_pack(await repo.get_style_pack_slug(business_id), apps_dir)
+
+
+StylePackDep = Annotated[StylePack, Depends(get_style_pack)]
+
+
 @dataclass(frozen=True)
 class PipelineContext:
     """Per-request pipeline inputs: style pack and components."""
@@ -124,8 +133,10 @@ __all__ = [
     "PipelineDep",
     "RepoDep",
     "SessionDep",
+    "StylePackDep",
     "get_pipeline",
     "get_repo",
     "get_session",
+    "get_style_pack",
     "nebius_component_factory",
 ]

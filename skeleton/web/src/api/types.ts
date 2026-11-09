@@ -15,7 +15,8 @@ export interface Idea {
   id: string;
   business_id: string;
   status: IdeaStatus;
-  concept: string;
+  title: string;
+  summary: string;
   captures: Capture[];
   created_at: string;
   updated_at: string;
@@ -40,6 +41,20 @@ export interface AdvisoryFlag {
   reason: string;
 }
 
+/** One failed deterministic check. `check` is an internal slug: never show it to the owner. */
+export interface FailedCheck {
+  check: string;
+  reason: string;
+  data: Record<string, unknown>;
+}
+
+/** A network of the business's style pack (from `GET /networks`). */
+export interface Network {
+  slug: string;
+  display_name: string;
+  max_length: number;
+}
+
 export interface ContentPost {
   id: string;
   business_id: string;
@@ -49,6 +64,7 @@ export interface ContentPost {
   status: PostStatus;
   deterministic_compliant: boolean;
   non_compliance_reason: string | null;
+  failed_checks: FailedCheck[];
   claims: Claim[];
   advisory_flags: AdvisoryFlag[];
   created_at: string;

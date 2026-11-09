@@ -48,7 +48,7 @@ async def env(session_factory):
         )
         cap = await repo.add_capture(business.id, CaptureInput(content="Q2 due 15"))
         idea = await repo.add_idea(
-            business.id, IdeaInput(concept="Quarterly taxes", capture_ids=(cap.id,))
+            business.id, IdeaInput(title="Quarterly taxes", capture_ids=(cap.id,))
         )
         gen = FakeGenerator.with_sources("Original post.", [cap.id])
         reviewer = FakeLLMReviewer.flag_every_post(rule="orig", reason="orig reason")
@@ -191,8 +191,8 @@ async def test_identical_text_is_noop(env):
 
 async def test_next_generation_sees_the_edit(env):
     repo, bid, cap, _, post, _ = env
-    second = await repo.add_idea(bid, IdeaInput(concept="Another", capture_ids=(cap,)))
-    third = await repo.add_idea(bid, IdeaInput(concept="Third", capture_ids=(cap,)))
+    second = await repo.add_idea(bid, IdeaInput(title="Another", capture_ids=(cap,)))
+    third = await repo.add_idea(bid, IdeaInput(title="Third", capture_ids=(cap,)))
     gen = FakeGenerator.with_sources("Next post.", [cap])
     deps = GenerationDeps(repo, gen, FakeLLMReviewer(), PACK)
 

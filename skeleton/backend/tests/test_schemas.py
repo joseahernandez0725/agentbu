@@ -47,7 +47,7 @@ def _idea() -> IdeaOut:
         id=uuid.uuid4(),
         business_id=cap.business_id,
         status="new",
-        concept="Quarterly taxes",
+        title="Quarterly taxes",
         captures=[cap],
         created_at=NOW,
         updated_at=NOW,
@@ -116,13 +116,14 @@ def test_from_attributes_converts_orm_objects_without_db():
         classification="business_relevant", created_at=NOW,
     )
     idea = models.Idea(
-        id=idea_id, business_id=biz_id, status="new", concept="k",
+        id=idea_id, business_id=biz_id, status="new", title="k", summary="",
         created_at=NOW, updated_at=NOW,
     )
     idea.captures = [cap]
     post = models.ContentPost(
         id=post_id, business_id=biz_id, idea_id=idea_id, post_text="p", network="x",
         status="draft", deterministic_compliant=False, non_compliance_reason="long",
+        failed_checks=[{"check": "length_limit", "reason": "long", "data": {}}],
         created_at=NOW, updated_at=NOW,
     )
     post.claims = [
@@ -139,6 +140,7 @@ def test_from_attributes_converts_orm_objects_without_db():
     assert post_out.claims[0].source_capture_id == cap_id
     assert post_out.advisory_flags[0].rule == "r"
     assert post_out.non_compliance_reason == "long"
+    assert post_out.failed_checks[0].check == "length_limit"
 
 
 def test_raw_post_parses_from_json_keeping_source_id_as_str():

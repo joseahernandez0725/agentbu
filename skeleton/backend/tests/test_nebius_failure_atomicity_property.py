@@ -99,7 +99,7 @@ async def _counts(session, business_id) -> tuple[int, int, int]:
 async def _owner_snapshot(repo: MemoryRepository, business_id):
     profile = await repo.get_profile(business_id)
     ideas = sorted(
-        (str(i.id), i.status, i.concept)
+        (str(i.id), i.status, i.title)
         for i in await repo.list_ideas(business_id)
     )
     edits = len(await repo.list_owner_edits(business_id))
@@ -130,7 +130,7 @@ async def test_nebius_failure_saves_nothing(session_factory, kind, stage, networ
             repo = MemoryRepository(session)
             cap = await repo.add_capture(business_id, CaptureInput(content="Source body"))
             idea = await repo.add_idea(
-                business_id, IdeaInput(concept="Taxes", capture_ids=(cap.id,))
+                business_id, IdeaInput(title="Taxes", capture_ids=(cap.id,))
             )
             before_counts = await _counts(session, business_id)
             before_owner = await _owner_snapshot(repo, business_id)
@@ -205,7 +205,7 @@ async def test_single_timeout_then_success_saves_post_and_marks_used(session_fac
             repo = MemoryRepository(session)
             cap = await repo.add_capture(business_id, CaptureInput(content="Source body"))
             idea = await repo.add_idea(
-                business_id, IdeaInput(concept="Taxes", capture_ids=(cap.id,))
+                business_id, IdeaInput(title="Taxes", capture_ids=(cap.id,))
             )
             assert (await repo.get_idea(business_id, idea.id)).status == "new"
 

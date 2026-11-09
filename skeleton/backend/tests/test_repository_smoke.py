@@ -50,7 +50,7 @@ async def repo(session_factory):
 async def test_captures_and_ideas_are_business_scoped(repo, businesses):
     a, b = businesses
     cap = await repo.add_capture(a, CaptureInput(content="quarterly taxes"))
-    idea = await repo.add_idea(a, IdeaInput(concept="c", capture_ids=(cap.id,)))
+    idea = await repo.add_idea(a, IdeaInput(title="c", capture_ids=(cap.id,)))
     cap_id, idea_id = cap.id, idea.id  # a rollback expires ORM instances
 
     assert await repo.get_capture_ids(a) == {cap_id}
@@ -63,7 +63,7 @@ async def test_captures_and_ideas_are_business_scoped(repo, businesses):
     with pytest.raises(NotFoundError):
         await repo.update_idea_status(b, idea_id, "rejected")
     with pytest.raises(NotFoundError):  # foreign capture cannot back an idea
-        await repo.add_idea(b, IdeaInput(concept="x", capture_ids=(cap_id,)))
+        await repo.add_idea(b, IdeaInput(title="x", capture_ids=(cap_id,)))
 
     await repo.update_idea_status(a, idea_id, "rejected")
     assert [i.id for i in await repo.list_rejected_ideas(a)] == [idea_id]
@@ -85,7 +85,7 @@ async def test_personal_capture_never_persisted_and_counter(repo, businesses):
 async def test_edits_and_logs_scoped_and_post_lookup_isolated(repo, businesses):
     a, b = businesses
     cap = await repo.add_capture(a, CaptureInput(content="fact 42"))
-    idea = await repo.add_idea(a, IdeaInput(concept="c", capture_ids=(cap.id,)))
+    idea = await repo.add_idea(a, IdeaInput(title="c", capture_ids=(cap.id,)))
     post = await repo.save_post(
         a,
         PostInput(
@@ -109,7 +109,7 @@ async def test_edits_and_logs_scoped_and_post_lookup_isolated(repo, businesses):
 async def test_save_post_atomic_success(repo, businesses):
     a, _ = businesses
     cap = await repo.add_capture(a, CaptureInput(content="fact 42"))
-    idea = await repo.add_idea(a, IdeaInput(concept="c", capture_ids=(cap.id,)))
+    idea = await repo.add_idea(a, IdeaInput(title="c", capture_ids=(cap.id,)))
     post = await repo.save_post(
         a,
         PostInput(
@@ -134,7 +134,7 @@ async def test_save_post_rolls_back_everything_on_failure(
     a, b = businesses
     cap_a = await repo.add_capture(a, CaptureInput(content="mine"))
     cap_b = await repo.add_capture(b, CaptureInput(content="theirs"))
-    idea = await repo.add_idea(a, IdeaInput(concept="c", capture_ids=(cap_a.id,)))
+    idea = await repo.add_idea(a, IdeaInput(title="c", capture_ids=(cap_a.id,)))
     cap_b_id, idea_id = cap_b.id, idea.id  # a rollback expires ORM instances
 
     # Claim sourced from another business's capture -> whole save is rejected.

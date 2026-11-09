@@ -85,7 +85,7 @@ async def _seed(session_factory, sc):
 async def _add_post(repo, business_id, tag):
     cap = await repo.add_capture(business_id, CaptureInput(content=f"cap {tag}"))
     idea = await repo.add_idea(
-        business_id, IdeaInput(concept=f"edited-post idea {tag}", capture_ids=(cap.id,), status="used")
+        business_id, IdeaInput(title=f"edited-post idea {tag}", capture_ids=(cap.id,), status="used")
     )
     return await repo.save_post(
         business_id,
@@ -101,20 +101,20 @@ async def _populate(repo, a_id, b_id, marker, sc):
         row = await repo.add_owner_edit(a_id, post_a.id, prev, new)
         stored_edits.append((row.previous_text, row.new_text))
     for text in sc["rejected"]:
-        idea = await repo.add_idea(a_id, IdeaInput(concept=text))
+        idea = await repo.add_idea(a_id, IdeaInput(title=text))
         await repo.update_idea_status(a_id, idea.id, "rejected")
     for text, status in sc["other_ideas"]:
-        await repo.add_idea(a_id, IdeaInput(concept=text, status=status))
+        await repo.add_idea(a_id, IdeaInput(title=text, status=status))
 
     post_b = await _add_post(repo, b_id, "b")
     for i in range(sc["n_foreign"]):
         await repo.add_owner_edit(b_id, post_b.id, f"{marker} prev {i}", f"{marker} new {i}")
-        idea = await repo.add_idea(b_id, IdeaInput(concept=f"{marker} rejected {i}"))
+        idea = await repo.add_idea(b_id, IdeaInput(title=f"{marker} rejected {i}"))
         await repo.update_idea_status(b_id, idea.id, "rejected")
 
     cap = await repo.add_capture(a_id, CaptureInput(content="Target capture body"))
     target = await repo.add_idea(
-        a_id, IdeaInput(concept="Target concept ¿qué?", capture_ids=(cap.id,))
+        a_id, IdeaInput(title="Target concept ¿qué?", capture_ids=(cap.id,))
     )
     return target, cap, stored_edits
 
@@ -167,7 +167,7 @@ async def test_generator_payload_contains_all_memory(session_factory, sc):
             assert call.profile.business_id == a_id
             # Request echo.
             assert call.idea.id == target.id
-            assert call.idea.concept == target.concept
+            assert call.idea.title == target.title
             assert [c.id for c in call.captures] == [cap.id]
             assert call.network.slug == sc["network"]
     finally:
@@ -212,7 +212,7 @@ async def test_rendered_prompt_contains_all_memory(session_factory, sc):
                 assert new in prompt
             for text in sc["rejected"]:
                 assert text in prompt
-            assert target.concept in prompt
+            assert target.title in prompt
             assert cap.content in prompt
             assert marker not in prompt
     finally:

@@ -82,7 +82,7 @@ async def test_only_valid_source_claims_are_retained(session_factory, specs):
                 for i in range(3)
             ]
             idea = await repo.add_idea(
-                biz_id, IdeaInput(concept="Trace idea", capture_ids=(own[0],))
+                biz_id, IdeaInput(title="Trace idea", capture_ids=(own[0],))
             )
 
             raw_claims: list[RawClaim] = []

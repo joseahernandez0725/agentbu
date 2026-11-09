@@ -188,10 +188,10 @@ async def test_generator_raises_scripted_error_then_exhausts():
 
 
 async def test_idea_generator_default_scripted_and_spy():
-    ig = FakeIdeaGenerator([IdeaConcept(concept="first")])
+    ig = FakeIdeaGenerator([IdeaConcept(title="first")])
     cap = object()
-    assert (await ig.generate(cap, CTX)).concept == "first"
-    assert (await ig.generate(cap, CTX)).concept == "Canned idea"
+    assert (await ig.generate(cap, CTX)).title == "first"
+    assert (await ig.generate(cap, CTX)).title == "Canned idea"
     assert ig.calls == [(cap, CTX), (cap, CTX)]
 
 
@@ -209,7 +209,7 @@ async def test_idea_generator_exhaustion_error():
         await ig.generate(object(), CTX)
 
 
-_UNSET_FOR_TEST = IdeaConcept(concept="unused")
+_UNSET_FOR_TEST = IdeaConcept(title="unused")
 
 
 # -- FakeLLMReviewer ---------------------------------------------------------

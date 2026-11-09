@@ -162,7 +162,10 @@ class Idea(Base):
     status: Mapped[str] = mapped_column(
         String, nullable=False, default="new", server_default="new"
     )
-    concept: Mapped[str] = mapped_column(Text, nullable=False)
+    title: Mapped[str] = mapped_column(String(80), nullable=False)
+    summary: Mapped[str] = mapped_column(
+        Text, nullable=False, default="", server_default=""
+    )
     created_at: Mapped[dt.datetime] = _created_at()
     updated_at: Mapped[dt.datetime] = _updated_at()
 
@@ -206,6 +209,10 @@ class ContentPost(Base):
     )
     deterministic_compliant: Mapped[bool] = mapped_column(nullable=False)
     non_compliance_reason: Mapped[str | None] = mapped_column(Text)
+    # Structured form of the failed deterministic checks: [{"check", "reason", "data"}].
+    failed_checks: Mapped[Any] = mapped_column(
+        JSONB, nullable=False, default=list, server_default="[]"
+    )
     created_at: Mapped[dt.datetime] = _created_at()
     updated_at: Mapped[dt.datetime] = _updated_at()
 

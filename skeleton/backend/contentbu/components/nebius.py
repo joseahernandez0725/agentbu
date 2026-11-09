@@ -18,6 +18,8 @@ Design choices
   token usage (successful calls, and parse failures, which still cost money).
   Timeouts and API errors return no usage, so nothing is logged for them.
   Message contents, payloads and API keys are never logged.
+* Reasoning: per call purpose, from ``Settings.NEBIUS_REASONING_BY_PURPOSE``. Off sends
+  ``extra_body={"chat_template_kwargs": {"enable_thinking": False}}``; on sends nothing.
 * Cost: ``tokens / 1000 * rate`` from ``Settings.NEBIUS_MODEL_RATES``. A model
   without a rate costs ``0`` (no crash).
 """
@@ -115,7 +117,9 @@ class NebiusClient:
     ) -> NebiusResponse:
         response_format = self._response_format(response_schema, purpose)
         start = time.perf_counter()
-        completion = await self._call_with_retry(messages, response_format, model_id)
+        completion = await self._call_with_retry(
+            messages, response_format, model_id, self._extra_body(purpose)
+        )
         latency_ms = int((time.perf_counter() - start) * 1000)
 
         usage = getattr(completion, "usage", None)
@@ -172,8 +176,21 @@ class NebiusClient:
             "json_schema": {"name": name, "schema": body, "strict": True},
         }
 
+    def _extra_body(self, purpose: str) -> dict[str, Any] | None:
+        """Provider-specific body fields: switch reasoning off when the purpose's setting says so.
+
+        Reasoning on sends nothing, so the model's default applies.
+        """
+        if self._settings.reasoning_enabled(purpose):
+            return None
+        return {"chat_template_kwargs": {"enable_thinking": False}}
+
     async def _call_with_retry(
-        self, messages: list[ChatMessage], response_format: dict[str, Any], model_id: str
+        self,
+        messages: list[ChatMessage],
+        response_format: dict[str, Any],
+        model_id: str,
+        extra_body: dict[str, Any] | None,
     ) -> Any:
         for attempt in range(_ATTEMPTS):
             try:
@@ -182,6 +199,7 @@ class NebiusClient:
                     messages=messages,
                     response_format=response_format,
                     timeout=self._settings.NEBIUS_TIMEOUT_S,
+                    **({"extra_body": extra_body} if extra_body else {}),
                 )
             except openai.APITimeoutError as exc:  # before APIConnectionError (its parent)
                 if attempt == _ATTEMPTS - 1:

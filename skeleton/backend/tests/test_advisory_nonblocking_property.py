@@ -120,7 +120,7 @@ async def test_advisory_flags_are_non_blocking(session_factory, sc):
             cap = await repo.add_capture(business_id, CaptureInput(content="Source body"))
             ideas = [
                 await repo.add_idea(
-                    business_id, IdeaInput(concept=f"Idea {i}", capture_ids=(cap.id,))
+                    business_id, IdeaInput(title=f"Idea {i}", capture_ids=(cap.id,))
                 )
                 for i in range(2)
             ]

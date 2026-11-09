@@ -80,7 +80,7 @@ async def _generate(repo, business_id, idea_id, cap_id):
 
 async def _new_idea(repo, business_id, cap_id):
     return await repo.add_idea(
-        business_id, IdeaInput(concept=f"Idea {next(_texts)}", capture_ids=(cap_id,))
+        business_id, IdeaInput(title=f"Idea {next(_texts)}", capture_ids=(cap_id,))
     )
 
 

@@ -104,3 +104,13 @@ def test_rates_parsed_from_json(
 def test_env_file_path_is_package_relative() -> None:
     assert ENV_FILE.name == ".env"
     assert ENV_FILE.parent.name == "backend"
+def test_reasoning_defaults_per_purpose(required: None) -> None:
+    s = Settings(_env_file=None)
+    assert [s.reasoning_enabled(p) for p in ("classification", "idea", "llm_review")] == [False] * 3
+    assert s.reasoning_enabled("generation") is True
+    assert s.reasoning_enabled("unlisted") is True
+def test_reasoning_parsed_from_json(required: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NEBIUS_REASONING_BY_PURPOSE", '{"generation": false}')
+    s = Settings(_env_file=None)
+    assert s.reasoning_enabled("generation") is False
+    assert s.reasoning_enabled("classification") is True  # not listed -> on

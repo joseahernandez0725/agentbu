@@ -190,7 +190,7 @@ def canned_post(post_text: str, source_capture_ids: Iterable[str | UUID] = ()) -
 class FakeIdeaGenerator(_Scripted):
     """IdeaGenerator returning scripted ``IdeaConcept`` values.
 
-    Defaults to a deterministic concept so the business-relevant branch
+    Defaults to a deterministic title and summary so the business-relevant branch
     completes without any script.
     """
 
@@ -200,7 +200,9 @@ class FakeIdeaGenerator(_Scripted):
         self,
         script: Iterable[IdeaConcept | Exception | Callable[..., IdeaConcept]] = (),
         *,
-        default: IdeaConcept | Callable[..., IdeaConcept] = IdeaConcept(concept="Canned idea"),
+        default: IdeaConcept | Callable[..., IdeaConcept] = IdeaConcept(
+            title="Canned idea", summary="Canned summary"
+        ),
     ) -> None:
         super().__init__(script, default=default)
         self.calls: list[tuple[CaptureOut, BusinessContext]] = []

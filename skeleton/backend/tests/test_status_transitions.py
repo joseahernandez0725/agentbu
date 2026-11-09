@@ -61,7 +61,7 @@ async def env(session_factory):
 async def _idea(env, status="new"):
     repo, bid, _, cap, _ = env
     return await repo.add_idea(
-        bid, IdeaInput(concept=f"Idea {uuid4()}", capture_ids=(cap,), status=status)
+        bid, IdeaInput(title=f"Idea {uuid4()}", capture_ids=(cap,), status=status)
     )
 
 

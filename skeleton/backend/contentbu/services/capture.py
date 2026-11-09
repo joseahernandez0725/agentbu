@@ -76,10 +76,15 @@ async def submit_capture(
         ),
     )
     capture_out = CaptureOut.model_validate(capture)
-    concept = await deps.idea_generator.generate(capture_out, context)
+    drafted = await deps.idea_generator.generate(capture_out, context)
     idea = await repo.add_idea(
         business_id,
-        IdeaInput(concept=concept.concept, capture_ids=(capture.id,), status="new"),
+        IdeaInput(
+            title=drafted.title,
+            summary=drafted.summary,
+            capture_ids=(capture.id,),
+            status="new",
+        ),
     )
     return CaptureSubmitOut(idea=IdeaOut.model_validate(idea))
 

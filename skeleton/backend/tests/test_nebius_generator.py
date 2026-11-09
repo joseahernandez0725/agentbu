@@ -60,7 +60,7 @@ def _inputs(memory=None):
     bid = uuid4()
     caps = [_capture(bid, "Q3 estimated payment due Sept 15"), _capture(bid, "Safe harbor rule")]
     idea = IdeaOut(
-        id=uuid4(), business_id=bid, status="new", concept="Quarterly taxes explained",
+        id=uuid4(), business_id=bid, status="new", title="Quarterly taxes explained",
         captures=caps, created_at=NOW, updated_at=NOW,
     )
     profile = BusinessProfileOut(

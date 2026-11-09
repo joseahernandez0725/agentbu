@@ -35,7 +35,7 @@ class _Reviewer:
 
 class _IdeaGen:
     async def generate(self, capture, context):
-        return IdeaConcept(concept="c")
+        return IdeaConcept(title="c")
 
 
 @pytest.mark.parametrize(
@@ -98,5 +98,5 @@ def test_flag_and_concept_frozen_and_validated():
     with pytest.raises(ValidationError):
         AdvisoryFlag(rule="r", reason="")
     with pytest.raises(ValidationError):
-        IdeaConcept(concept="")
+        IdeaConcept(title="")
     assert set(AdvisoryFlag.model_fields) == {"rule", "reason"}

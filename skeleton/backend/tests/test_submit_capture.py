@@ -52,11 +52,11 @@ async def _count(session, model, business_id):
 async def test_business_relevant_creates_capture_and_idea(env):
     repo, bid, _ = env
     clf = FakeClassifier(default=Classification.BUSINESS_RELEVANT)
-    gen = FakeIdeaGenerator([IdeaConcept(concept="Quarterly taxes explained")])
+    gen = FakeIdeaGenerator([IdeaConcept(title="Quarterly taxes explained")])
     out = await submit_capture(_deps(repo, clf, gen), bid, "quarterly tax deadlines")
     assert out.idea is not None and out.discarded_count is None
     assert out.idea.status == "new"
-    assert out.idea.concept == "Quarterly taxes explained"
+    assert out.idea.title == "Quarterly taxes explained"
     assert [c.content for c in out.idea.captures] == ["quarterly tax deadlines"]
     assert out.idea.captures[0].source_type == "manual"
     caps = await repo.list_captures(bid)

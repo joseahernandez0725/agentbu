@@ -52,7 +52,7 @@ async def env(session_factory):
         )
         cap = await repo.add_capture(business.id, CaptureInput(content="Q2 due 15"))
         idea = await repo.add_idea(
-            business.id, IdeaInput(concept="Quarterly taxes", capture_ids=(cap.id,))
+            business.id, IdeaInput(title="Quarterly taxes", capture_ids=(cap.id,))
         )
         yield repo, business.id, cap.id, idea.id, session
     async with session_factory() as cleanup:
@@ -183,8 +183,8 @@ async def test_unknown_network(env):
 
 async def test_generator_receives_memory(env):
     repo, bid, cap, idea_id, _ = env
-    rejected = await repo.add_idea(bid, IdeaInput(concept="Bad idea", status="rejected"))
-    first = await repo.add_idea(bid, IdeaInput(concept="Earlier", capture_ids=(cap,)))
+    rejected = await repo.add_idea(bid, IdeaInput(title="Bad idea", status="rejected"))
+    first = await repo.add_idea(bid, IdeaInput(title="Earlier", capture_ids=(cap,)))
     gen0 = FakeGenerator.with_sources("Earlier post.", [cap])
     earlier = await generate_content(_deps(repo, gen0), bid, first.id, "linkedin")
     await repo.add_owner_edit(bid, earlier.post.id, "Earlier post.", "Edited post.")
@@ -197,7 +197,7 @@ async def test_generator_receives_memory(env):
     assert [(e.previous_text, e.new_text) for e in call.memory.owner_edits] == [
         ("Earlier post.", "Edited post.")
     ]
-    assert call.memory.rejected_ideas == [rejected.concept]
+    assert call.memory.rejected_ideas == [rejected.title]
     assert call.network.slug == "x"
     assert [c.id for c in call.captures] == [cap]
     assert call.idea.id == idea_id

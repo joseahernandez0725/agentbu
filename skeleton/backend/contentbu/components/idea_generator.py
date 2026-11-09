@@ -5,8 +5,9 @@ carry (``business_id``, style pack, business name, rejected ideas) is bound at
 construction: one instance per business/request.
 
 Honesty: the prompt contains only the owner's capture, and the model is told to
-invent nothing. Only the first proposed idea is used; its ``title`` (plus the
-summary when present) becomes the stored concept. Client errors propagate.
+invent nothing. Only the first proposed idea is used. Its ``title`` (at most 80
+characters; a longer one is shortened) and ``summary`` stay separate fields.
+Client errors propagate.
 """
 
 from __future__ import annotations
@@ -78,8 +79,7 @@ class NebiusIdeaGenerator:
             business_id=self._business_id,
         )
         first = response.parsed.ideas[0]
-        concept = f"{first.title}: {first.summary}" if first.summary else first.title
-        return IdeaConcept(concept=concept)
+        return IdeaConcept(title=first.title, summary=first.summary)
 
 
 __all__ = ["IDEA_PURPOSE", "IdeaEntry", "IdeaResponse", "NebiusIdeaGenerator"]

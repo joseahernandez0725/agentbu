@@ -6,8 +6,8 @@ types only; concrete checks, packs and the loader live elsewhere.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Protocol, runtime_checkable
+from dataclasses import dataclass, field
+from typing import Any, Protocol, runtime_checkable
 
 from jinja2 import StrictUndefined
 from jinja2.sandbox import SandboxedEnvironment
@@ -48,6 +48,9 @@ class CheckResult:
     check_slug: str
     passed: bool
     reason: str | None = None
+    # Structured, JSON-serializable facts about the failure (for example the uncovered
+    # numbers). Clients build their own plain-language message from it.
+    data: dict[str, Any] = field(default_factory=dict)
 
 
 @runtime_checkable

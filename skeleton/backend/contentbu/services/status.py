@@ -69,9 +69,11 @@ async def approve_post(
     """
     post = await repo.get_post(business_id, post_id)  # NotFoundError
     if post.status == "draft" and not post.deterministic_compliant:
-        reason = post.non_compliance_reason or "deterministic rule check failed"
+        # Plain wording for the owner: no post id, no check slugs.
+        reasons = [c.get("reason") for c in post.failed_checks if c.get("reason")]
+        reason = " ".join(reasons) or post.non_compliance_reason or "A rule check failed."
         raise InvalidTransitionError(
-            f"post {post_id} cannot be approved: {reason}",
+            f"This post can't be approved yet. {reason}",
             current_status=post.status,
         )
     return await _transition_post(repo, business_id, post_id, "draft", "approved")

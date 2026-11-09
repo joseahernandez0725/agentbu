@@ -57,8 +57,8 @@ class NebiusGenerator:
                 {"original": e.previous_text, "edited": e.new_text} for e in memory.owner_edits
             ],
             rejected_ideas=list(memory.rejected_ideas),
-            idea_title=idea.concept,
-            idea_summary="",
+            idea_title=idea.title,
+            idea_summary=idea.summary,
             captures=[
                 {"id": str(c.id), "content": c.content, "source_url": ""} for c in captures
             ],

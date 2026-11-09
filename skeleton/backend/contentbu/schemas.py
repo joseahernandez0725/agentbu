@@ -13,13 +13,31 @@ from __future__ import annotations
 
 import datetime as dt
 from decimal import Decimal
-from typing import Literal, Self
+from typing import Any, Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic.alias_generators import to_snake
 
 IdeaStatus = Literal["new", "used", "rejected"]
+TITLE_MAX_LENGTH = 80
+
+
+def clip_title(text: str, max_length: int = TITLE_MAX_LENGTH) -> str:
+    """Strip ``text`` and shorten it to at most ``max_length`` characters.
+
+    A long title is cut at the last word boundary and ends with an ellipsis; a single
+    unbroken word is cut hard. The result never exceeds ``max_length``.
+    """
+    flat = " ".join(text.split())
+    if len(flat) <= max_length:
+        return flat
+    cut = flat[: max_length - 1]
+    head, sep, _tail = cut.rpartition(" ")
+    base = head if sep and head else cut
+    return base.rstrip(" ,;:.-") + "…"
+
+
 PostStatus = Literal["draft", "approved", "posted"]
 
 
@@ -92,7 +110,8 @@ class IdeaOut(ApiModel):
     id: UUID
     business_id: UUID
     status: IdeaStatus
-    concept: str
+    title: str
+    summary: str = ""
     captures: list[CaptureOut] = Field(default_factory=list)
     created_at: dt.datetime
     updated_at: dt.datetime
@@ -124,6 +143,14 @@ class CaptureSubmitOut(ApiModel):
 # ---------------------------------------------------------------------------
 
 
+class FailedCheckOut(ApiModel):
+    """One failed deterministic check. ``check`` is an internal slug: clients must not show it."""
+
+    check: str
+    reason: str = ""
+    data: dict[str, Any] = Field(default_factory=dict)
+
+
 class ClaimOut(ApiModel):
     id: UUID
     text: str
@@ -145,6 +172,7 @@ class ContentPostOut(ApiModel):
     status: PostStatus
     deterministic_compliant: bool
     non_compliance_reason: str | None = None
+    failed_checks: list[FailedCheckOut] = Field(default_factory=list)
     claims: list[ClaimOut] = Field(default_factory=list)
     advisory_flags: list[AdvisoryFlagOut] = Field(default_factory=list)
     created_at: dt.datetime
@@ -167,6 +195,14 @@ class GeneratedPostOut(ContentPostOut):
 
 class DiscardedCountOut(ApiModel):
     discarded_count: int = Field(ge=0)
+
+
+class NetworkOut(ApiModel):
+    """A network of the business's style pack."""
+
+    slug: str
+    display_name: str
+    max_length: int = Field(gt=0)
 
 
 class GeneratePostIn(ApiModel):
@@ -240,12 +276,16 @@ __all__ = [
     "DiscardedCountOut",
     "DroppedClaimOut",
     "EditPostIn",
+    "FailedCheckOut",
     "GeneratePostIn",
     "GeneratedPostOut",
     "GenerationMemory",
     "IdeaOut",
     "IdeaStatus",
+    "TITLE_MAX_LENGTH",
+    "clip_title",
     "NebiusCallLogOut",
+    "NetworkOut",
     "OwnerEditMemory",
     "PostStatus",
     "ProfileFields",

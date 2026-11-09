@@ -22,7 +22,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from uuid import UUID
 
-from contentbu.checks import RuleChecker, non_compliance_reason
+from contentbu.checks import RuleChecker, failed_checks_payload, non_compliance_reason
 from contentbu.components.protocols import LLMReviewer
 from contentbu.repository import AdvisoryFlagInput, MemoryRepository
 from contentbu.schemas import ContentPostOut, RetainedClaim
@@ -97,6 +97,7 @@ async def edit_post(
         report.compliant,
         non_compliance_reason(report),
         flags,
+        tuple(failed_checks_payload(report)),
     )
     return ContentPostOut.model_validate(saved)
 

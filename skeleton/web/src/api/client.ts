@@ -5,6 +5,7 @@ import type {
   ContentPost,
   GeneratedPost,
   Idea,
+  Network,
 } from "./types";
 
 /** An HTTP error from the API, carrying the status and a human-readable message. */
@@ -60,6 +61,7 @@ export function createApi(businessId: string = BUSINESS_ID) {
     submitCapture: (content: string, ownerOverride = false) =>
       post<CaptureSubmitResult>(`${base}/captures`, { content, owner_override: ownerOverride }),
     listCaptures: () => request<Capture[]>(`${base}/captures`),
+    listNetworks: () => request<Network[]>(`${base}/networks`),
     listIdeas: (status?: string) =>
       request<Idea[]>(`${base}/ideas${status ? `?status=${encodeURIComponent(status)}` : ""}`),
     rejectIdea: (ideaId: string) => post<Idea>(`${base}/ideas/${ideaId}/reject`),

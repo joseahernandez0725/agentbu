@@ -123,7 +123,7 @@ flowchart TD
     Disc --> End1([Owner sees 'N items discarded'])
     End1 -.->|"Owner taps 'It's for my business'"| Start
     Cls -->|business_relevant| Store["Persist Capture (scoped to business)"]
-    Store --> IdeaGen["Idea generator derives concept from capture<br/>(Nebius, mocked in tests)"]
+    Store --> IdeaGen["Idea generator derives title + summary from capture<br/>(Nebius, mocked in tests)"]
     IdeaGen --> StoreIdea["Persist Idea (status=new) referencing capture"]
     StoreIdea --> End2([Idea appears on Idea Board])
     End2 --> Sel([Owner selects an Idea])
@@ -227,6 +227,7 @@ class CheckResult:
     check_slug: str
     passed: bool
     reason: str | None = None   # human-readable when failed
+    data: dict[str, Any] = field(default_factory=dict)   # structured facts for clients (JSON-serializable)
 
 class DeterministicCheck(Protocol):
     slug: str
@@ -235,9 +236,15 @@ class DeterministicCheck(Protocol):
 
 Skeleton-provided checks:
 
-- `LengthLimitCheck` — `len(post_text) <= network.max_length`.
+- `LengthLimitCheck` — `len(post_text) <= network.max_length`. On failure `data = {"length", "max_length",
+  "network"}` (network is the display name).
 - `NumberCoverageCheck` — every digit sequence in `post_text` appears in the text of at least one retained claim
-  (see Data Models → algorithms).
+  (see Data Models → algorithms). On failure `data = {"numbers": [...]}` (the uncovered digit sequences, in order of first appearance in the post).
+
+**Failed checks (structured).** The report's failures are persisted on the post as `content_posts.failed_checks`
+(JSONB list of `{"check": slug, "reason": str, "data": {...}}`) next to the free-text `non_compliance_reason`, and
+exposed as `failed_checks` in `ContentPostOut`. The web UI builds the owner-facing message from `failed_checks`
+(never from the free text, and it never displays `check` slugs). `data` carries only what the explanation needs.
 
 ### Classifier
 
@@ -258,6 +265,24 @@ LLM-backed implementation is `NebiusClassifier`, which uses `NEBIUS_FAST_MODEL` 
 a `FakeClassifier` that returns a predetermined classification, which is what property-based tests use to drive the
 privacy boundary.
 
+### IdeaGenerator
+
+```python
+class IdeaConcept(BaseModel):
+    title: str      # 1..80 characters, the card heading
+    summary: str    # separate longer explanation, may be empty
+
+class IdeaGenerator(Protocol):
+    async def generate(self, capture: CaptureOut, context: BusinessContext) -> IdeaConcept: ...
+```
+
+The idea prompt (`idea.j2`) asks the model for a `title` of at most 80 characters and a one-or-two-sentence `summary`.
+`NebiusIdeaGenerator` keeps the first idea, strips both fields, and shortens a title over 80 characters at a word
+boundary (ending in "…" within the 80-character budget). The two fields are stored separately in `ideas.title`
+(`VARCHAR(80)`) and `ideas.summary` (`TEXT`, default `''`); they are never joined. Alembic migration `0002` renames
+`concept` to `title` (truncating existing values to 80 characters), adds `summary`, and adds
+`content_posts.failed_checks`. Rejected ideas handed to the prompts are listed by title.
+
 ### Generator
 
 ```python
@@ -275,6 +300,7 @@ class Generator(Protocol):
 
 Inputs:
 - `idea` and its source `captures` (the material the post is built from — the honesty sources).
+- the idea's `title` and `summary`, both passed to the generation prompt (`idea_title`, `idea_summary`).
 - `profile` voice samples (to match tone) and trusted sources.
 - `memory`: the `Owner_Edits` (learning) and rejected `Idea`s (preference learning) from the business's memory.
 - `network` (length/format target) and `style_pack` (prompt template + hard rules).
@@ -451,7 +477,8 @@ erDiagram
         uuid id PK
         uuid business_id FK
         varchar status "new|used|rejected"
-        text concept
+        varchar title "max 80 chars"
+        text summary
         timestamp created_at
         timestamp updated_at
     }
@@ -468,6 +495,7 @@ erDiagram
         varchar status "draft|approved|posted"
         bool deterministic_compliant
         text non_compliance_reason
+        jsonb failed_checks "structured: check slug + data"
         timestamp created_at
         timestamp updated_at
     }
@@ -570,6 +598,7 @@ class ContentPostOut(BaseModel):
     status: Literal["draft", "approved", "posted"]
     deterministic_compliant: bool
     non_compliance_reason: str | None
+    failed_checks: list[FailedCheckOut]   # structured; the UI builds plain-language text from it
     claims: list[ClaimOut]
     advisory_flags: list[AdvisoryFlagOut]
 ```
@@ -589,6 +618,7 @@ demo and tests have a known business.
 | POST | `/businesses/{id}/captures` | Submit a manual capture; runs classification (or owner override) | `{ "content": str, "owner_override": bool }` → `{ "discarded_count": int, "override_available": bool }` or `{ "idea": IdeaOut }` |
 | GET | `/businesses/{id}/captures` | List business-relevant captures | — |
 | GET | `/businesses/{id}/discarded-count` | Get the discarded counter | — |
+| GET | `/businesses/{id}/networks` | Networks of the business's style pack | — → `[{ "slug", "display_name", "max_length" }]` |
 | GET | `/businesses/{id}/ideas` | List ideas (default `status=new`) | `status` query |
 | POST | `/businesses/{id}/ideas/{idea_id}/reject` | Reject an idea | — |
 | POST | `/businesses/{id}/ideas/{idea_id}/generate` | Generate a post from an idea | `{ "network": str }` → `ContentPostOut` |
@@ -638,7 +668,7 @@ interfaces (not the LLM implementations), and orchestrate one DB transaction eac
 6. **LLM review:** `flags = await llm_reviewer.review(raw.post_text, style_pack)` (advisory, non-blocking,
    `NEBIUS_REVIEW_MODEL`).
 7. **Save atomically:** in a single DB transaction, save the Content_Post (status `draft`) with retained claims and
-   flags, record `non_compliance_reason` from the report, **and set the idea's status to `used`**. If any step 3–6
+   flags, record `non_compliance_reason` and `failed_checks` from the report, **and set the idea's status to `used`**. If any step 3–6
    raises a Nebius error, the transaction never begins — the idea stays `new` and can be selected again. Surface which
    claims were dropped and why to the caller.
 
@@ -647,7 +677,7 @@ interfaces (not the LLM implementations), and orchestrate one DB transaction eac
 1. Load the post (must belong to the business). Record the previous text.
 2. `await repo.add_owner_edit(business_id, post_id, previous, new_text)` (learning memory).
 3. Re-run deterministic checks on the edited text and update `deterministic_compliant` /
-   `non_compliance_reason`; keep existing advisory flags or re-review (configurable — default re-review).
+   `non_compliance_reason` / `failed_checks`; keep existing advisory flags or re-review (configurable — default re-review).
 4. Revert status → `draft` (even if it was `approved`).
 
 `approve_post`, `mark_posted`, `reject_idea` — validate the transition against the state machine, apply it, and
@@ -680,14 +710,15 @@ Number coverage (a deterministic check):
 ```python
 import re
 def number_coverage(post_text: str, retained: list[RetainedClaim]) -> CheckResult:
-    numbers_in_post = set(re.findall(r"\d+", post_text))
+    numbers_in_post = list(dict.fromkeys(re.findall(r"\d+", post_text)))  # first-appearance order
     covered: set[str] = set()
     for claim in retained:
         covered |= set(re.findall(r"\d+", claim.text))
-    uncovered = numbers_in_post - covered
+    uncovered = [n for n in numbers_in_post if n not in covered]
     if uncovered:
         return CheckResult("number_coverage", passed=False,
-                           reason=f"Numbers not covered by a claim: {sorted(uncovered)}")
+                           reason=f"Numbers not covered by a claim: {', '.join(uncovered)}",
+                           data={"numbers": uncovered})
     return CheckResult("number_coverage", passed=True)
 ```
 
@@ -705,8 +736,16 @@ A `pydantic-settings` `Settings` class reads from environment variables with doc
 | `NEBIUS_TEXT_MODEL` | `nvidia/nemotron-3-super-120b-a12b` | Model ID for content post generation |
 | `NEBIUS_FAST_MODEL` | `nvidia/Nemotron-3_5-Lightning` | Model ID for classification and idea generation |
 | `NEBIUS_REVIEW_MODEL` | `nvidia/Nemotron-3_5-Lightning` (same as fast) | Model ID for LLM-based advisory review |
+| `NEBIUS_REASONING_BY_PURPOSE` | `{"classification": false, "idea": false, "llm_review": false, "generation": true}` | JSON map purpose → reasoning on/off (see below) |
 | `NEBIUS_TIMEOUT_S` | `30` | Per-call timeout |
 | `NEBIUS_MODEL_RATES` | JSON map of model_id → {input_per_1k, output_per_1k} | Cost estimation for logging |
+
+**Reasoning per purpose.** Fast calls do not need chain-of-thought: verified on Nebius, turning it off cut a
+classification call from 2.3 s to 0.4 s with the same answer. `NebiusClient.complete` looks up the call's `purpose`
+in `NEBIUS_REASONING_BY_PURPOSE`. When the value is `false` it passes
+`extra_body={"chat_template_kwargs": {"enable_thinking": False}}` to the OpenAI SDK; when `true` it sends no override,
+so the model default (reasoning on) applies. A purpose absent from the map keeps reasoning on. Callers do not decide;
+the setting does, so it can be changed without code changes.
 
 Style pack is **per-business**, stored in the `businesses.style_pack` column — there is no global `ACTIVE_STYLE_PACK`
 environment variable. Both businesses run side by side in one deployment.
@@ -913,6 +952,15 @@ error), no Content_Post is saved and a human-readable error is surfaced to the o
   `new` (not `used`), and the service returns a user-readable error. (Edge case also covered: a single timeout
   followed by success retries and saves normally, setting the idea to `used` in the same transaction as the post.)
 
+### Property 11: Owner-Facing Messages Never Expose Internal Identifiers
+*For any* set of failed checks on a post, the plain-language message shown to the owner names every uncovered number
+and contains no check slug and no UUID, and the Approve button is disabled whenever `deterministic_compliant` is false.
+
+**Validates: Requirements 15.6**
+- **Code path:** web `describeFailedChecks(failed_checks)` and `PostBody`.
+- **Test approach (fast-check, vitest):** generate arbitrary lists of number-coverage, length-limit and unknown-slug
+  failed checks (random slugs, numbers, lengths). Assert the message contains every number, matches no slug string and
+  no UUID pattern, and that the rendered Approve button is disabled.
 ## Error Handling
 
 ### Nebius failures
@@ -947,6 +995,13 @@ error), no Content_Post is saved and a human-readable error is surfaced to the o
   (Requirement 10.4).
 
 ### Frontend error and empty states
+- **Approve gate (Req 15.6).** `PostBody` disables Approve when `deterministic_compliant` is false and renders a
+  plain-language message from `failed_checks` through a pure `describeFailedChecks` function: `number_coverage` →
+  "These numbers have no source: 40. Edit the post to remove them or add the source."; `length_limit` → "This post is
+  312 characters and LinkedIn allows 280. Shorten it by 32." Unknown checks fall back to a generic sentence. Slugs and
+  ids are never rendered. The same function builds the message for any 409 on approve.
+- **Networks (Req 15.7, 19).** The Idea Board reads `GET /networks` once (React Query, shared by all cards). Until
+  it loads the Generate button is disabled; on failure an error state with retry replaces the network select.
 
 - Each screen has empty, loading, and error states. The Post View shows dropped-claim reasons, deterministic
   non-compliance reasons, and advisory flags distinctly. A Nebius failure on the Submit Capture or generation flow
@@ -987,7 +1042,7 @@ tests exercise skeleton logic, not Nebius.
   lets Property 1 drive the privacy boundary over arbitrary classification sequences.
 - `FakeGenerator` implements `Generator` and returns canned `RawPost` values (possibly with malformed
   `source_capture_id`s) and, for Property 8, records the payload it received as a spy. No Nebius.
-- `FakeIdeaGenerator` returns canned idea concepts so the business-relevant branch completes end to end in tests.
+- `FakeIdeaGenerator` returns canned idea titles and summaries so the business-relevant branch completes end to end in tests.
 - `FakeLLMReviewer` returns canned `AdvisoryFlag` sets; for Property 9 it can flag every post to test non-blocking.
 - `FakeNebiusClient` raises `NebiusTimeoutError` / `NebiusParseError` / `NebiusAPIError` on demand; for the
   single-retry-then-success edge case it raises once then succeeds. Properties 1–9 use the component fakes; Property 10

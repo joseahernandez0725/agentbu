@@ -47,7 +47,7 @@ class PostSpec:
 
 @dataclass(frozen=True)
 class IdeaSpec:
-    concept: str
+    title: str
     capture_picks: tuple[int, ...]
     status: str
     post: PostSpec | None
@@ -70,7 +70,7 @@ _post = st.builds(
 )
 _idea = st.builds(
     IdeaSpec,
-    concept=_text,
+    title=_text,
     capture_picks=st.lists(st.integers(0, 2), max_size=3).map(tuple),
     status=st.sampled_from(["new", "used", "rejected"]),
     post=st.none() | _post,
@@ -103,7 +103,7 @@ async def _populate(repo: MemoryRepository, bid: UUID, spec: BusinessSpec) -> Po
         picks = {caps[i % len(caps)] for i in idea_spec.capture_picks}
         idea = await repo.add_idea(
             bid,
-            IdeaInput(concept=idea_spec.concept, capture_ids=tuple(picks)),
+            IdeaInput(title=idea_spec.title, capture_ids=tuple(picks)),
         )
         idea_id = idea.id
         out.idea_ids.add(idea_id)
