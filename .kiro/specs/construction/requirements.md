@@ -13,11 +13,13 @@ capture (classification, privacy boundary, idea). A post shows the photo, and ca
 the same business (the heat pump photo plus the rebate the owner looked up, with its source).
 
 The industry owns one hard rule, enforced by deterministic code: every construction post carries the business's license
-line (California: `CSLB Lic. #<number>`). The business supplies the number and the state.
+line (California: `CSLB Lic. #<number>`; the CSLB's advertising guidelines require the license number in all forms of
+advertising). The business supplies the number and the state.
 
 **The skeleton stays industry-agnostic.** Everything construction needs is added as a generic capability that the
-style pack opts into and that professional-services simply does not use: photo capture, per-language post texts,
-business-supplied rule data, and a style-pack setting for which capture screen the app shows first. No file under
+style pack opts into and that professional-services simply does not use: photo capture, per-language post texts joined
+into one caption, business-supplied rule data, required lines, trade terms, and a style-pack setting for which capture
+screen the app shows first. No file under
 `skeleton/` names construction, CSLB, Instagram or Facebook.
 
 Source: `docs/product-brief.md` §3 (users), §4.4 (content: photo posts) and §5 (skeleton vs. apps). Builds on
@@ -31,7 +33,8 @@ skeleton-core and capture (origin, tokens, rate limits, unverified captures).
 - AI-generated images or video. Photos are the owner's real photos, shown as uploaded (re-encoded, see Requirement 3).
 - Publishing, linking social accounts, "Copy & open" and the calendar (separate specs).
 - Photo editing, cropping, filters, and multi-photo carousels. One photo per post in v1.
-- Translating the whole PWA into Spanish beyond the strings this spec adds (see Open Question 3).
+- Server-side HEIC decoding (the browser re-encodes to JPEG before upload).
+- Hashtag and mention limits of the networks (only the caption length is checked).
 - The new-industry hook and the restaurant demo.
 
 ## Glossary
@@ -51,12 +54,17 @@ skeleton-core and capture (origin, tokens, rate limits, unverified captures).
   for production.
 - **Language**: A language code of a post text (`en`, `es`). A Style_Pack declares the ordered list of languages its
   posts are written in (`languages`); the default is `("en",)`.
+- **Caption**: The text a post publishes: its Post_Texts in the pack's language order, joined with one blank line between
+  them. For a single-language pack the Caption is the one Post_Text.
+- **Trade_Term**: A generic term a Style_Pack declares as allowed (for example `HVAC`, `PVC`, `GFCI`, `LED`) so the
+  capitalized-word check of Requirement 4 does not drop it. Trade terms never relax the digit check.
 - **Post_Text**: The stored text of a post in one Language. A post has one Post_Text per language its pack declares. The
   existing `post_text` field is the Post_Text of the pack's first language.
 - **Rule_Data**: Named values a business supplies for its industry's rules, stored in the business profile (for
   construction: `license_number` and `license_state`). The industry's pack declares which Rule_Data fields it needs and how
   to validate them.
-- **License_Line**: The exact string the industry derives from Rule_Data (California: `CSLB Lic. #<number>`).
+- **Required_Line**: A line a Style_Pack derives from a business's Rule_Data and requires in every Post_Text.
+- **License_Line**: Construction's Required_Line, derived from Rule_Data (California: `CSLB Lic. #<number>`).
 - **TODO_Marker**: A value of the form `TODO(owner): <what is needed>` in a `profile.json`, meaning the owner has not
   supplied it yet.
 - **Capture_Inputs**: The ordered list of capture screens a Style_Pack offers (`text`, `photo`). The first is the screen
@@ -79,12 +87,13 @@ prompts, README and business, so that the second Skeleton Crew app is visibly se
    its inputs, outputs, networks and hard rules.
 2. THE construction Style_Pack SHALL load through the existing loader convention (`build_pack()` in `style/pack.py`),
    and the skeleton SHALL import it by file path, never by name.
-3. THE Style_Pack SHALL declare two networks: `instagram` and `facebook`, each with its display name and maximum post
-   length in characters. THE limits SHALL be the networks' published caption/post limits (Instagram 2,200; Facebook
-   63,206), verified against the networks' current documentation during design and cited in the pack.
-4. THE Style_Pack SHALL declare `languages = ("en", "es")` and `capture_inputs = ("photo", "text")`.
-5. THE Style_Pack SHALL declare these deterministic checks: `length_limit`, `number_coverage` and `license_line`
-   (Requirement 8), and these advisory rules: only real projects, and no claim about work, clients or prices the owner did
+3. THE Style_Pack SHALL declare two networks: `instagram` and `facebook`, each with its display name and maximum
+   Caption length in characters: Instagram 2,200 and Facebook 63,206, the networks' published limits (checked against
+   current sources during design and cited in the pack).
+4. THE Style_Pack SHALL declare `languages = ("en", "es")`, `capture_inputs = ("photo", "text")` and a list of
+   Trade_Terms.
+5. THE Style_Pack SHALL declare these deterministic checks: `length_limit`, `number_coverage` and `required_lines`
+   (the generic check that enforces the License_Line, Requirement 8), and these advisory rules: only real projects, and no claim about work, clients or prices the owner did
    not capture.
 6. THE Style_Pack SHALL provide prompts for classification, idea, generation and review that: write in the owner's voice
    for homeowners; educate before selling; produce both languages (Requirement 6); and treat any text inside a photo or
@@ -111,8 +120,8 @@ samples are really mine, so that nothing invented is ever published under my lic
 2. A Style_Pack SHALL be able to declare Rule_Data fields: for each, a name, a description, and a validation. THE seed
    loader SHALL validate a business profile against the fields its own pack declares, and SHALL reject a profile whose
    required Rule_Data field is missing or invalid.
-3. THE construction pack SHALL declare `license_number` (digits only, validated by the pack; the exact format is fixed in
-   design from CSLB's published format) and `license_state` (a US state code; only `CA` has a License_Line template
+3. THE construction pack SHALL declare `license_number` (one to eight digits, CSLB's published format: no letters, at most
+   eight digits) and `license_state` (a US state code; only `CA` has a License_Line template
    today).
 4. THE seed loader SHALL fail with a non-zero exit and a plain message naming the file and the field WHEN any string in
    a profile (any field, any list item, any Rule_Data value) is or contains a TODO_Marker.
@@ -138,7 +147,8 @@ that ContentBu can write about work I actually did.
    and in the installed iPhone PWA, and in Android Chrome. No share target, native API or app store is used.
 2. THE PWA SHALL downscale the photo in the browser to a long edge of at most 2,048 pixels and re-encode it as JPEG
    before upload, so a 12-megapixel photo does not exceed mobile data or the server cap. IF the browser cannot decode the
-   file (for example an unsupported format), THE PWA SHALL say so in plain words and send nothing.
+   file (for example a HEIC file the browser cannot read), THE PWA SHALL say so in plain words and send nothing. THE server
+   SHALL NOT decode HEIC.
 3. THE ContentBu SHALL expose `POST /api/businesses/{id}/captures/photo` (multipart: `photo`, optional `note`), protected
    by the `pwa` token label, counted against the capture rate limit (capture, Requirement 9 of the capture spec), and
    returning the same result shape as a text capture (idea created, or discarded with the count).
@@ -159,9 +169,10 @@ that ContentBu can write about work I actually did.
 9. THE photo bytes SHALL be held in memory until the capture is kept. A photo whose capture is classified `personal` and
    discarded SHALL NOT be written to the Photo_Store. IF the capture is kept, THE file SHALL be written before the capture
    row is committed, and IF the commit fails THE file SHALL be removed.
-10. THE ContentBu SHALL serve a stored photo through `GET /api/businesses/{id}/captures/{capture_id}/photo`, scoped to the
-    business (another business's capture is `404`), with `Cache-Control` and `X-Content-Type-Options: nosniff`. (Whether
-    this read is open or requires a token: Open Question 1.)
+10. THE ContentBu SHALL serve a stored photo through an open `GET /api/businesses/{id}/captures/{capture_id}/photo`, like
+    posts and ideas, scoped to the business (another business's capture is `404`), with `Cache-Control` and
+    `X-Content-Type-Options: nosniff`. Every stored photo is one the owner uploaded to publish, and the README SHALL say
+    so. A stored file's name is a random identifier, so a photo cannot be found by guessing.
 11. THE Capture record SHALL store `media_type` (empty or `photo`), `media_ref` (the Photo_Store key), `owner_note` and
     `photo_description`, and `content` SHALL hold the Capture_Content. THE migration SHALL keep existing rows valid (empty
     media fields).
@@ -184,10 +195,11 @@ that a post never claims a place, a client or a brand I did not give.
    legible in the photo or present in the note; and to say what it cannot tell instead of guessing.
 3. THE Photo_Description SHALL be checked by deterministic code before it is used (the prompt is not the safeguard):
    1. every digit sequence in it SHALL appear in the Owner_Note;
-   2. every capitalized word that is not the first word of a sentence (a possible place, person or brand name) SHALL appear
-      in the Owner_Note.
-   The check errs toward dropping: a legible brand or number in the photo that is not in the note is removed rather than
-   trusted (the owner can add it to the note).
+   2. every capitalized word of two or more letters that is not the first word of a sentence (a possible place, person,
+      brand or acronym) SHALL appear in the Owner_Note or be one of the Style_Pack's Trade_Terms (compared without regard
+      to case).
+   The digit check is strict: Trade_Terms never allow a number. The check errs toward dropping: a legible brand or number
+   in the photo that is not in the note is removed rather than trusted (the owner can add it to the note).
 4. WHEN the check fails, THE ContentBu SHALL ask the Vision_Model once more naming the offending terms to avoid; WHEN the
    second description also fails, THE ContentBu SHALL remove the offending sentences, and use what remains (possibly
    empty) together with the Owner_Note.
@@ -216,9 +228,10 @@ capture, so that nothing personal reaches my idea board.
    second path into memory.
 2. A Photo_Capture classified `personal` SHALL be discarded: the Discarded_Counter increases, nothing is stored (no row, no
    file, no description, no note), and the response contains none of them. The Owner_Override of skeleton-core SHALL apply
-   as it does to a manual text capture (the photo channel is the `pwa` channel); the override request SHALL carry the photo
-   again or the server SHALL hold it only for the duration of one request, never on disk (design decides which; the
-   no-disk rule is fixed).
+   as it does to a manual text capture (the photo channel is the `pwa` channel). THE override request SHALL carry the photo
+   and note again (the browser still holds them); the server holds nothing between requests and never writes a discarded
+   photo to disk. The resubmission skips classification, describes the photo again, and counts against the capture rate
+   limit.
 3. THE Photo_Capture SHALL be `verified` like every manual capture. Its numbers are those of the Owner_Note only
    (Requirement 4, criterion 3).
 4. THE Idea Board provenance line for a Photo_Capture SHALL read from stored fields only: "From a photo you uploaded on
@@ -244,14 +257,16 @@ homeowner in my area without writing twice.
    beyond its single language, no schema or UI change visible to its owner.
 3. THE generation prompt SHALL ask for the same content in each language, adapted rather than word-for-word, with the same
    facts, the same numbers and the same License_Line in each; it SHALL NOT invent facts to fit a language.
-4. EACH Post_Text SHALL be checked on its own against the network's maximum length (the `length_limit` check runs once per
-   text and reports which language is too long and by how much). A post is compliant only when every text is within the
-   limit.
-5. THE `number_coverage` check SHALL run on every Post_Text: every digit sequence in either text SHALL appear in a retained
-   claim of a verified capture (capture spec, Requirement 11). Digit sequences, not formatted numbers, are compared, so
+4. THE `length_limit` check SHALL measure the Caption (the Post_Texts joined with a blank line in the pack's language
+   order) against the network's maximum length, since that is what the owner publishes. A post is compliant only when the
+   Caption is within the limit, which implies every Post_Text is. The failed check SHALL report the Caption length, the
+   limit, the excess, and the length of each language's text, so the owner knows what to shorten. THE API SHALL return the
+   `caption` with the post. For a single-language pack the Caption is the Post_Text and the check behaves as before.
+5. THE `number_coverage` check SHALL run on every Post_Text: every digit sequence in the Caption (so in either text) SHALL appear in a
+   retained claim of a verified capture (capture spec, Requirement 11). Digit sequences, not formatted numbers, are compared, so
    `1,200` and `1.200` are the same number. Claims are not duplicated per language.
-6. THE License_Line digits SHALL NOT be treated as an uncovered number: the check SHALL ignore exactly the License_Line, and
-   nothing else, when it counts numbers.
+6. THE digits of a Required_Line SHALL NOT be treated as an uncovered number: the check SHALL ignore exactly the Required_Line
+   text, and nothing else, when it counts numbers.
 7. THE Post View SHALL show every language's text with a language label, let the owner edit each one, and show the check
    results per language.
 8. WHEN the owner edits one language, THE ContentBu SHALL save that text, re-run the deterministic checks and the review
@@ -300,9 +315,10 @@ so that I never publish advertising that breaks the rule.
 
 #### Acceptance Criteria
 
-1. THE construction Style_Pack SHALL define a deterministic check `license_line`. THE check SHALL derive the License_Line
-   from the business's Rule_Data: for `license_state = CA`, exactly `CSLB Lic. #<license_number>`. The industry defines the
-   rule and the template; the business supplies the number and the state.
+1. THE skeleton SHALL provide a generic deterministic check `required_lines`. THE construction Style_Pack SHALL declare it and
+   SHALL supply, from the business's Rule_Data, the Required_Line: for `license_state = CA`, exactly
+   `CSLB Lic. #<license_number>`. The industry defines the rule and the template; the business supplies the number and the
+   state; the skeleton knows neither.
 2. THE check SHALL pass only when EVERY Post_Text of the post contains the License_Line, character for character
    (case-sensitive, one occurrence is enough).
 3. THE check SHALL fail, with a plain reason, when a text lacks the line, when `license_number` or `license_state` is
@@ -314,12 +330,12 @@ so that I never publish advertising that breaks the rule.
 5. THE rule check SHALL run again after every edit, so deleting the line from an approved-ready draft re-blocks approval.
 6. THE generation prompt SHALL be given the exact License_Line and told to end each text with it. THE ContentBu SHALL NOT
    silently add it to a text: the check is the enforcement, the owner sees what is published.
-7. THE License_Line SHALL count toward the network's length limit.
+7. THE License_Line SHALL count toward the network's length limit (it is part of each Post_Text, hence of the Caption).
 8. THE deterministic checks SHALL receive the business's Rule_Data through a generic, read-only context argument (extending
    the check interface compatibly: existing checks and professional-services keep their behavior), so no check reads the
    database or a global.
-9. THE rule SHALL apply to every post of a construction business, promotional or educational, because that is what the
-   business is asked to do and it is the simpler rule to enforce and to verify (see Open Question 4).
+9. THE rule SHALL apply to every post of a construction business, promotional or educational (decided with the owner): it
+   is simpler to enforce and verify, and the CSLB requires the number in all forms of advertising.
 
 ### Requirement 9: Generic skeleton capabilities, professional-services unchanged
 
@@ -328,8 +344,8 @@ industry later is a folder, not a code change.
 
 #### Acceptance Criteria
 
-1. THE StylePack interface SHALL gain `languages`, `capture_inputs` and `rule_data_fields` with defaults
-   (`("en",)`, `("text",)`, none), implemented so that an existing pack without them (professional-services) loads and
+1. THE StylePack interface SHALL gain `languages`, `capture_inputs`, `rule_data_fields`, `required_lines` and `trade_terms`
+   with defaults (`("en",)`, `("text",)`, none, none, none), implemented so that an existing pack without them (professional-services) loads and
    behaves unchanged and without edits to its files.
 2. THE API SHALL expose per business the app's setup the PWA needs: `GET /api/businesses/{id}/app` returning the industry
    slug, the pack's `capture_inputs`, `languages`, networks and the profile's `owner_language`. It is a read endpoint
@@ -347,20 +363,28 @@ industry later is a folder, not a code change.
    capture's migration `0003`), and SHALL keep existing posts valid: each existing post gets `texts = {first language:
    post_text}`.
 
-### Requirement 10: UI strings in English and Spanish
+### Requirement 10: The whole PWA in English and Spanish
 
-**User Story:** As Andrés, I want the screens I use to be in Spanish, so that I do not work in a second language.
+**User Story:** As Andrés, I want every screen in Spanish, so that I do not work in a second language.
 
 #### Acceptance Criteria
 
-1. THE PWA SHALL read `owner_language` from the app setup (Requirement 9.2) and show the strings added or changed by this
-   spec in that language, falling back to English when a string is missing.
-2. EVERY string this spec adds to the PWA (photo capture screen, "Add research", language labels, license-line messages,
-   photo errors, the photo provenance line) SHALL exist in English and Spanish in one locale table per area; a test SHALL
-   fail when a key exists in one language and not the other (the EN/ES strings check of the steering rules).
-3. THE messages in Spanish SHALL be written for the owner (plain Spanish, no machine-word-for-word), reviewed by the
-   owner before the demo (Open Question 3).
-4. THE strings SHALL contain no internal id, check slug or status code, as in skeleton-core.
+1. EVERY owner-facing string of the PWA SHALL come from a locale table with an English and a Spanish version: capture
+   (text and photo), idea board, post view, settings, errors, empty and loading states, the provenance line, check messages
+   and the labels of buttons and fields. No owner-facing string SHALL remain hard-coded in a component, in the API client,
+   or in a helper.
+2. THE PWA SHALL read `owner_language` from the app setup (Requirement 9.2) and use that language everywhere. WHEN a key is
+   missing in the chosen language THE PWA SHALL fall back to English.
+3. Errors SHALL be translated from stable codes, not from backend text: the API SHALL return a machine-readable `code` with
+   every error the PWA shows (photo errors, rate limit, authentication, conflicts, upstream failure), and dropped claims
+   SHALL carry a `code` as well, so no English backend sentence reaches a Spanish owner. Advisory flags and idea titles
+   are written by the model: the review, idea and generation prompts SHALL be given `owner_language` and write for the owner
+   in it.
+4. A test SHALL fail when a key exists in one language and not the other, or when a placeholder differs between the two
+   (the EN/ES strings check of the steering rules), and a Kiro hook SHALL run that test when a locale file is saved.
+5. THE Spanish SHALL be written for the owner (plain Spanish, not word for word). THE ContentBu SHALL generate
+   `docs/es-review.md`, a table of every key with its English and Spanish text, for the owner to review before the demo.
+6. THE strings SHALL contain no internal id, check slug or status code, as in skeleton-core.
 
 ### Requirement 11: Property-based invariants (construction)
 
@@ -377,14 +401,15 @@ trusted with my license and my clients' photos.
    absent) and any language, a post is `deterministic_compliant` only if every Post_Text contains the exact License_Line; and
    Approve is refused for every post that lacks it.
 3. THE test suite SHALL include a Hypothesis property (K3): for any texts in any languages and any network of the pack, a
-   post is compliant only if every Post_Text is within the network's limit, and the failed check names the language that
-   exceeds it.
+   post is compliant only if its Caption (texts joined by a blank line, in language order) is within the network's limit,
+   and the failed check reports each language's length.
 4. THE test suite SHALL include a Hypothesis property (K4): for any claims, captures (photo, research, unverified, search
-   query) and texts in two languages, every digit sequence of every text that is not part of the License_Line is covered
+   query) and texts in two languages, every digit sequence of the Caption that is not part of a Required_Line is covered
    by a retained claim of a verified capture, or the post is non-compliant; and every retained claim cites an existing capture
    of the same business.
-5. THE test suite SHALL include a Hypothesis property (K5): for any Owner_Note and any fake vision output, the stored
-   Photo_Description contains no digit sequence and no mid-sentence capitalized word absent from the Owner_Note.
+5. THE test suite SHALL include a Hypothesis property (K5): for any Owner_Note, any Trade_Terms and any fake vision output, the
+   stored Photo_Description contains no digit sequence absent from the Owner_Note and no mid-sentence capitalized word
+   absent from the Owner_Note and the Trade_Terms.
 6. THE test suite SHALL include a Hypothesis property (K6): for any image bytes (valid images with arbitrary EXIF including
    GPS, truncated images, non-images, oversized dimensions), the stored file is either absent (rejected, nothing stored, no
    Nebius call) or a JPEG with no metadata.
@@ -394,29 +419,31 @@ trusted with my license and my clients' photos.
    line contains only words from the locale table, the stored fields and the capture's text, in both languages.
 9. THE test suite SHALL include a test (K9) that scans `skeleton/` for the forbidden words of Requirement 9.5, and a test
    that the professional-services pack loads and generates exactly as before.
-10. THE test suite SHALL include a test that the EN and ES locale tables have the same keys.
+10. THE test suite SHALL include a test that the EN and ES locale tables have the same keys and placeholders, and a test that
+    no component under `skeleton/web/src` renders a string literal that is not from a locale table (a scan for JSX text).
 11. ALL tests SHALL use fakes for Nebius; no test SHALL make a live call. The only live call is the manual verification in
     Requirement 4, criterion 9.
 
-## Open Questions (for the owner's review)
+### Requirement 12: Numbers reported as written (skeleton fix)
 
-1. **Who may read a photo?** Read endpoints are open for the public demo, but a job-site photo can show a client's home. The
-   proposal in criterion 3.10 serves the photo from an open `GET` guarded only by an unguessable id (the same level as the
-   open idea and post reads). Alternative: require the `pwa` token (the PWA fetches photos as authenticated blobs), which
-   hides photos from the public demo. Which do you want for the demo?
-2. **Bilingual caption on one network.** Instagram takes one caption, so the owner will most likely paste English and Spanish
-   together. The requirements follow your wording (each text within the limit). Do you want an additional check that the two
-   texts together, with a separator, also fit the limit? With Instagram's 2,200 characters this matters; with Facebook it
-   does not.
-3. **Spanish UI scope.** Andrés is Spanish first. This spec translates only the strings it adds. Translating every existing
-   screen (capture, idea board, post view, settings, errors) into Spanish is a separate piece of work. Do you want it in this
-   spec, and who reviews the Spanish?
-4. **License line on every post.** The brief says "every promotional post"; you asked for every construction post, which is
-   what Requirement 8 does. It is simpler and cannot be gamed by calling a post educational. Confirm.
-5. **Strict description guard.** Criterion 4.3 drops a brand or a number that is visible in the photo but absent from the
-   note, which will sometimes lose a true detail. The alternative is to trust the vision model for visible text, which
-   weakens the "never states a brand not in the photo or the note" guarantee because the check cannot see the image. I
-   recommend the strict guard. OK?
-6. **HEIC.** iPhone Safari normally converts a photo to JPEG when an `accept="image/*"` input is used, and the browser
-   downscale step re-encodes anyway. If a HEIC file reaches the browser undecoded, criterion 3.2 refuses it with a message.
-   Server-side HEIC decoding (an extra native dependency) is left out unless you want it.
+**User Story:** As a business owner, I want the failed number check to name the numbers as I wrote them ("$1,000"), so that I
+can find them in my post.
+
+#### Acceptance Criteria
+
+1. THE `number_coverage` check SHALL report each uncovered number as it is written in the text, including a leading currency
+   symbol, thousands and decimal separators and a trailing percent sign (`$1,000`, `2.5`, `15%`), in order of first
+   appearance, without duplicates. It SHALL NOT report split digit runs (`1`, `000`).
+2. THE comparison SHALL stay on digit sequences: a written number is covered only when every digit run in it appears in a
+   retained verified claim, so `1,200` and `1.200` still match, and `05` still differs from `5`.
+3. `unverified_numbers` SHALL use the same written form. THE PWA SHALL show the numbers as reported, in both languages.
+4. Existing behavior for plain integers SHALL be unchanged, and the check SHALL remain pure.
+
+## Decisions taken at review
+
+1. Photos are served by an open `GET`, like posts. The README says every stored photo is one the owner uploaded to publish.
+2. The published Caption is the texts joined in the pack's language order with a blank line; `length_limit` checks it.
+3. The whole PWA is translated; the owner reviews the Spanish (`docs/es-review.md`).
+4. The license line goes on every construction post.
+5. Strict description guard, with Trade_Terms for capitalized words. Digits stay strict.
+6. No server-side HEIC.

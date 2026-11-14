@@ -45,3 +45,6 @@ Thumbs.db
 .idea/
 
 # Note: /.kiro must NOT be ignored (hackathon rule).
+
+# Local-only working files (real photos for manual checks). Never committed.
+.local/
