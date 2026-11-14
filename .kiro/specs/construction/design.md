@@ -56,19 +56,19 @@ flowchart LR
         VIS["PhotoDescriber<br/>(Nebius vision)"]
         GUARD["photo_guard<br/>digits + capitalized words"]
         SUB["submit_capture<br/>(classify, privacy boundary, idea)"]
-        STORE["PhotoStore<br/>(local folder)"]
+        STORE["PhotoStore<br/>(PostgreSQL table)"]
     end
     DB[("PostgreSQL")]
     PH -->|multipart| UL --> AUTH --> PC
     PC --> SAN --> VIS --> GUARD --> SUB
     SUB -->|kept| STORE
     SUB -->|kept| DB
-    SUB -.->|personal| X["discard: counter only,<br/>no file, no row"]
+    SUB -.->|personal| X["discard: counter only,<br/>no photo, no row"]
 ```
 
 Order for `POST /captures/photo`: size limit (413) → authenticate (401/403/404) → rate limit (429) → pack accepts photos (422)
-→ sanitize image (422) → describe (Nebius) → guard → needs-note check (422) → classify → keep or discard → store file → commit.
-Nothing before the describe step calls Nebius; a discarded photo never reaches the disk.
+→ sanitize image (422) → describe (Nebius) → guard → needs-note check (422) → classify → keep or discard → store photo and capture in one transaction.
+Nothing before the describe step calls Nebius; a discarded photo is never stored.
 
 ### New and changed modules (`skeleton/backend/contentbu/`)
 
@@ -83,12 +83,12 @@ Nothing before the describe step calls Nebius; a discarded photo never reaches t
 | `services/postcheck.py` | new | `run_post_checks(pack, rule_data, texts, claims, network)`: the one place that builds the Caption, context and report |
 | `services/generation.py`, `edit.py`, `sources.py` | changed | use `run_post_checks`; store texts; per-language edit |
 | `media/images.py` | new | `sanitize_photo` (decode, validate, orient, strip, downscale, JPEG) |
-| `media/store.py` | new | `PhotoStore` protocol, `LocalPhotoStore`, `build_photo_store(settings)` |
+| `media/store.py` | new | `PhotoStore` protocol, `DbPhotoStore`, `build_photo_store(settings, session)` |
 | `components/vision.py` | new | `PhotoDescriber` protocol, `NebiusPhotoDescriber`, prompt |
 | `components/fakes.py` | changed | `FakePhotoDescriber`; fake generator returns texts |
 | `services/photo_guard.py` | new | pure description filter |
 | `services/photo_capture.py` | new | describe-then-submit orchestration |
-| `services/capture.py` | changed | optional `MediaAttachment`; store the file after classification, before commit |
+| `services/capture.py` | changed | optional `MediaAttachment`; the photo is written in the capture's transaction |
 | `services/research.py` | new | attach a research capture to an idea |
 | `api/routes.py`, `api/app.py`, `api/uploads.py` | changed / new | photo, photo read, app setup, attach research; error `code`s; `UploadLimit` |
 | `models.py`, `schemas.py`, `repository.py` | changed | media columns, post texts, profile rule data |
@@ -151,10 +151,10 @@ text.
 | Table.column | Type | Notes |
 |---|---|---|
 | `captures.media_type` | VARCHAR NOT NULL DEFAULT `''` | `CHECK (media_type IN ('','photo'))` |
-| `captures.media_ref` | VARCHAR NOT NULL DEFAULT `''` | `CHECK (media_type = '' OR media_ref ~ '^[0-9a-f]{32}\.jpg$')` |
 | `captures.owner_note` | TEXT NOT NULL DEFAULT `''` | |
 | `captures.photo_description` | TEXT NOT NULL DEFAULT `''` | the filtered description |
 | `content_posts.photo_capture_id` | UUID NULL, FK `captures.id` | the photo of the post, fixed at generation |
+| `capture_photos` (new table) | `capture_id` UUID PK, FK `captures.id` ON DELETE CASCADE; `data` BYTEA NOT NULL; `created_at` | the sanitized JPEG bytes, one row per photo capture, written in the same transaction as the capture |
 
 The downgrade fails loudly when a photo capture exists.
 
@@ -163,7 +163,7 @@ The downgrade fails loudly when a photo capture exists.
 - `ProfileFields` gains `rule_data: dict[str, str]` and `owner_language`. `UpdateProfileIn` and the seed file reject a
   TODO marker (see Rule data).
 - `CaptureOut` gains `media_type`, `owner_note`, `photo_description` and a computed `photo_url`
-  (`/businesses/{id}/captures/{cid}/photo` relative to the API base) when `media_type == "photo"`. `media_ref` is never exposed.
+  (`/businesses/{id}/captures/{cid}/photo` relative to the API base) when `media_type == "photo"`. The bytes are never part of `CaptureOut`; they are read only by the photo route.
 - `ContentPostOut` gains `texts: dict[str, str]` (built from the stored array, order kept), computed `caption`,
   `photo_capture_id` and computed `photo_url`. `post_text` stays.
 - `RawPost` gains `texts: dict[str, str] = {}`; `post_text` becomes optional. `normalize_raw_post(raw, languages)` returns the
@@ -366,12 +366,12 @@ The capture's `content` is `compose_photo_content(note, description)`: `Owner's 
 
 ### Into `submit_capture`
 
-`submit_capture` gains an optional `media: MediaAttachment | None` (`media_type`, `jpeg`, `owner_note`, `photo_description`)
-and `CaptureDeps` gains an optional `photo_store`. The order inside is unchanged up to the keep decision:
+`submit_capture` gains an optional `media: MediaAttachment | None` (`media_type`, `jpeg`, `owner_note`, `photo_description`). The order inside is unchanged up to the keep decision:
 
 1. classify (skipped on `owner_override`); personal means increment the counter and return, with nothing written;
-2. **kept:** `ref = await store.put(jpeg)` (random 32-hex key), then `repo.add_capture(..., media_ref=ref, ...)`; if `add_capture`
-   raises, `store.delete(ref)` and re-raise;
+2. **kept:** `repo.add_capture(..., media=...)` adds the capture row and calls the repository's `PhotoStore.put(capture_id, jpeg)`
+   (a `capture_photos` row in the same session), then commits once. If the commit fails, the rollback removes both; there is no file
+   to clean up;
 3. idea generation with `kind="photo"`. `IdeaGenerator.generate`'s `kind` gains the value `photo` (documented in the protocol);
    packs that do not handle it just see a string. The idea number guard allows the capture content, as before.
 
@@ -382,21 +382,21 @@ dictionary. For a text capture nothing changes.
 
 ```python
 class PhotoStore(Protocol):
-    async def put(self, data: bytes) -> str          # returns the key
-    async def get(self, key: str) -> bytes           # KeyError if missing
-    async def delete(self, key: str) -> None         # idempotent
+    async def put(self, capture_id: UUID, data: bytes) -> None   # joins the caller's transaction; does not commit
+    async def get(self, capture_id: UUID) -> bytes               # KeyError if missing
 ```
 
-`LocalPhotoStore(PHOTO_DIR)`: key `secrets.token_hex(16) + ".jpg"`; `get`/`delete` accept only keys matching
-`^[0-9a-f]{32}\.jpg$` (no path traversal); write to a temp file then `os.replace`, mode `0600`, directory `0700`. File names
-come from the server, never from the client. `build_photo_store(settings)` selects by `PHOTO_STORE` (`local` today); an unknown
-value fails at startup. A bucket store later is one new class and one setting. Cloud Run's disk is ephemeral, so production
-needs that store; the README says so.
+`DbPhotoStore(session)` inserts and reads `capture_photos` rows. It is bound to the repository's session, so the photo and the
+capture commit or roll back together. `build_photo_store(settings, session)` selects by `PHOTO_STORE` (`db` today); an unknown
+value fails at startup. A bucket store later is one new class and one setting (it would upload in `put` and compensate on
+rollback). Cloud Run has no persistent disk and the demo must stay online until January 29, 2027, which is why photos live in
+PostgreSQL. Size: photos are sanitized to a 2,048 px JPEG at quality 85 (about 0.3 to 1 MB), so the database stays small for two
+businesses; the README states this. The client's filename is never stored; the capture id is a random UUID.
 
 ### Reading a photo
 
 `GET /api/businesses/{id}/captures/{cid}/photo` (open): `repo.get_capture(business_id, cid)` (404 for another business or a
-non-photo capture), then `store.get(ref)`; `200 image/jpeg`, `Cache-Control: public, max-age=31536000, immutable` (the content
+non-photo capture), then `store.get(cid)`; `200 image/jpeg`, `Cache-Control: public, max-age=31536000, immutable` (the content
 never changes for a key), `X-Content-Type-Options: nosniff`, `Content-Disposition: inline`; with `?download=1` the disposition is
 `attachment; filename="photo.jpg"`.
 
@@ -409,7 +409,7 @@ never changes for a key), `X-Content-Type-Options: nosniff`, `Content-Dispositio
 | body above the cap | 413 | `photo_too_large` |
 | note above 2,000 characters | 422 | `note_too_long` |
 | no usable description and no note | 422 | `photo_needs_note` |
-| vision or classifier failure | 502 | `ai_unavailable` (nothing stored, no file) |
+| vision or classifier failure | 502 | `ai_unavailable` (nothing stored) |
 | 401 / 403 / 404 / 409 / 429 / override | as in capture | `unauthorized`, `forbidden`, `not_found`, `conflict`, `rate_limited`, `override_not_allowed` |
 
 ## Photo posts and research
@@ -446,8 +446,7 @@ No profile content. `GET /networks` stays. The PWA reads it once at start.
 | Setting | Default | Notes |
 |---|---|---|
 | `NEBIUS_VISION_MODEL` | set by task 1 | the verified model id |
-| `PHOTO_STORE` | `local` | selects the store |
-| `PHOTO_DIR` | `./.photos` (gitignored) | local store folder |
+| `PHOTO_STORE` | `db` | selects the store (PostgreSQL table) |
 | `PHOTO_MAX_BYTES` | `10_485_760` | upload cap |
 | `PHOTO_MAX_PIXELS` | `40_000_000` | decoded size cap |
 | `PHOTO_NOTE_MAX_CHARS` | `2000` | note cap |
@@ -459,8 +458,8 @@ pins: `Pillow`, `python-multipart`.
 
 ### Setup and routing
 
-`AppSetupProvider` fetches `/app` once and exposes `{captureInputs, languages, ownerLanguage, networks}`; the last value of
-`ownerLanguage` is kept in `localStorage` so the first paint is already in the right language. Routes: `/` redirects to
+`AppSetupProvider` fetches `/app` once and exposes `{captureInputs, languages, ownerLanguage, networks}`; the active language is kept in
+`localStorage` so the first paint is already in the right language. Routes: `/` redirects to
 `/capture/<first capture_input>`; `/capture/photo` and `/capture/text` render only for inputs the pack lists; a small switch
 links to the other input when there are two. Professional-services lists only `text`, so it sees no photo screen and no switch.
 
@@ -496,8 +495,9 @@ button, and resubmits both with `owner_override=true`.
 ### Localization
 
 `i18n/en.ts` exports a typed table; `i18n/es.ts` must satisfy the same type (a missing key is a compile error). Strings with
-values are functions (`(n: number) => string`), so placeholders cannot drift. `useT()` returns the table for `ownerLanguage`,
-falling back to English for a missing key. Every owner-facing string moves into the tables: components, `client.ts` (which now
+values are functions (`(n: number) => string`), so placeholders cannot drift. `useT()` returns the table for the **active language**:
+the device's choice from Settings (`English / Español`, kept in `localStorage`) when there is one, otherwise the business's
+`owner_language`; a missing key falls back to English. Judges can switch the construction app to English at any time. Every owner-facing string moves into the tables: components, `client.ts` (which now
 throws `ApiError` with a `code` and params instead of English messages), `failedChecks.ts` (takes `t`), `provenance.ts`
 (`STRINGS` becomes the table's `provenance` section), `States`. Dropped claims use `code`. The first task that touches the PWA
 (photo screen) introduces `i18n/` with the English table so new screens never hard-code text; the Spanish table and the migration
@@ -534,9 +534,9 @@ Each is a property test (Hypothesis in the backend, fast-check in the web), tagg
 Nebius is always faked; real PostgreSQL via `TEST_DATABASE_URL` where the database is involved.
 
 - **K1 Privacy boundary for photos.** A fake describer returns arbitrary text, a fake classifier returns an arbitrary label, the
-  override flag is arbitrary. Assert: personal and no override means no capture row, no file in a temporary `PhotoStore`, counter
-  +1, and the response contains none of the note, the description or a path; every kept capture has exactly one file that
-  `get` returns; a failing `add_capture` leaves no file.
+  override flag is arbitrary. Assert: personal and no override means no capture row, no `capture_photos` row, counter
+  +1, and the response contains none of the note, the description or a path; every kept capture has exactly one photo row that
+  `get` returns; a failing commit leaves neither capture nor photo row.
 - **K2 License line.** For any texts per language, any rule data (valid, invalid, absent, other state) and any claims: the report is
   compliant only if every language's text contains the exact line and the rule data is valid; `approve_post` refuses every
   non-compliant post; an edit that removes the line re-blocks.
@@ -568,7 +568,7 @@ rules; the upload limit; EN/ES parity of the locale tables; no JSX text literals
 - The vision model and its API behavior are unverified until task 1; the plan has a fallback (plain text instead of
   `json_schema`) and a second candidate.
 - Spanish quality depends on the model for generated text and on the owner's review for the UI.
-- Cloud Run has no persistent disk. Production needs a bucket store, which the `PhotoStore` interface allows but this spec does not
-  build; the demo can use local storage on a single instance, or the owner can add the store as a follow-up.
+- Cloud Run has no persistent disk, so photos are kept in PostgreSQL. A bucket store stays possible through the `PhotoStore`
+  interface but is not built.
 - Every photo reaches Nebius before it can be classified; the README says so.
 - The strict description guard will drop some true details (a visible brand). The owner restores them through the note.

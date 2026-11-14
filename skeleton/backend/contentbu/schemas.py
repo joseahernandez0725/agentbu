@@ -16,12 +16,14 @@ from decimal import Decimal
 from typing import Any, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
 from pydantic.alias_generators import to_snake
+from pydantic.json_schema import SkipJsonSchema
 
 from contentbu.timeutil import DEFAULT_TIMEZONE, validate_timezone
 
 IdeaStatus = Literal["new", "used", "rejected"]
+OwnerLanguage = Literal["en", "es"]
 TITLE_MAX_LENGTH = 80
 
 
@@ -76,6 +78,11 @@ class ProfileFields(ApiModel):
     hard_rules: list[str] = Field(default_factory=list)
     # IANA zone used to tell the models what "today" is (capture spec, Requirement 12).
     timezone: str = DEFAULT_TIMEZONE
+    # Business data the industry's rules need (for example a license number). The style pack declares which
+    # fields it needs; the profile only carries strings.
+    rule_data: dict[str, str] = Field(default_factory=dict)
+    # Language of the owner's UI and of the advice written for the owner.
+    owner_language: OwnerLanguage = "en"
 
     @field_validator("timezone")
     @classmethod
@@ -225,6 +232,8 @@ class ContentPostOut(ApiModel):
     business_id: UUID
     idea_id: UUID
     post_text: str
+    # language -> text, in the pack's language order. ``post_text`` is the first one.
+    texts: dict[str, str] = Field(default_factory=dict)
     network: str
     status: PostStatus
     deterministic_compliant: bool
@@ -235,6 +244,28 @@ class ContentPostOut(ApiModel):
     created_at: dt.datetime
     updated_at: dt.datetime
 
+    @field_validator("texts", mode="before")
+    @classmethod
+    def _texts_from_array(cls, value: Any) -> Any:
+        """The database stores an array of ``{"language", "text"}`` (order matters); the API shows a dict."""
+        if value is None:
+            return {}
+        if isinstance(value, list):
+            return {item["language"]: item["text"] for item in value}
+        return value
+
+    @model_validator(mode="after")
+    def _texts_default_to_post_text(self) -> Self:
+        if not self.texts:
+            self.texts = {"en": self.post_text}
+        return self
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def caption(self) -> str:
+        """The text the post publishes: every language's text, in order, with a blank line between."""
+        return "\n\n".join(self.texts.values())
+
 
 class DroppedClaimOut(ApiModel):
     """A generated claim removed because its source did not resolve (Req 8.4)."""
@@ -242,6 +273,8 @@ class DroppedClaimOut(ApiModel):
     text: str
     source_capture_id: str
     reason: str
+    # Stable machine-readable reason (``unresolved_source`` or ``search_query``) for clients to translate.
+    code: str = ""
 
 
 class GeneratedPostOut(ContentPostOut):
@@ -262,12 +295,36 @@ class NetworkOut(ApiModel):
     max_length: int = Field(gt=0)
 
 
+class AppSetupOut(ApiModel):
+    """What the PWA needs to configure itself for a business's industry. No profile content."""
+
+    industry: str
+    capture_inputs: list[str]
+    languages: list[str]
+    owner_language: OwnerLanguage
+    networks: list[NetworkOut]
+
+
 class GeneratePostIn(ApiModel):
     network: str = Field(min_length=1)
 
 
 class EditPostIn(ApiModel):
-    post_text: str = Field(min_length=1)
+    """Body of ``PUT .../posts/{id}``: exactly one of ``post_text`` (the first language, as before) or
+    ``texts`` (a subset of the pack's languages)."""
+
+    post_text: str | None = Field(default=None, min_length=1)
+    texts: dict[str, str] | None = None
+
+    @model_validator(mode="after")
+    def _exactly_one(self) -> Self:
+        if (self.post_text is None) == (self.texts is None):
+            raise ValueError("provide exactly one of post_text or texts")
+        if self.texts is not None and (
+            not self.texts or any(not t.strip() for t in self.texts.values())
+        ):
+            raise ValueError("texts must be non-empty")
+        return self
 
 
 class NebiusCallLogOut(ApiModel):
@@ -297,7 +354,10 @@ class RawClaim(ApiModel):
 class RawPost(ApiModel):
     """Generator output before claim resolution and rule checks."""
 
-    post_text: str
+    # A single-language pack returns ``post_text`` (the schema sent to the model is unchanged); a
+    # multi-language pack returns ``texts`` (language -> text) under its own schema.
+    post_text: str = ""
+    texts: SkipJsonSchema[dict[str, str]] = Field(default_factory=dict)
     claims: list[RawClaim] = Field(default_factory=list)
 
 
@@ -313,6 +373,7 @@ class RetainedClaim(ApiModel):
 class OwnerEditMemory(ApiModel):
     previous_text: str
     new_text: str
+    language: str = "en"
 
 
 class GenerationMemory(ApiModel):
@@ -325,6 +386,7 @@ class GenerationMemory(ApiModel):
 __all__ = [
     "AdvisoryFlagOut",
     "ApiModel",
+    "AppSetupOut",
     "BusinessOut",
     "BusinessProfileOut",
     "AddSourcesIn",
@@ -350,6 +412,7 @@ __all__ = [
     "NebiusCallLogOut",
     "NetworkOut",
     "OwnerEditMemory",
+    "OwnerLanguage",
     "PostStatus",
     "ProfileFields",
     "RawClaim",

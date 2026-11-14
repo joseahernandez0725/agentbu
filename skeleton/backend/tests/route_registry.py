@@ -46,6 +46,7 @@ OPEN_GETS: list[str] = [
     "/api/businesses/{bid}/posts",
     "/api/businesses/{bid}/posts/{pid}",
     "/api/businesses/{bid}/networks",
+    "/api/businesses/{bid}/app",
     "/api/businesses/{bid}/nebius-logs",
 ]
 

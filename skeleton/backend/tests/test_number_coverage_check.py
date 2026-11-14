@@ -53,3 +53,49 @@ def test_registry_resolves_number_coverage():
     check = get_check("number_coverage")
     assert isinstance(check, NumberCoverageCheck)
     assert isinstance(check, DeterministicCheck)
+
+
+# -- numbers as written (construction spec, Requirement 12) ----------------------------------------------
+
+
+def _uncovered(post: str, *claim_texts: str) -> list[str]:
+    result = NumberCoverageCheck().check(post, _claims(*claim_texts), X)
+    return [] if result.passed else list(result.data["numbers"])
+
+
+def test_written_currency_number_is_reported_whole():
+    assert _uncovered("A rebate of $1,000 applies.") == ["$1,000"]
+
+
+def test_written_number_is_covered_when_all_digit_runs_are():
+    assert _uncovered("A rebate of $1,000 applies.", "The rebate is 1,000 dollars.") == []
+    assert _uncovered("A rebate of $1,000 applies.", "Only 1 is stated.") == ["$1,000"]
+
+
+def test_decimal_and_percent_are_one_number():
+    assert _uncovered("Efficiency of 2.5 and 15% saved.") == ["2.5", "15%"]
+    assert _uncovered("Efficiency of 2.5 and 15% saved.", "2.5 and 15 here") == []
+
+
+def test_english_and_spanish_thousands_match():
+    assert _uncovered("Cuesta 1.200 dólares.", "The price is 1,200.") == []
+    assert _uncovered("It costs 1,200 dollars.", "El precio es 1.200.") == []
+
+
+def test_leading_zero_is_not_the_same_number():
+    assert _uncovered("Room 05.", "Room 5 only.") == ["05"]
+
+
+def test_number_at_the_end_of_a_sentence_excludes_the_period():
+    assert _uncovered("We finished in 15. Then 20.", "15 days") == ["20"]
+
+
+def test_required_line_digits_are_exempt_with_a_context():
+    from contentbu.style.types import CheckContext
+
+    line = "CSLB Lic. #0000000"
+    ctx = CheckContext({"en": f"Hi. {line}"}, ("en",), (line,))
+    result = NumberCoverageCheck().check(f"Hi. {line}", [], X, ctx)
+    assert result.passed is True
+    # Without the exemption the same text fails.
+    assert NumberCoverageCheck().check(f"Hi. {line}", [], X).passed is False

@@ -1,0 +1,167 @@
+"""Style pack for the construction industry.
+
+Loader convention: this module exposes ``build_pack() -> StylePack``. See README.md in this folder.
+
+Facts checked while designing this pack (November 2026):
+
+* Instagram captions allow 2,200 characters; Facebook posts allow 63,206
+  (https://sproutsocial.com/insights/social-media-character-counter/,
+  https://postnext.io/blog/instagram-caption-character-limit/).
+* A California contractor license number has digits only, at most eight
+  (https://cslb.ca.gov/OnlineServices/CheckLicenseII/CheckLicense.aspx).
+* The CSLB requires the license number in all forms of advertising
+  (https://web.cslb.ca.gov/Resources/GuidesAndPublications/AdvertisingGuidelines.pdf).
+
+The industry defines the rule (the license line on every post); the business supplies the data
+(``rule_data.license_number`` and ``rule_data.license_state`` in its ``profile.json``).
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from pathlib import Path
+
+from contentbu.checks import get_check
+from contentbu.style import AdvisoryRule, DeterministicCheck, Network, PromptTemplate
+from contentbu.style.types import RuleDataError, RuleDataField
+
+_PROMPTS = Path(__file__).parent / "prompts"
+
+SLUG = "construction"
+
+NETWORKS: dict[str, Network] = {
+    "instagram": Network(slug="instagram", max_length=2200, display_name="Instagram"),
+    "facebook": Network(slug="facebook", max_length=63206, display_name="Facebook"),
+}
+
+# Posts are written in both languages; the first one is the primary (English) text.
+LANGUAGES: tuple[str, ...] = ("en", "es")
+
+# The first screen is the photo upload; research can still be pasted as text.
+CAPTURE_INPUTS: tuple[str, ...] = ("photo", "text")
+
+# Generic trade words that may be capitalized in a photo description (they carry no business data).
+TRADE_TERMS: frozenset[str] = frozenset(
+    {"HVAC", "PVC", "CPVC", "ABS", "PEX", "GFCI", "AFCI", "LED", "ADU", "OSB", "MDF", "LVP", "DIY"}
+)
+
+# Declared by slug; resolved lazily through the check registry.
+CHECK_SLUGS: tuple[str, ...] = ("length_limit", "number_coverage", "required_lines")
+
+# The only state with a license line template today: the CSLB is a California agency.
+LICENSE_LINE_TEMPLATES: dict[str, str] = {"CA": "CSLB Lic. #{number}"}
+
+_LICENSE_NUMBER_RE = re.compile(r"\d{1,8}")
+_STATE_RE = re.compile(r"[A-Z]{2}")
+
+
+def _validate_license_number(value: str) -> str | None:
+    if _LICENSE_NUMBER_RE.fullmatch(value.strip()):
+        return None
+    return "must be digits only, at most eight (a California contractor license number)"
+
+
+def _validate_license_state(value: str) -> str | None:
+    if _STATE_RE.fullmatch(value.strip()):
+        return None
+    return "must be a two-letter state code in capitals, for example CA"
+
+
+RULE_DATA_FIELDS: tuple[RuleDataField, ...] = (
+    RuleDataField(
+        name="license_number",
+        description="the contractor license number, digits only",
+        validate=_validate_license_number,
+    ),
+    RuleDataField(
+        name="license_state",
+        description="two-letter state code of the license (only CA has a line today)",
+        validate=_validate_license_state,
+    ),
+)
+
+ADVISORY_RULES: tuple[AdvisoryRule, ...] = (
+    AdvisoryRule(
+        slug="real_projects_only",
+        description="The post must describe only real projects the owner captured.",
+        prompt_instruction=(
+            "Flag the post if it places the photographed job in a location, for a client, or with a brand "
+            "that the captured material does not state, or describes a project the owner did not capture."
+        ),
+    ),
+    AdvisoryRule(
+        slug="no_unsourced_claims_about_work_or_prices",
+        description="The post must not claim work done, clients or prices the owner did not capture.",
+        prompt_instruction=(
+            "Flag the post if it states a price, a client name, a result or a piece of work that is not in "
+            "the captured material."
+        ),
+    ),
+)
+
+# Hard rules of the industry (the business supplies any data they need).
+HARD_RULES: tuple[str, ...] = (
+    "Every post shows the contractor license line exactly as given, in both languages.",
+    "Describe only real projects the owner captured: no invented projects, clients, prices or numbers.",
+)
+
+
+def required_license_lines(rule_data: Mapping[str, str]) -> tuple[str, ...]:
+    """The License_Line every text must contain. Raises ``RuleDataError(field)`` when it cannot be built."""
+    number = str(rule_data.get("license_number", "")).strip()
+    if _validate_license_number(number) is not None:
+        raise RuleDataError("license_number")
+    state = str(rule_data.get("license_state", "")).strip()
+    template = LICENSE_LINE_TEMPLATES.get(state)
+    if template is None:
+        raise RuleDataError("license_state")
+    return (template.format(number=number),)
+
+
+def _template(name: str) -> PromptTemplate:
+    return PromptTemplate((_PROMPTS / f"{name}.j2").read_text(encoding="utf-8"))
+
+
+class ConstructionPack:
+    slug = SLUG
+    hard_rules = HARD_RULES
+    languages = LANGUAGES
+    capture_inputs = CAPTURE_INPUTS
+    trade_terms = TRADE_TERMS
+    rule_data_fields = RULE_DATA_FIELDS
+
+    def __init__(self) -> None:
+        self.generation_prompt = _template("generation")
+        self.idea_prompt = _template("idea")
+        self.classification_prompt = _template("classification")
+        self.review_prompt = _template("review")
+
+    def network(self, slug: str) -> Network:
+        try:
+            return NETWORKS[slug]
+        except KeyError:
+            raise KeyError(f"Unknown network {slug!r} for style pack {SLUG!r}") from None
+
+    def networks(self) -> dict[str, Network]:
+        return dict(NETWORKS)
+
+    def required_lines(self, rule_data: Mapping[str, str]) -> tuple[str, ...]:
+        return required_license_lines(rule_data)
+
+    @property
+    def check_slugs(self) -> tuple[str, ...]:
+        return CHECK_SLUGS
+
+    @property
+    def deterministic_checks(self) -> list[DeterministicCheck]:
+        return [get_check(slug) for slug in CHECK_SLUGS]
+
+    @property
+    def advisory_rules(self) -> list[AdvisoryRule]:
+        return list(ADVISORY_RULES)
+
+
+def build_pack() -> ConstructionPack:
+    """Entry point used by the style pack loader."""
+    return ConstructionPack()

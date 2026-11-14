@@ -36,6 +36,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from contentbu.config import BACKEND_DIR
+from contentbu.profile_rules import find_todo_markers, validate_rule_data
 from contentbu.repository import BusinessProfileInput, MemoryRepository
 from contentbu.schemas import ProfileFields
 
@@ -116,6 +117,26 @@ def read_seed_file(industry: str, business: str, apps_dir: Path) -> SeedFile:
             f"{path}: style_pack {seed.style_pack!r} does not match "
             f"industry folder {industry!r}"
         )
+    # A TODO marker means the owner has not filled a value: refuse before any database work. Paths only.
+    todo_paths = find_todo_markers(raw)
+    if todo_paths:
+        raise SeedError(
+            f"{path}: fill these values before seeding (TODO markers): {', '.join(todo_paths)}"
+        )
+    # The industry's pack declares which rule data it needs. Imported lazily: the loader imports this module.
+    from contentbu.style.loader import UnknownStylePackError, load_style_pack
+
+    try:
+        pack = load_style_pack(industry, apps_dir)
+    except UnknownStylePackError as exc:
+        if seed.profile.rule_data:
+            # Rule data cannot be validated without the pack that declares its fields.
+            raise SeedError(f"{path}: cannot validate rule_data: {exc}") from exc
+        return seed  # no pack yet and nothing to validate: the profile alone is valid
+    issues = validate_rule_data(pack, seed.profile.rule_data)
+    if issues:
+        listing = "; ".join(f"profile.rule_data.{i.field}: {i.message}" for i in issues)
+        raise SeedError(f"{path}: invalid rule data: {listing}")
     return seed
 
 
@@ -135,6 +156,8 @@ async def load_business(
             voice_samples=tuple(p.voice_samples),
             hard_rules=tuple(p.hard_rules),
             timezone=p.timezone,
+            rule_data=dict(p.rule_data),
+            owner_language=p.owner_language,
         ),
     )
     return SeedResult(industry, business, row.id, p.name, created)

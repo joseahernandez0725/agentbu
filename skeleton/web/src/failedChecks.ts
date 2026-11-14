@@ -4,16 +4,17 @@ import type { FailedCheck } from "./api/types";
 export const GENERIC_NON_COMPLIANCE =
   "This post doesn't meet one of the publishing rules. Edit it and try again.";
 
-const DIGITS = /^\d+$/;
+// A number as the server reports it: as written (`$1,000`, `2.5`, `15%`). Same shape as the backend's pattern.
+const WRITTEN_NUMBER = /^[$\u20ac\u00a3]?\d+(?:[.,]\d+)*%?$/;
 
 function describeOne(check: FailedCheck): string {
   const data = check.data ?? {};
   if (check.check === "number_coverage" && Array.isArray(data.numbers)) {
-    const numbers = data.numbers.filter((n): n is string => typeof n === "string" && DIGITS.test(n));
+    const numbers = data.numbers.filter((n): n is string => typeof n === "string" && WRITTEN_NUMBER.test(n));
     if (numbers.length > 0) {
       const base = `These numbers have no source: ${numbers.join(", ")}. Edit the post to remove them or add the source.`;
       const unverified = Array.isArray(data.unverified_numbers)
-        ? data.unverified_numbers.filter((n): n is string => typeof n === "string" && DIGITS.test(n))
+        ? data.unverified_numbers.filter((n): n is string => typeof n === "string" && WRITTEN_NUMBER.test(n))
         : [];
       return unverified.length > 0
         ? `${base} These come only from a capture with no source: ${unverified.join(", ")}. Add a source to that capture below.`

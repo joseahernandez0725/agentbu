@@ -19,10 +19,19 @@ def dropped_reason(claim: RawClaim) -> str:
     return f"{UNRESOLVED_SOURCE_REASON}: {claim.source_capture_id!r}"
 
 
+# Stable machine-readable codes of the two reasons (clients translate these, not the English text).
+UNRESOLVED_SOURCE_CODE = "unresolved_source"
+SEARCH_QUERY_CODE = "search_query"
+
+
 @dataclass(frozen=True)
 class DroppedWithReason:
     claim: RawClaim
     reason: str
+
+    @property
+    def code(self) -> str:
+        return SEARCH_QUERY_CODE if self.reason == SEARCH_QUERY_REASON else UNRESOLVED_SOURCE_CODE
 
 
 def resolve_claims_detailed(

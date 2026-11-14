@@ -30,10 +30,41 @@ from contentbu.schemas import (
     RawPost,
 )
 from contentbu.origin import is_search_query_origin
-from contentbu.style.types import Network, StylePack
+from contentbu.style.capabilities import pack_languages, pack_required_lines
+from contentbu.style.types import Network, RuleDataError, StylePack
 from contentbu.timeutil import today_in
 
 GENERATION_PURPOSE = "generation"
+
+
+def multi_language_schema(languages: tuple[str, ...]) -> dict[str, object]:
+    """JSON schema of a post with one required, non-empty text per language, plus the claims."""
+    return {
+        "title": "RawPostTexts",
+        "type": "object",
+        "properties": {
+            "texts": {
+                "type": "object",
+                "properties": {lang: {"type": "string", "minLength": 1} for lang in languages},
+                "required": list(languages),
+                "additionalProperties": False,
+            },
+            "claims": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "text": {"type": "string"},
+                        "source_capture_id": {"type": "string"},
+                    },
+                    "required": ["text", "source_capture_id"],
+                    "additionalProperties": False,
+                },
+            },
+        },
+        "required": ["texts", "claims"],
+        "additionalProperties": False,
+    }
 
 
 class NebiusGenerator:
@@ -61,13 +92,20 @@ class NebiusGenerator:
     ) -> RawPost:
         # Industry rules first, then the business's own; duplicates dropped.
         hard_rules = list(dict.fromkeys([*getattr(style_pack, "hard_rules", ()), *profile.hard_rules]))
+        languages = pack_languages(style_pack)
+        try:
+            required_lines = list(pack_required_lines(style_pack, profile.rule_data))
+        except RuleDataError:
+            # Invalid rule data: the required_lines check will block the post and name the field.
+            required_lines = []
         prompt = style_pack.generation_prompt.render(
             business_name=profile.name,
             description=profile.description or "",
             audience=list(profile.audience),
             voice_samples=list(profile.voice_samples),
             owner_edits=[
-                {"original": e.previous_text, "edited": e.new_text} for e in memory.owner_edits
+                {"original": e.previous_text, "edited": e.new_text, "language": e.language}
+                for e in memory.owner_edits
             ],
             rejected_ideas=list(memory.rejected_ideas),
             idea_title=idea.title,
@@ -92,15 +130,20 @@ class NebiusGenerator:
             network_name=network.display_name,
             max_length=network.max_length,
             hard_rules=hard_rules,
+            languages=list(languages),
+            required_lines=required_lines,
+            owner_language=profile.owner_language,
         )
         response = await self._client.complete(
             messages=[{"role": "user", "content": prompt}],
-            response_schema=RawPost,
+            # One language: the schema and prompt of before. Several: one required text per language.
+            response_schema=RawPost if len(languages) == 1 else multi_language_schema(languages),
             model_id=self._model_id,
             purpose=GENERATION_PURPOSE,
             business_id=self._business_id,
         )
-        return response.parsed
+        parsed = response.parsed
+        return parsed if isinstance(parsed, RawPost) else RawPost.model_validate(parsed)
 
 
 __all__ = ["GENERATION_PURPOSE", "NebiusGenerator"]

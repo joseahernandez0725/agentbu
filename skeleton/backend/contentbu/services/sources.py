@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
-from contentbu.checks import RuleChecker, failed_checks_payload, non_compliance_reason
+from contentbu.checks import failed_checks_payload, non_compliance_reason
 from contentbu.origin import (
     DEFAULT_MAX_SOURCES,
     CaptureOrigin,
@@ -25,6 +25,8 @@ from contentbu.origin import (
 )
 from contentbu.repository import CaptureTrust, MemoryRepository, PostComplianceUpdate
 from contentbu.schemas import CaptureOut, RetainedClaim
+from contentbu.services.postcheck import run_post_checks
+from contentbu.style.capabilities import pack_languages
 from contentbu.style.types import StylePack
 
 RECHECKED_STATUSES = ("draft", "approved")
@@ -70,6 +72,8 @@ async def add_sources(
     trust = await repo.get_capture_trust(business_id)
     trust[capture_id] = CaptureTrust(verified=verified, search_query=trust[capture_id].search_query)
     updates: list[PostComplianceUpdate] = []
+    rule_data = dict((await repo.get_profile(business_id)).rule_data)
+    languages = pack_languages(pack)
     for post in await repo.list_posts_citing_capture(business_id, capture_id, RECHECKED_STATUSES):
         try:
             network = pack.network(post.network)
@@ -83,7 +87,9 @@ async def add_sources(
             )
             for c in post.claims
         ]
-        report = RuleChecker(pack.deterministic_checks).check(post.post_text, claims, network)
+        stored = {t["language"]: t["text"] for t in post.texts} or {languages[0]: post.post_text}
+        texts = {lang: stored.get(lang, "") for lang in languages}
+        report = run_post_checks(pack, rule_data, texts, claims, network)
         updates.append(
             PostComplianceUpdate(
                 post_id=post.id,

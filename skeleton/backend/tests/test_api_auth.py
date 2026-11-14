@@ -140,10 +140,10 @@ async def test_c2_refused_requests_change_nothing_and_cost_nothing(env, route, v
     for secret in (*env.tokens.values(), env.b_pwa, env.revoked):
         assert secret not in body
     if expected == 401:
-        assert res.json() == {"detail": "Missing or invalid access token."}
+        assert res.json() == {"detail": "Missing or invalid access token.", "code": "unauthorized"}
         assert res.headers["www-authenticate"] == "Bearer"
     if expected == 404:
-        assert res.json() == {"detail": "Not found"}
+        assert res.json() == {"detail": "Not found", "code": "not_found"}
 
 
 @settings(max_examples=40, deadline=None)
@@ -195,7 +195,7 @@ async def test_a_pwa_token_of_another_business_gets_404_and_other_labels_403(env
             for label in ("mcp", "extension"):
                 res = await _request(client, spec, env.ids, bearer(env.tokens[label]))
                 assert res.status_code == 403, (spec.name, label)
-                assert res.json() == {"detail": "This access token cannot be used here."}
+                assert res.json() == {"detail": "This access token cannot be used here.", "code": "forbidden"}
 
 
 async def test_authorization_scheme_is_case_insensitive(env, session_factory):

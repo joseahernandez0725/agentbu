@@ -22,7 +22,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from uuid import UUID
 
-from contentbu.checks import RuleChecker, failed_checks_payload, non_compliance_reason
+from contentbu.checks import failed_checks_payload, non_compliance_reason
 from contentbu.components.protocols import Generator, LLMReviewer
 from contentbu.repository import (
     AdvisoryFlagInput,
@@ -38,10 +38,14 @@ from contentbu.schemas import (
     IdeaOut,
     OwnerEditMemory,
 )
+from contentbu.captions import compose_caption
 from contentbu.services.claims import (
     DroppedWithReason,
     resolve_claims_detailed,
 )
+from contentbu.services.postcheck import run_post_checks
+from contentbu.services.texts import normalize_raw_post
+from contentbu.style.capabilities import pack_languages
 from contentbu.style.types import StylePack
 
 
@@ -82,6 +86,7 @@ class DroppedClaim:
     text: str
     source_capture_id: str
     reason: str
+    code: str = ""
 
 
 @dataclass(frozen=True)
@@ -95,6 +100,7 @@ def _dropped(item: DroppedWithReason) -> DroppedClaim:
         text=item.claim.text,
         source_capture_id=item.claim.source_capture_id,
         reason=item.reason,
+        code=item.code,
     )
 
 
@@ -127,7 +133,9 @@ async def generate_content(
     rejected = await repo.list_rejected_ideas(business_id)
     memory = GenerationMemory(
         owner_edits=[
-            OwnerEditMemory(previous_text=e.previous_text, new_text=e.new_text)
+            OwnerEditMemory(
+                previous_text=e.previous_text, new_text=e.new_text, language=e.language
+            )
             for e in edits
         ],
         rejected_ideas=[r.title for r in rejected],
@@ -148,19 +156,22 @@ async def generate_content(
     )
 
     # 5. Deterministic rules (blocking-by-flag, not by refusal to save).
-    report = RuleChecker(pack.deterministic_checks).check(
-        raw.post_text, retained, network
-    )
+    # The texts come in the pack's language order; a bad multi-language answer raises before any write.
+    languages = pack_languages(pack)
+    texts = normalize_raw_post(raw, languages)
+    caption = compose_caption(texts, languages)
+    report = run_post_checks(pack, profile.rule_data, texts, retained, network)
 
-    # 6. Advisory review (may raise a Nebius error: still nothing written).
-    flags = await deps.llm_reviewer.review(raw.post_text, pack)
+    # 6. Advisory review of the Caption (may raise a Nebius error: still nothing written).
+    flags = await deps.llm_reviewer.review(caption, pack, owner_language=profile.owner_language)
 
     # 7. One transaction: post + claims + flags + idea -> used.
     saved = await repo.save_post(
         business_id,
         PostInput(
             idea_id=idea_id,
-            post_text=raw.post_text,
+            post_text=texts[languages[0]],
+            texts=tuple(texts.items()),
             network=network.slug,
             deterministic_compliant=report.compliant,
             non_compliance_reason=non_compliance_reason(report),

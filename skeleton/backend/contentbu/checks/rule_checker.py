@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from contentbu.schemas import RetainedClaim
-from contentbu.style.types import CheckResult, DeterministicCheck, Network
+from contentbu.style.types import CheckContext, CheckResult, DeterministicCheck, Network
 
 
 @dataclass(frozen=True)
@@ -40,11 +40,19 @@ class RuleChecker:
         self._checks = tuple(checks)
 
     def check(
-        self, post_text: str, claims: list[RetainedClaim], network: Network
+        self,
+        post_text: str,
+        claims: list[RetainedClaim],
+        network: Network,
+        context: CheckContext | None = None,
     ) -> DeterministicReport:
-        failures = tuple(
-            result
-            for result in (c.check(post_text, claims, network) for c in self._checks)
-            if not result.passed
-        )
+        """Run every check. ``context`` goes only to checks with ``accepts_context = True``, so a check
+        written for the old three-argument signature keeps working."""
+        results = []
+        for check in self._checks:
+            if getattr(check, "accepts_context", False):
+                results.append(check.check(post_text, claims, network, context))  # type: ignore[call-arg]
+            else:
+                results.append(check.check(post_text, claims, network))
+        failures = tuple(r for r in results if not r.passed)
         return DeterministicReport(compliant=not failures, failures=failures)

@@ -50,8 +50,8 @@ skeleton-core and capture (origin, tokens, rate limits, unverified captures).
   Photo_Description. Classification, idea generation and claims read this text.
 - **Vision_Model**: The Nebius model that reads photos. Configured by `NEBIUS_VISION_MODEL`; the candidate is
   `nvidia/Nemotron-3.5-Super-VL`, which must be verified with a real call before anything is built on it.
-- **Photo_Store**: The skeleton component that keeps uploaded photo files. A local folder in development, configurable
-  for production.
+- **Photo_Store**: The skeleton component that keeps uploaded photo bytes. Backed by a PostgreSQL table, so a photo is
+  written in the same transaction as its capture; the interface keeps an object bucket possible later.
 - **Language**: A language code of a post text (`en`, `es`). A Style_Pack declares the ordered list of languages its
   posts are written in (`languages`); the default is `("en",)`.
 - **Caption**: The text a post publishes: its Post_Texts in the pack's language order, joined with one blank line between
@@ -162,18 +162,18 @@ that ContentBu can write about work I actually did.
 7. THE server SHALL re-encode every accepted photo to JPEG after applying its EXIF orientation, and SHALL strip all
    metadata, including GPS position. A stored or served photo SHALL NOT contain EXIF, GPS or any other metadata, so a
    client's home address cannot leak through a photo.
-8. THE Photo_Store SHALL be an interface with a local-folder implementation selected by configuration
-   (`PHOTO_STORE=local`, `PHOTO_DIR=<path>`); a production store (for example an object bucket) SHALL be addable by
-   configuration without touching the pipeline. Stored files SHALL be named by a random, unguessable identifier, never by
-   the client's filename, and the client's filename SHALL NOT be stored or logged.
+8. THE Photo_Store SHALL be an interface with a PostgreSQL implementation (a table holding the JPEG bytes, selected by
+   `PHOTO_STORE=db`), because Cloud Run has no persistent disk; a bucket store SHALL be addable by configuration without
+   touching the pipeline. A photo SHALL be addressed by its capture id, a random UUID, never by the client's filename, and the
+   client's filename SHALL NOT be stored or logged.
 9. THE photo bytes SHALL be held in memory until the capture is kept. A photo whose capture is classified `personal` and
-   discarded SHALL NOT be written to the Photo_Store. IF the capture is kept, THE file SHALL be written before the capture
-   row is committed, and IF the commit fails THE file SHALL be removed.
+   discarded SHALL NOT be written to the Photo_Store. IF the capture is kept, THE photo bytes SHALL be written in the same
+   database transaction as the capture row, so a failed commit leaves no photo.
 10. THE ContentBu SHALL serve a stored photo through an open `GET /api/businesses/{id}/captures/{capture_id}/photo`, like
     posts and ideas, scoped to the business (another business's capture is `404`), with `Cache-Control` and
     `X-Content-Type-Options: nosniff`. Every stored photo is one the owner uploaded to publish, and the README SHALL say
-    so. A stored file's name is a random identifier, so a photo cannot be found by guessing.
-11. THE Capture record SHALL store `media_type` (empty or `photo`), `media_ref` (the Photo_Store key), `owner_note` and
+    so. A capture id is a random UUID, so a photo cannot be found by guessing.
+11. THE Capture record SHALL store `media_type` (empty or `photo`), `owner_note` and
     `photo_description`, and `content` SHALL hold the Capture_Content. THE migration SHALL keep existing rows valid (empty
     media fields).
 12. THE vision call, the description and the Capture_Content SHALL NOT be written to application logs. THE Nebius call log
@@ -229,8 +229,8 @@ capture, so that nothing personal reaches my idea board.
 2. A Photo_Capture classified `personal` SHALL be discarded: the Discarded_Counter increases, nothing is stored (no row, no
    file, no description, no note), and the response contains none of them. The Owner_Override of skeleton-core SHALL apply
    as it does to a manual text capture (the photo channel is the `pwa` channel). THE override request SHALL carry the photo
-   and note again (the browser still holds them); the server holds nothing between requests and never writes a discarded
-   photo to disk. The resubmission skips classification, describes the photo again, and counts against the capture rate
+   and note again (the browser still holds them); the server holds nothing between requests and never stores a discarded
+   photo. The resubmission skips classification, describes the photo again, and counts against the capture rate
    limit.
 3. THE Photo_Capture SHALL be `verified` like every manual capture. Its numbers are those of the Owner_Note only
    (Requirement 4, criterion 3).
@@ -373,7 +373,9 @@ industry later is a folder, not a code change.
    (text and photo), idea board, post view, settings, errors, empty and loading states, the provenance line, check messages
    and the labels of buttons and fields. No owner-facing string SHALL remain hard-coded in a component, in the API client,
    or in a helper.
-2. THE PWA SHALL read `owner_language` from the app setup (Requirement 9.2) and use that language everywhere. WHEN a key is
+2. THE PWA SHALL read `owner_language` from the app setup (Requirement 9.2) and use it as the default language. Settings SHALL
+   offer an "English / Español" choice; the choice SHALL be kept on the device (local storage), SHALL override the default, and
+   SHALL apply everywhere at once, so a reader of English (a judge) can use the construction app in English. WHEN a key is
    missing in the chosen language THE PWA SHALL fall back to English.
 3. Errors SHALL be translated from stable codes, not from backend text: the API SHALL return a machine-readable `code` with
    every error the PWA shows (photo errors, rate limit, authentication, conflicts, upstream failure), and dropped claims

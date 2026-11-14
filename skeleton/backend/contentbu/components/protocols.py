@@ -101,7 +101,9 @@ class Generator(Protocol):
 
 @runtime_checkable
 class LLMReviewer(Protocol):
-    async def review(self, post_text: str, style_pack: StylePack) -> list[AdvisoryFlag]: ...
+    async def review(
+        self, post_text: str, style_pack: StylePack, *, owner_language: str = "en"
+    ) -> list[AdvisoryFlag]: ...
 
 
 @runtime_checkable

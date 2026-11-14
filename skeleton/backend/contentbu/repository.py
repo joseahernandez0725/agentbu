@@ -16,6 +16,7 @@ Pydantic API schemas.
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
@@ -77,6 +78,8 @@ class BusinessProfileInput:
     voice_samples: tuple[str, ...] = ()
     hard_rules: tuple[str, ...] = ()
     timezone: str = DEFAULT_TIMEZONE
+    rule_data: Mapping[str, str] = field(default_factory=dict)
+    owner_language: str = "en"
 
 
 @dataclass(frozen=True)
@@ -139,6 +142,8 @@ class PostInput:
     deterministic_compliant: bool
     non_compliance_reason: str | None = None
     failed_checks: tuple[dict[str, Any], ...] = ()
+    # (language, text) pairs in the pack's language order; empty means ``[("en", post_text)]``.
+    texts: tuple[tuple[str, str], ...] = ()
     claims: tuple[ClaimInput, ...] = field(default_factory=tuple)
     advisory_flags: tuple[AdvisoryFlagInput, ...] = field(default_factory=tuple)
 
@@ -205,6 +210,8 @@ class MemoryRepository:
             prof.voice_samples = list(profile.voice_samples)
             prof.hard_rules = list(profile.hard_rules)
             prof.timezone = profile.timezone
+            prof.rule_data = dict(profile.rule_data)
+            prof.owner_language = profile.owner_language
             await self._session.commit()
         except Exception:
             await self._session.rollback()
@@ -236,6 +243,8 @@ class MemoryRepository:
             prof.voice_samples = list(profile.voice_samples)
             prof.hard_rules = list(profile.hard_rules)
             prof.timezone = profile.timezone
+            prof.rule_data = dict(profile.rule_data)
+            prof.owner_language = profile.owner_language
             await self._session.commit()
         except Exception:
             await self._session.rollback()
@@ -523,6 +532,10 @@ class MemoryRepository:
                 business_id=business_id,
                 idea_id=post.idea_id,
                 post_text=post.post_text,
+                texts=[
+                    {"language": lang, "text": text}
+                    for lang, text in (post.texts or (("en", post.post_text),))
+                ],
                 network=post.network,
                 status="draft",
                 deterministic_compliant=post.deterministic_compliant,
@@ -577,16 +590,29 @@ class MemoryRepository:
         non_compliance_reason: str | None,
         advisory_flags: tuple[AdvisoryFlagInput, ...],
         failed_checks: tuple[dict[str, Any], ...] = (),
+        *,
+        texts: Sequence[tuple[str, str]] | None = None,
+        edits: Sequence[tuple[str, str, str]] | None = None,
     ) -> ContentPost:
         """Apply an owner edit in ONE transaction.
 
         Updates the text and compliance fields, replaces the advisory flags,
-        reverts the status to ``draft`` and inserts the Owner_Edit. Everything
+        reverts the status to ``draft`` and inserts the Owner_Edit rows. Everything
         is stored or nothing is.
+
+        ``texts`` is the full new (language, text) list in pack order; ``edits`` is one
+        (language, previous, new) per changed language. Without them the edit is the
+        single-language one of before: the first stored language's text is replaced.
         """
         try:
             post = await self._get_post(business_id, post_id)
+            if texts is None:
+                first = (post.texts[0]["language"] if post.texts else "en")
+                texts = ((first, new_text),)
+            if edits is None:
+                edits = ((texts[0][0], previous_text, new_text),)
             post.post_text = new_text
+            post.texts = [{"language": lang, "text": text} for lang, text in texts]
             post.deterministic_compliant = deterministic_compliant
             post.non_compliance_reason = non_compliance_reason
             post.failed_checks = list(failed_checks)
@@ -594,14 +620,16 @@ class MemoryRepository:
             post.advisory_flags = [
                 AdvisoryFlag(rule=f.rule, reason=f.reason) for f in advisory_flags
             ]
-            self._session.add(
-                OwnerEdit(
-                    business_id=business_id,
-                    content_post_id=post_id,
-                    previous_text=previous_text,
-                    new_text=new_text,
+            for language, prev, new in edits:
+                self._session.add(
+                    OwnerEdit(
+                        business_id=business_id,
+                        content_post_id=post_id,
+                        previous_text=prev,
+                        new_text=new,
+                        language=language,
+                    )
                 )
-            )
             await self._session.commit()
         except Exception:
             await self._session.rollback()
@@ -637,7 +665,7 @@ class MemoryRepository:
     # -- owner edits -------------------------------------------------------
 
     async def add_owner_edit(
-        self, business_id: UUID, post_id: UUID, prev: str, new: str
+        self, business_id: UUID, post_id: UUID, prev: str, new: str, language: str = "en"
     ) -> OwnerEdit:
         try:
             await self._get_post(business_id, post_id)
@@ -646,6 +674,7 @@ class MemoryRepository:
                 content_post_id=post_id,
                 previous_text=prev,
                 new_text=new,
+                language=language,
             )
             self._session.add(row)
             await self._session.commit()

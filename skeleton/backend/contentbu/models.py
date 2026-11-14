@@ -90,7 +90,7 @@ class Business(Base):
     __tablename__ = "businesses"
 
     id: Mapped[uuid.UUID] = _uuid_pk()
-    # Industry slug, e.g. "professional-services" or "construction".
+    # Industry slug, e.g. "professional-services" or "restaurant".
     style_pack: Mapped[str] = mapped_column(String, nullable=False)
     created_at: Mapped[dt.datetime] = _created_at()
 
@@ -104,7 +104,10 @@ class Business(Base):
 
 class BusinessProfile(Base):
     __tablename__ = "business_profiles"
-    __table_args__ = (UniqueConstraint("business_id"),)
+    __table_args__ = (
+        UniqueConstraint("business_id"),
+        CheckConstraint("owner_language ~ '^[a-z]{2}$'", name="owner_language_format"),
+    )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     business_id: Mapped[uuid.UUID] = _business_fk()
@@ -118,6 +121,12 @@ class BusinessProfile(Base):
     # IANA zone used to tell the models what "today" is (capture spec, Requirement 12).
     timezone: Mapped[str] = mapped_column(
         String, nullable=False, default="America/Los_Angeles", server_default="America/Los_Angeles"
+    )
+    # Business data the industry's rules need (for example a license number): string values, declared by the style pack.
+    rule_data: Mapped[Any] = mapped_column(JSONB, nullable=False, default=dict, server_default="{}")
+    # Language of the owner's UI and of advice written for the owner ("en" or "es").
+    owner_language: Mapped[str] = mapped_column(
+        String(8), nullable=False, default="en", server_default="en"
     )
     created_at: Mapped[dt.datetime] = _created_at()
     updated_at: Mapped[dt.datetime] = _updated_at()
@@ -234,7 +243,10 @@ class ContentPost(Base):
     idea_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("ideas.id"), nullable=False, index=True
     )
+    # Always equals the first language's text, so every older reader keeps working.
     post_text: Mapped[str] = mapped_column(Text, nullable=False)
+    # An ARRAY of {"language", "text"} in the pack's language order (JSONB objects do not keep key order).
+    texts: Mapped[Any] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
     network: Mapped[str] = mapped_column(String, nullable=False)
     status: Mapped[str] = mapped_column(
         String, nullable=False, default="draft", server_default="draft"
@@ -312,6 +324,10 @@ class OwnerEdit(Base):
     )
     previous_text: Mapped[str] = mapped_column(Text, nullable=False)
     new_text: Mapped[str] = mapped_column(Text, nullable=False)
+    # Language of the edited text.
+    language: Mapped[str] = mapped_column(
+        String(8), nullable=False, default="en", server_default="en"
+    )
     created_at: Mapped[dt.datetime] = _created_at()
 
 

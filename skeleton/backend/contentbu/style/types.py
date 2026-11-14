@@ -6,6 +6,7 @@ types only; concrete checks, packs and the loader live elsewhere.
 
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
 
@@ -53,6 +54,39 @@ class CheckResult:
     data: dict[str, Any] = field(default_factory=dict)
 
 
+@dataclass(frozen=True)
+class RuleDataField:
+    """A business datum an industry's rules need (for example a license number).
+
+    ``validate`` returns a plain message when the value is invalid, or ``None`` when it is valid.
+    """
+
+    name: str
+    description: str
+    validate: Callable[[str], str | None]
+
+
+class RuleDataError(ValueError):
+    """Required lines could not be derived from the business's rule data.
+
+    Carries the field name only, never the value (values may be private).
+    """
+
+    def __init__(self, field: str) -> None:
+        super().__init__(f"invalid rule data: {field}")
+        self.field = field
+
+
+@dataclass(frozen=True)
+class CheckContext:
+    """What a check may read besides the Caption: the texts per language and the required lines."""
+
+    texts: Mapping[str, str]  # language -> text, in pack order
+    languages: tuple[str, ...]
+    required_lines: tuple[str, ...]
+    rule_data_error: str | None = None  # field name when required_lines could not be derived
+
+
 @runtime_checkable
 class DeterministicCheck(Protocol):
     slug: str
@@ -77,3 +111,10 @@ class StylePack(Protocol):
 
     @property
     def advisory_rules(self) -> list[AdvisoryRule]: ...
+
+    # Optional capabilities (all have defaults, read through ``contentbu.style.capabilities``):
+    #   languages: tuple[str, ...]            ordered languages of a post's texts; default ("en",)
+    #   capture_inputs: tuple[str, ...]       capture screens, first is home; "photo" enables photo upload; default ("text",)
+    #   rule_data_fields: tuple[RuleDataField, ...]   business data the rules need; default ()
+    #   required_lines(rule_data) -> tuple[str, ...]  lines every text must contain; may raise RuleDataError; default ()
+    #   trade_terms: frozenset[str]           capitalized words the photo guard allows; default empty

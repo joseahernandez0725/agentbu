@@ -78,3 +78,35 @@ def test_professional_services_real_checks():
     assert both.compliant is False
     assert {f.check_slug for f in both.failures} == {"length_limit", "number_coverage"}
     assert non_compliance_reason(both) is not None
+
+
+# -- context (construction spec) ------------------------------------------------------------------------
+def test_context_reaches_only_checks_that_accept_it():
+    from contentbu.checks import RuleChecker
+    from contentbu.schemas import RetainedClaim  # noqa: F401
+    from contentbu.style.types import CheckContext, CheckResult, Network
+
+    seen = {}
+
+    class Old:  # written for the three-argument signature
+        slug = "old"
+
+        def check(self, post_text, claims, network):
+            seen["old"] = True
+            return CheckResult(self.slug, passed=True)
+
+    class New:
+        slug = "new"
+        accepts_context = True
+
+        def check(self, post_text, claims, network, context=None):
+            seen["new"] = context
+            return CheckResult(self.slug, passed=False, reason="no")
+
+    ctx = CheckContext({"en": "t"}, ("en",), ())
+    report = RuleChecker([Old(), New()]).check("t", [], Network("n", 10, "N"), ctx)
+    assert seen == {"old": True, "new": ctx}
+    assert not report.compliant and [f.check_slug for f in report.failures] == ["new"]
+    # Without a context the new check gets None.
+    RuleChecker([New()]).check("t", [], Network("n", 10, "N"))
+    assert seen["new"] is None

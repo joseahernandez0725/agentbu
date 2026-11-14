@@ -150,10 +150,15 @@ class FakeGenerator(_Scripted):
 
     @classmethod
     def with_sources(
-        cls, post_text: str, source_capture_ids: Iterable[str | UUID], **kwargs: Any
+        cls,
+        post_text: str,
+        source_capture_ids: Iterable[str | UUID],
+        *,
+        texts: dict[str, str] | None = None,
+        **kwargs: Any,
     ) -> FakeGenerator:
         """One reusable canned post with one claim per given source id (strings kept verbatim)."""
-        post = canned_post(post_text, source_capture_ids)
+        post = canned_post(post_text, source_capture_ids, texts)
         return cls(default=post, **kwargs)
 
     async def generate(
@@ -176,10 +181,18 @@ class FakeGenerator(_Scripted):
         )
 
 
-def canned_post(post_text: str, source_capture_ids: Iterable[str | UUID] = ()) -> RawPost:
-    """Build a ``RawPost`` with one claim per source id (``str()`` of each; may be malformed)."""
+def canned_post(
+    post_text: str,
+    source_capture_ids: Iterable[str | UUID] = (),
+    texts: dict[str, str] | None = None,
+) -> RawPost:
+    """Build a ``RawPost`` with one claim per source id (``str()`` of each; may be malformed).
+
+    ``texts`` (language -> text) makes it a multi-language post; ``post_text`` is then usually the first one.
+    """
     return RawPost(
         post_text=post_text,
+        texts=dict(texts or {}),
         claims=[
             RawClaim(text=f"claim {i}", source_capture_id=str(sid))
             for i, sid in enumerate(source_capture_ids)
@@ -246,7 +259,9 @@ class FakeLLMReviewer(_Scripted):
     ) -> FakeLLMReviewer:
         return cls(default=[AdvisoryFlag(rule=rule, reason=reason)])
 
-    async def review(self, post_text: str, style_pack: StylePack) -> list[AdvisoryFlag]:
+    async def review(
+        self, post_text: str, style_pack: StylePack, *, owner_language: str = "en"
+    ) -> list[AdvisoryFlag]:
         self.calls.append((post_text, style_pack))
         return list(self._next(post_text, style_pack))
 

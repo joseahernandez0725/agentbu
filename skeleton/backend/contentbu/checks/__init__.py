@@ -3,6 +3,7 @@
 from contentbu.checks.registry import get_check, register_check
 from contentbu.checks.length_limit import LengthLimitCheck  # registers "length_limit" on import
 from contentbu.checks.number_coverage import NumberCoverageCheck  # registers "number_coverage" on import
+from contentbu.checks.required_lines import RequiredLinesCheck  # registers "required_lines" on import
 from contentbu.checks.rule_checker import (
     DeterministicReport,
     RuleChecker,
@@ -14,6 +15,7 @@ __all__ = [
     "DeterministicReport",
     "LengthLimitCheck",
     "NumberCoverageCheck",
+    "RequiredLinesCheck",
     "RuleChecker",
     "failed_checks_payload",
     "get_check",

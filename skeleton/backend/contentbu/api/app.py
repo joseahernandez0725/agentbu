@@ -12,6 +12,9 @@ Error contract:
 * valid token used outside its label's scope -> 403
 * valid token of another business -> 404 (same as an unknown business)
 * hourly capture/generation budget used up -> 429 with ``Retry-After``
+* every error body also carries a stable machine-readable ``code`` (``unauthorized``, ``forbidden``,
+  ``not_found``, ``conflict``, ``rate_limited``, ``override_not_allowed``, ``ai_unavailable``,
+  ``validation``) so a client can translate it instead of showing English backend text
 * invalid input -> 422 with ``loc`` and ``msg`` only: the submitted value is never echoed,
   so a capture's content cannot leak into an error body or a log
 """
@@ -40,7 +43,12 @@ from contentbu.mcp_server.gateway import McpGateway
 from contentbu.mcp_server.server import build_server
 from contentbu.origin import CaptureTooLargeError, InvalidOriginError, OverrideNotAllowedError
 from contentbu.repository import NotFoundError
-from contentbu.services import EmptyPostTextError, InvalidTransitionError, UnknownNetworkError
+from contentbu.services import (
+    EmptyPostTextError,
+    InvalidTransitionError,
+    UnknownLanguageError,
+    UnknownNetworkError,
+)
 from contentbu.style.loader import UnknownStylePackError
 
 NEBIUS_FAILURE_MESSAGE = "Content generation failed. Please try again."
@@ -118,18 +126,22 @@ def create_app(
 
     @app.exception_handler(AuthenticationError)
     async def _unauthorized(_: Request, exc: AuthenticationError) -> JSONResponse:
-        res = _json(401, detail=str(exc))
+        res = _json(401, detail=str(exc), code="unauthorized")
         res.headers["WWW-Authenticate"] = "Bearer"
         return res
 
     @app.exception_handler(ForbiddenError)
     async def _forbidden(_: Request, exc: ForbiddenError) -> JSONResponse:
-        return _json(403, detail=str(exc))
+        return _json(403, detail=str(exc), code="forbidden")
 
     @app.exception_handler(RateLimitExceeded)
     async def _rate_limited(_: Request, exc: RateLimitExceeded) -> JSONResponse:
         res = _json(
-            429, detail=exc.message, limit=exc.plural, retry_after_s=exc.retry_after_s
+            429,
+            detail=exc.message,
+            code="rate_limited",
+            limit=exc.plural,
+            retry_after_s=exc.retry_after_s,
         )
         res.headers["Retry-After"] = str(exc.retry_after_s)
         return res
@@ -142,43 +154,47 @@ def create_app(
             {"loc": [str(part) for part in e.get("loc", ())], "msg": str(e.get("msg", ""))}
             for e in exc.errors()
         ]
-        return _json(422, detail=errors)
+        return _json(422, detail=errors, code="validation")
 
     @app.exception_handler(NotFoundError)
     async def _not_found(_: Request, exc: NotFoundError) -> JSONResponse:
-        return _json(404, detail="Not found")
+        return _json(404, detail="Not found", code="not_found")
 
     @app.exception_handler(InvalidTransitionError)
     async def _conflict(_: Request, exc: InvalidTransitionError) -> JSONResponse:
-        return _json(409, detail=str(exc), current_status=exc.current_status)
+        return _json(409, detail=str(exc), code="conflict", current_status=exc.current_status)
 
     @app.exception_handler(UnknownNetworkError)
     async def _bad_network(_: Request, exc: UnknownNetworkError) -> JSONResponse:
-        return _json(422, detail=str(exc))
+        return _json(422, detail=str(exc), code="validation")
+
+    @app.exception_handler(UnknownLanguageError)
+    async def _bad_language(_: Request, exc: UnknownLanguageError) -> JSONResponse:
+        return _json(422, detail=str(exc), code="validation")
 
     @app.exception_handler(EmptyPostTextError)
     async def _empty(_: Request, exc: EmptyPostTextError) -> JSONResponse:
-        return _json(422, detail=str(exc))
+        return _json(422, detail=str(exc), code="validation")
 
     @app.exception_handler(InvalidOriginError)
     async def _bad_origin(_: Request, exc: InvalidOriginError) -> JSONResponse:
-        return _json(422, detail=str(exc))
+        return _json(422, detail=str(exc), code="validation")
 
     @app.exception_handler(CaptureTooLargeError)
     async def _too_large(_: Request, exc: CaptureTooLargeError) -> JSONResponse:
-        return _json(422, detail=str(exc))
+        return _json(422, detail=str(exc), code="validation")
 
     @app.exception_handler(OverrideNotAllowedError)
     async def _no_override(_: Request, exc: OverrideNotAllowedError) -> JSONResponse:
-        return _json(422, detail=str(exc))
+        return _json(422, detail=str(exc), code="override_not_allowed")
 
     @app.exception_handler(UnknownStylePackError)
     async def _bad_pack(_: Request, exc: UnknownStylePackError) -> JSONResponse:
-        return _json(500, detail="The business's style pack is unavailable.")
+        return _json(500, detail="The business's style pack is unavailable.", code="style_pack_unavailable")
 
     @app.exception_handler(NebiusError)
     async def _nebius(_: Request, exc: NebiusError) -> JSONResponse:
-        return _json(502, detail=NEBIUS_FAILURE_MESSAGE)
+        return _json(502, detail=NEBIUS_FAILURE_MESSAGE, code="ai_unavailable")
 
     return app
 

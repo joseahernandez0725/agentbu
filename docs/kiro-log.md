@@ -102,3 +102,36 @@ Date: 2026-11-08.
 
 Open: the manual Claude connector check against the real-token URL (task 7). The PWA does not send a token yet, so its
 write actions answer 401 until task 8.
+
+## Construction: vision model check
+Date: 2026-11-13. Tool: `skeleton/backend/scripts/vision_check.py` (real Nebius calls, one real job photo kept in the gitignored
+`.local/`; no photo content is recorded here).
+- Model id: `nvidia/Nemotron-3.5-Super-VL` (found through `models.list`; the dot in `3.5` differs from the `3_5` of the text models).
+- Response mode: an image data URL together with `response_format: json_schema` (strict) works, and so do `json_object` and plain
+  text. The describer will use `json_schema`.
+- Reasoning: off is enough. Off: 3.0 to 3.5 s, about 65 output tokens. On: 5.7 s, 604 output tokens (about 1.6x the cost), same quality.
+  Default: `"vision": false` in `NEBIUS_REASONING_BY_PURPOSE`.
+- Cost with Nebius's published rate ($0.30 in / $0.90 out per 1M tokens, [Nebius blog](https://nebius.com/blog/posts/three-new-open-weight-models-from-us-companies-give-builders-more-choice)):
+  a 1350x1800 photo is about 2,570 input tokens, so one description costs about $0.0008 (reasoning off).
+- Honesty: with no note the model invented no city, client or price. With a note naming a city, a client and a brand, it used none
+  of them (it described only the visible scene). It did read legible brand text printed in the photo and a logo on a device, which
+  is true to the photo; the capitalized-word guard (design, task 3.4) will strip those unless the owner names them in the note.
+- Decision: `NEBIUS_VISION_MODEL` default `nvidia/Nemotron-3.5-Super-VL`, rate entry added to `NEBIUS_MODEL_RATES`, `vision` reasoning off.
+- Spec changes the same day: photos are stored in PostgreSQL (Cloud Run has no persistent disk), the language choice goes in
+  Settings, and a Playwright MCP subtask was added before the phone-size check.
+
+## Construction: tasks 1 and 2 (backend)
+Date: 2026-11-13.
+- Numbers are reported as written (`$1,000`, `2.5`, `15%`); a written number is covered only if all its digit runs are, so `1,200`
+  and `1.200` match across English and Spanish. The web `failedChecks.ts` accepts the same form.
+- Generic style-pack capabilities with defaults (`languages`, `capture_inputs`, `rule_data_fields`, `required_lines`, `trade_terms`).
+  Professional-services declares none and its files did not change.
+- Migration `0004`: profile `rule_data` and `owner_language`, `content_posts.texts` (an ordered array), `owner_edits.language`.
+  A test migrates a database with old rows and checks the downgrade fails loudly with a two-language post.
+- One place builds the Caption, the check context and the report (`run_post_checks`); generation, edit and add-source use it.
+  New generic check `required_lines`; `length_limit` and `number_coverage` take a context.
+- The seed refuses any `TODO(owner)` marker (paths only, nothing written) and invalid rule data; `PUT profile` does the same
+  with a 422 that never echoes values. Every error body now carries a stable `code`.
+- `apps/construction/`: pack, four prompts, READMEs and the Master of the Fixes profile with brief facts and TODO markers only.
+  Tests use a fictional `Test Contractor` (license `0000000`) built at run time.
+- Properties K2, K3, K4, K7 and K9 pass (K2 also against the database). Backend suite: 548 passed. Web: typecheck, build, 30 tests.

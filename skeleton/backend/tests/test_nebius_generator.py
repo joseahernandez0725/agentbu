@@ -170,3 +170,50 @@ async def test_errors_propagate_unchanged(error, settings, pack):
 
 def test_satisfies_generator_protocol(settings):
     assert isinstance(NebiusGenerator(FakeNebiusClient(), settings, business_id=uuid4()), Generator)
+
+
+# -- several languages (construction spec) ----------------------------------------------------------------
+from contentbu.style import load_style_pack  # noqa: E402
+
+
+async def test_multi_language_pack_gets_a_schema_with_one_required_text_per_language_and_the_context(settings):
+    pack = load_style_pack("construction")
+    bid, idea, caps, profile, memory = _inputs(
+        GenerationMemory(
+            owner_edits=[OwnerEditMemory(previous_text="antes", new_text="despues", language="es")],
+            rejected_ideas=[],
+        )
+    )
+    profile = profile.model_copy(update={"rule_data": {"license_number": "0000000", "license_state": "CA"}, "owner_language": "es"})
+    fake = FakeNebiusClient([{"texts": {"en": "English.", "es": "Español."}, "claims": []}])
+    gen = NebiusGenerator(fake, settings, business_id=bid)
+    result = await gen.generate(idea, caps, profile, memory, pack.network("instagram"), pack)
+    (call,) = fake.calls
+    schema = call.response_schema
+    assert isinstance(schema, dict)
+    assert schema["required"] == ["texts", "claims"]
+    assert schema["properties"]["texts"]["required"] == ["en", "es"]
+    assert set(schema["properties"]["texts"]["properties"]) == {"en", "es"}
+    assert isinstance(result, RawPost) and result.texts == {"en": "English.", "es": "Español."}
+    prompt = call.messages[0]["content"]
+    assert "CSLB Lic. #0000000" in prompt  # the exact line the texts must end with
+    assert "English and Spanish" in prompt or "en and es" in prompt
+    assert "[es]" in prompt and "despues" in prompt  # the edit, under its language
+
+
+async def test_invalid_rule_data_does_not_crash_the_prompt(settings):
+    pack = load_style_pack("construction")
+    bid, idea, caps, profile, memory = _inputs()
+    profile = profile.model_copy(update={"rule_data": {"license_number": "bad", "license_state": "NY"}})
+    fake = FakeNebiusClient([{"texts": {"en": "a", "es": "b"}, "claims": []}])
+    await NebiusGenerator(fake, settings, business_id=bid).generate(
+        idea, caps, profile, memory, pack.network("facebook"), pack
+    )
+    assert "CSLB" not in fake.calls[0].messages[0]["content"]
+
+
+async def test_a_one_language_pack_keeps_its_schema(settings, pack):
+    fake = FakeNebiusClient([OK])
+    await _run(fake, settings, pack)
+    assert fake.calls[0].response_schema is RawPost
+    assert set(RawPost.model_json_schema()["properties"]) == {"post_text", "claims"}  # texts is not sent to the model

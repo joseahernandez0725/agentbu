@@ -6,16 +6,20 @@ are mapped to HTTP statuses centrally in :mod:`contentbu.api.app`.
 
 from __future__ import annotations
 
+import re
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi.exceptions import RequestValidationError
 
 from contentbu.api.deps import PipelineDep, RepoDep, StylePackDep
 from contentbu.auth.deps import PWA_AUTH, PWA_CAPTURE_LIMIT, PWA_GENERATION_LIMIT
 from contentbu.origin import CaptureOrigin, SourceLink
+from contentbu.profile_rules import find_todo_markers, validate_rule_data
 from contentbu.repository import BusinessProfileInput
 from contentbu.schemas import (
     AddSourcesIn,
+    AppSetupOut,
     BusinessOut,
     BusinessProfileOut,
     CaptureOut,
@@ -34,6 +38,7 @@ from contentbu.schemas import (
     PostStatus,
     UpdateProfileIn,
 )
+from contentbu.style.capabilities import pack_capture_inputs, pack_languages
 from contentbu.services import (
     CaptureDeps,
     EditDeps,
@@ -72,8 +77,16 @@ async def get_profile(business_id: UUID, repo: RepoDep) -> BusinessProfileOut:
 
 @router.put("/profile", response_model=BusinessProfileOut, dependencies=_AUTH)
 async def put_profile(
-    business_id: UUID, body: UpdateProfileIn, repo: RepoDep
+    business_id: UUID, body: UpdateProfileIn, repo: RepoDep, style_pack: StylePackDep
 ) -> BusinessProfileOut:
+    # Same two checks as the seed. Failures name the field and never echo the submitted value.
+    problems: list[dict[str, object]] = []
+    for path in find_todo_markers(body.model_dump(mode="json")):
+        problems.append({"loc": ["body", *re.split(r"[.\[\]]+", path.rstrip("]"))], "msg": "replace the placeholder with a real value"})
+    for issue in validate_rule_data(style_pack, body.rule_data):
+        problems.append({"loc": ["body", "rule_data", issue.field], "msg": issue.message})
+    if problems:
+        raise RequestValidationError(problems)
     saved = await repo.update_profile(
         business_id,
         BusinessProfileInput(
@@ -85,9 +98,32 @@ async def put_profile(
             voice_samples=tuple(body.voice_samples),
             hard_rules=tuple(body.hard_rules),
             timezone=body.timezone,
+            rule_data=dict(body.rule_data),
+            owner_language=body.owner_language,
         ),
     )
     return BusinessProfileOut.model_validate(saved)
+
+
+# -- app setup ----------------------------------------------------------------
+
+
+@router.get("/app", response_model=AppSetupOut)
+async def get_app_setup(
+    business_id: UUID, repo: RepoDep, style_pack: StylePackDep
+) -> AppSetupOut:
+    """How the PWA configures itself: capture screens, languages, networks. No profile content."""
+    profile = await repo.get_profile(business_id)
+    return AppSetupOut(
+        industry=style_pack.slug,
+        capture_inputs=list(pack_capture_inputs(style_pack)),
+        languages=list(pack_languages(style_pack)),
+        owner_language=profile.owner_language,
+        networks=[
+            NetworkOut(slug=n.slug, display_name=n.display_name, max_length=n.max_length)
+            for n in style_pack.networks().values()
+        ],
+    )
 
 
 # -- networks -----------------------------------------------------------------
@@ -213,7 +249,10 @@ async def generate(
         **result.post.model_dump(),
         dropped_claims=[
             DroppedClaimOut(
-                text=d.text, source_capture_id=d.source_capture_id, reason=d.reason
+                text=d.text,
+                source_capture_id=d.source_capture_id,
+                reason=d.reason,
+                code=d.code,
             )
             for d in result.dropped_claims
         ],
@@ -249,7 +288,7 @@ async def put_post(
         EditDeps(repo, pipeline.components.llm_reviewer, pipeline.style_pack),
         business_id,
         post_id,
-        body.post_text,
+        body.texts if body.texts is not None else body.post_text,
     )
 
 

@@ -54,12 +54,16 @@ class NebiusLLMReviewer:
         self._model_id = settings.NEBIUS_REVIEW_MODEL or settings.NEBIUS_FAST_MODEL
         self._business_id = business_id
 
-    async def review(self, post_text: str, style_pack: StylePack) -> list[AdvisoryFlag]:
+    async def review(
+        self, post_text: str, style_pack: StylePack, *, owner_language: str = "en"
+    ) -> list[AdvisoryFlag]:
         rules = list(style_pack.advisory_rules)
         if not rules:
             return []
         known = {r.slug for r in rules}
-        prompt = style_pack.review_prompt.render(post_text=post_text, advisory_rules=rules)
+        prompt = style_pack.review_prompt.render(
+            post_text=post_text, advisory_rules=rules, owner_language=owner_language
+        )
         response = await self._client.complete(
             messages=[{"role": "user", "content": prompt}],
             response_schema=ReviewResponse,

@@ -12,6 +12,9 @@ from contentbu.schemas import RawClaim, RetainedClaim
 from contentbu.services.claims import resolve_claims
 from contentbu.style import load_style_pack
 from contentbu.style.types import Network
+from number_oracle import oracle_numbers as _oracle_numbers
+from number_oracle import oracle_uncovered as _oracle_uncovered
+from number_oracle import oracle_written as _oracle_written  # noqa: F401
 
 _SLUG = NumberCoverageCheck.slug
 _PREFIX = "Numbers not covered by a claim: "
@@ -41,26 +44,6 @@ def _text(draw):
         else:  # digits separated by punctuation: two distinct numbers
             parts.append(draw(_NUMBER) + draw(st.sampled_from([",", ".", " ", "-", "/"])) + draw(_NUMBER))
     return "".join(parts)
-
-
-def _oracle_numbers(text: str) -> list[str]:
-    """Maximal runs of decimal digits, found by scanning (independent of re / the SUT)."""
-    runs, cur = [], []
-    for ch in text:
-        if ch.isdecimal():
-            cur.append(ch)
-        elif cur:
-            runs.append("".join(cur))
-            cur = []
-    if cur:
-        runs.append("".join(cur))
-    return runs
-
-
-def _oracle_uncovered(post: str, claim_texts: list[str]) -> set[str]:
-    """A post number is covered iff it equals some maximal digit run of some claim."""
-    claim_runs = {run for t in claim_texts for run in _oracle_numbers(t)}
-    return {n for n in _oracle_numbers(post) if n not in claim_runs}
 
 
 def _reason_numbers(reason: str) -> list[str]:
@@ -145,4 +128,5 @@ def test_dropped_claims_do_not_cover_numbers(post, claim_specs, bad_ids):
             {n for t in (c.text for c in dropped) for n in _oracle_numbers(t)}
             & set(_oracle_numbers(post))
         ) - {n for c in retained for n in _oracle_numbers(c.text)}
-        assert only_dropped <= expected
+        expected_runs = {r for n in expected for r in _oracle_numbers(n)}
+        assert only_dropped <= expected_runs

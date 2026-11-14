@@ -68,6 +68,19 @@ describe("describeFailedChecks", () => {
     ).toEqual(["These numbers have no source: 40. Edit the post to remove them or add the source."]);
   });
 
+  it("lists numbers as written ($1,000, 2.5, 15%) and ignores other strings", () => {
+    const [message] = describeFailedChecks([
+      {
+        check: "number_coverage",
+        reason: "",
+        data: { numbers: ["$1,000", "2.5", "15%", "abc", "1,"], unverified_numbers: ["$1,000"] },
+      },
+    ]);
+    expect(message).toContain("These numbers have no source: $1,000, 2.5, 15%.");
+    expect(message).toContain("only from a capture with no source: $1,000.");
+    expect(message).not.toContain("abc");
+  });
+
   it("explains a length overrun with the network name", () => {
     const [message] = describeFailedChecks([
       {

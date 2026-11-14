@@ -18,10 +18,11 @@ NEBIUS_BASE_URL        no        ``https://api.tokenfactory.nebius.com/v1/``
 NEBIUS_TEXT_MODEL      no        ``nvidia/nemotron-3-super-120b-a12b`` (text generation)
 NEBIUS_FAST_MODEL      no        ``nvidia/Nemotron-3_5-Lightning`` (classification, ideas)
 NEBIUS_REVIEW_MODEL    no        Same as ``NEBIUS_FAST_MODEL`` (LLM advisory review)
+NEBIUS_VISION_MODEL    no        ``nvidia/Nemotron-3.5-Super-VL`` (reads photos; verified by a real call)
 NEBIUS_TIMEOUT_S       no        ``30`` (per-call timeout, seconds)
 NEBIUS_REASONING_BY_PURPOSE  no  JSON map ``purpose -> bool``: reasoning on (``true``) or off
                                  (``false``) per call purpose. Default: classification, idea and
-                                 llm_review off (fast calls, same answer); generation on. A purpose
+                                 llm_review and vision off (fast calls, same answer); generation on. A purpose
                                  not in the map keeps reasoning on. Off sends
                                  ``extra_body={"chat_template_kwargs": {"enable_thinking": False}}``.
 RATE_LIMIT_CAPTURES_PER_HOUR      no  ``30``. Accepted captures per token per sliding hour (REST and MCP).
@@ -35,7 +36,8 @@ MCP_ALLOWED_HOSTS                 no  Comma-separated public host names of the M
 NEBIUS_MODEL_RATES     no        JSON map ``model_id -> {input_per_1k, output_per_1k}`` in USD
                                  per 1K tokens, used for cost estimation. Default:
                                  super-120b: 0.0003 in / 0.0009 out ($0.30 / $0.90 per 1M);
-                                 Lightning: 0.00006 in / 0.00024 out ($0.06 / $0.24 per 1M).
+                                 Lightning: 0.00006 in / 0.00024 out ($0.06 / $0.24 per 1M);
+                                 Super-VL: 0.0003 in / 0.0009 out ($0.30 / $0.90 per 1M).
 =====================  ========  ==========================================================
 
 The style pack is per business (``businesses.style_pack``); there is no global
@@ -64,10 +66,14 @@ class ModelRate(BaseModel):
 
 DEFAULT_TEXT_MODEL = "nvidia/nemotron-3-super-120b-a12b"
 DEFAULT_FAST_MODEL = "nvidia/Nemotron-3_5-Lightning"
+# Verified with a real call and a real photo (scripts/vision_check.py): the Nebius id spells it "3.5", with a dot.
+DEFAULT_VISION_MODEL = "nvidia/Nemotron-3.5-Super-VL"
 
 DEFAULT_MODEL_RATES: dict[str, ModelRate] = {
     DEFAULT_TEXT_MODEL: ModelRate(input_per_1k=0.0003, output_per_1k=0.0009),
     DEFAULT_FAST_MODEL: ModelRate(input_per_1k=0.00006, output_per_1k=0.00024),
+    # Nebius published rate: $0.30 in / $0.90 out per 1M tokens.
+    DEFAULT_VISION_MODEL: ModelRate(input_per_1k=0.0003, output_per_1k=0.0009),
 }
 
 
@@ -77,6 +83,7 @@ DEFAULT_REASONING_BY_PURPOSE: dict[str, bool] = {
     "classification": False,
     "idea": False,
     "llm_review": False,
+    "vision": False,
     "generation": True,
 }
 
@@ -106,6 +113,7 @@ class Settings(DatabaseTestSettings):
     NEBIUS_TEXT_MODEL: str = DEFAULT_TEXT_MODEL
     NEBIUS_FAST_MODEL: str = DEFAULT_FAST_MODEL
     NEBIUS_REVIEW_MODEL: str | None = None  # falls back to NEBIUS_FAST_MODEL
+    NEBIUS_VISION_MODEL: str = DEFAULT_VISION_MODEL
     NEBIUS_TIMEOUT_S: float = Field(default=30, gt=0)
     NEBIUS_MODEL_RATES: dict[str, ModelRate] = Field(
         default_factory=lambda: dict(DEFAULT_MODEL_RATES)
