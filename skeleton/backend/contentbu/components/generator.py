@@ -6,8 +6,9 @@ as the ``Generator`` Protocol defines.
 
 Honesty: every capture's real id is placed in the prompt so claims can cite it.
 Claim ids are returned verbatim; resolution happens later in the pipeline.
-``CaptureOut`` carries no source URL, so an empty string is passed for it rather
-than inventing one.
+Each capture is passed with its real origin (``source_url``, ``source_title``,
+``origin_app``), whether it is ``verified`` and its ``kind`` (a search query is a topic,
+not a source). Today's date in the business time zone is passed too.
 
 Client errors propagate unchanged. Owner content is only placed in the prompt;
 it is never logged here.
@@ -15,6 +16,8 @@ it is never logged here.
 
 from __future__ import annotations
 
+import datetime as dt
+from collections.abc import Callable
 from uuid import UUID
 
 from contentbu.components.nebius import NebiusClient
@@ -26,13 +29,23 @@ from contentbu.schemas import (
     IdeaOut,
     RawPost,
 )
+from contentbu.origin import is_search_query_origin
 from contentbu.style.types import Network, StylePack
+from contentbu.timeutil import today_in
 
 GENERATION_PURPOSE = "generation"
 
 
 class NebiusGenerator:
-    def __init__(self, client: NebiusClient, settings: Settings, *, business_id: UUID) -> None:
+    def __init__(
+        self,
+        client: NebiusClient,
+        settings: Settings,
+        *,
+        business_id: UUID,
+        clock: Callable[[], dt.datetime] | None = None,
+    ) -> None:
+        self._clock = clock or (lambda: dt.datetime.now(dt.UTC))
         self._client = client
         self._model_id = settings.NEBIUS_TEXT_MODEL
         self._business_id = business_id
@@ -60,8 +73,22 @@ class NebiusGenerator:
             idea_title=idea.title,
             idea_summary=idea.summary,
             captures=[
-                {"id": str(c.id), "content": c.content, "source_url": ""} for c in captures
+                {
+                    "id": str(c.id),
+                    "content": c.content,
+                    "source_url": c.source_url,
+                    "source_title": c.source_title,
+                    "origin_app": c.origin_app,
+                    "verified": c.verified,
+                    "kind": (
+                        "search_query"
+                        if is_search_query_origin(c.source_type, c.origin_app)
+                        else "research"
+                    ),
+                }
+                for c in captures
             ],
+            today=today_in(profile.timezone, self._clock()),
             network_name=network.display_name,
             max_length=network.max_length,
             hard_rules=hard_rules,

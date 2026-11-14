@@ -97,7 +97,9 @@ async def test_lists_exactly_save_for_content(env):
         async with mcp_session(app, token) as session:
             tools = (await session.list_tools()).tools
     assert [t.name for t in tools] == ["save_for_content"]
-    assert "only when the owner" in tools[0].description.lower() or "ONLY" in tools[0].description
+    description = tools[0].description
+    assert "ONLY" in description
+    assert "look up and cite your sources" in description
 
 
 async def test_valid_token_stores_capture_and_returns_idea_sentence(env):
@@ -114,12 +116,47 @@ async def test_valid_token_stores_capture_and_returns_idea_sentence(env):
             )
         text = result.content[0].text
         assert not result.is_error
-        assert text.startswith("Saved. It became an idea: Canned idea.")
-        assert "1 source link(s)" in text
+        assert text == "Saved. It became an idea: Canned idea."
         async with env[1]() as session_:
             captures = await MemoryRepository(session_).list_captures(bid)
     assert [c.content for c in captures] == ["Quarterly estimated taxes are due Jun 15."]
+    stored = captures[0]
+    assert (stored.source_type, stored.origin_app, stored.verified) == ("mcp", "Claude", True)
+    assert stored.source_url == "https://www.irs.gov/x" and stored.source_title == "IRS"
+    assert stored.sources == [{"url": "https://www.irs.gov/x", "title": "IRS"}]
     assert spy.classifier.contents == ["Quarterly estimated taxes are due Jun 15."]
+
+
+async def test_save_without_sources_says_so_and_stores_an_unverified_capture(env):
+    spy = Spy(FakeClassifier(default=Classification.BUSINESS_RELEVANT))
+    async with running(env, spy) as (app, bid, token):
+        async with mcp_session(app, token) as session:
+            result = await session.call_tool(
+                "save_for_content",
+                {"content": "Quarterly taxes are due Jun 15.", "origin_app": "Claude"},
+            )
+        async with env[1]() as session_:
+            (stored,) = await MemoryRepository(session_).list_captures(bid)
+    assert not result.is_error
+    assert result.content[0].text == (
+        "Saved, but without sources: its figures can't be published until you add one."
+    )
+    assert (stored.source_type, stored.verified, stored.sources) == ("mcp", False, [])
+
+
+async def test_bad_source_link_is_a_plain_tool_error_and_stores_nothing(env):
+    spy = Spy(FakeClassifier(default=Classification.BUSINESS_RELEVANT))
+    async with running(env, spy) as (app, bid, token):
+        async with mcp_session(app, token) as session:
+            result = await session.call_tool(
+                "save_for_content",
+                {"content": "tax stuff", "sources": [{"url": "javascript:alert(1)"}]},
+            )
+        async with env[1]() as session_:
+            captures = await MemoryRepository(session_).list_captures(bid)
+    assert result.is_error
+    assert "http://" in result.content[0].text and "alert" not in result.content[0].text
+    assert captures == [] and spy.classifier.contents == []
 
 
 async def test_personal_capture_is_discarded_and_not_repeated(env):

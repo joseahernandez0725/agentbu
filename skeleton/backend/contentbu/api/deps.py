@@ -69,6 +69,7 @@ async def nebius_component_factory(
             style_pack=style_pack,
             business_name=profile.name,
             rejected_ideas=rejected,
+            timezone=profile.timezone,
         ),
         generator=NebiusGenerator(client, settings, business_id=business_id),
         llm_reviewer=NebiusLLMReviewer(client, settings, business_id=business_id),

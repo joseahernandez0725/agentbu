@@ -16,8 +16,10 @@ from decimal import Decimal
 from typing import Any, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic.alias_generators import to_snake
+
+from contentbu.timeutil import DEFAULT_TIMEZONE, validate_timezone
 
 IdeaStatus = Literal["new", "used", "rejected"]
 TITLE_MAX_LENGTH = 80
@@ -72,6 +74,13 @@ class ProfileFields(ApiModel):
     trusted_sources: list[str] = Field(default_factory=list)
     voice_samples: list[str] = Field(default_factory=list)
     hard_rules: list[str] = Field(default_factory=list)
+    # IANA zone used to tell the models what "today" is (capture spec, Requirement 12).
+    timezone: str = DEFAULT_TIMEZONE
+
+    @field_validator("timezone")
+    @classmethod
+    def _valid_timezone(cls, value: str) -> str:
+        return validate_timezone(value)
 
 
 class UpdateProfileIn(ProfileFields):
@@ -95,6 +104,11 @@ class CaptureSubmitIn(ApiModel):
     owner_override: bool = False
 
 
+class SourceLinkOut(ApiModel):
+    url: str
+    title: str = ""
+
+
 class CaptureOut(ApiModel):
     id: UUID
     business_id: UUID
@@ -102,6 +116,13 @@ class CaptureOut(ApiModel):
     content: str
     classification: str
     created_at: dt.datetime
+    # Origin (capture spec). Always set for stored captures; defaults keep older callers valid.
+    source_url: str = ""
+    source_title: str = ""
+    origin_app: str = ""
+    captured_at: dt.datetime | None = None
+    sources: list[SourceLinkOut] = Field(default_factory=list)
+    verified: bool = True
 
 
 class IdeaOut(ApiModel):
@@ -151,10 +172,24 @@ class FailedCheckOut(ApiModel):
     data: dict[str, Any] = Field(default_factory=dict)
 
 
+class ClaimSourceOut(ApiModel):
+    """Where a claim comes from: the origin of its capture (no extra request per claim)."""
+
+    id: UUID
+    source_type: str
+    source_url: str = ""
+    source_title: str = ""
+    origin_app: str = ""
+    captured_at: dt.datetime | None = None
+    sources: list[SourceLinkOut] = Field(default_factory=list)
+    verified: bool = True
+
+
 class ClaimOut(ApiModel):
     id: UUID
     text: str
     source_capture_id: UUID
+    source: ClaimSourceOut | None = None
 
 
 class AdvisoryFlagOut(ApiModel):
@@ -249,6 +284,8 @@ class RetainedClaim(ApiModel):
 
     text: str
     source_capture_id: UUID
+    # False when the cited capture has no source: its numbers do not count as covered.
+    verified: bool = True
 
 
 class OwnerEditMemory(ApiModel):
@@ -272,6 +309,8 @@ __all__ = [
     "CaptureSubmitIn",
     "CaptureSubmitOut",
     "ClaimOut",
+    "ClaimSourceOut",
+    "SourceLinkOut",
     "ContentPostOut",
     "DiscardedCountOut",
     "DroppedClaimOut",

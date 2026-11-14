@@ -72,7 +72,9 @@ paths reveal nothing about which businesses or tokens exist.
 | `mcp_server/gateway.py` | new | ASGI gateway: token from path or header, then forward to the MCP app |
 | `logging_redaction.py` | new | Redaction filter, access-log middleware |
 | `services/capture.py` | changed | `CaptureOrigin`, override rule enforced in the service |
-| `services/origin.py` | new | Pure origin validation and normalization |
+| `origin.py` | new | Pure origin logic: `CaptureOrigin`, `normalize_origin`, `is_search_query`, `compute_verified`. Top level (not under `services/`) because the repository imports it and `services/` imports the repository |
+| `services/idea_guard.py` | new | Pure idea number guard and fallback idea |
+| `timeutil.py` | new | `today_in(timezone, now)` for the prompts |
 | `repository.py` | changed | `add_capture` stores origin; `TokenRepository` (global by design, see below) |
 | `models.py`, `schemas.py` | changed | Capture origin columns, `ApiToken`, `RateEvent`, claim source in `ClaimOut` |
 | `api/routes.py`, `api/app.py` | changed | Protected routes, extension routes, CORS, MCP gateway, error mapping |
@@ -93,13 +95,17 @@ New top-level pieces: `skeleton/extension/` (the Chrome extension) and, in `skel
 | `origin_app` | VARCHAR NOT NULL DEFAULT '' | free text (`ChatGPT`, `Claude`, `Google`, a site name) |
 | `captured_at` | TIMESTAMPTZ NOT NULL | the client's time, clamped to now (see below) |
 | `sources` | JSONB NOT NULL DEFAULT '[]' | list of `{url, title}`; first entry equals `source_url` / `source_title` |
+| `verified` | BOOLEAN NOT NULL DEFAULT true | `manual` → true; `mcp`/`extension` → true only with at least one source link; a search-query capture → false (see "Unverified captures") |
+
+Migration `0003` also adds `business_profiles.timezone` (VARCHAR NOT NULL DEFAULT `'America/Los_Angeles'`), validated as
+an IANA zone in `ProfileFields` and optional in `profile.json`.
 
 Migration steps (so existing rows stay valid): add `captured_at` nullable → `UPDATE captures SET captured_at =
 created_at` → set `NOT NULL`; add the other columns with defaults; drop the old CHECK and add the new ones. Downgrade
 restores `source_type_manual` after deleting nothing (rows with other types make the downgrade fail loudly, which is
 the safe behavior).
 
-The `CHECK` on the URL is defense in depth. The real validation is in `services/origin.py`, so the same code runs for
+The `CHECK` on the URL is defense in depth. The real validation is in `origin.py`, so the same code runs for
 REST, MCP and tests.
 
 ### `api_tokens`
@@ -252,7 +258,7 @@ async def submit_capture(deps, business_id, content, owner_override=False,
 Rules enforced **inside the service**, so no caller can bypass them:
 
 1. `owner_override and origin.source_type != "manual"` → raise `OverrideNotAllowedError` (mapped to 422).
-2. `normalize_origin(origin, now)` (pure, in `services/origin.py`):
+2. `normalize_origin(origin, now)` (pure, in `origin.py`):
    - accepts only `http`/`https` URLs with a host, no embedded credentials, length ≤ 2048; any other scheme raises
      `InvalidOriginError`;
    - clamps a future `captured_at` to `now`;
@@ -279,7 +285,7 @@ into a decision, and nothing extra is sent to Nebius.
 A passive search capture holds only the query the owner typed. It contains no facts, so it cannot be a source for a
 claim. The design makes that explicit in three places, and the last one is deterministic:
 
-1. **Detection (pure, shared).** `services/origin.py` exposes `is_search_query(origin) -> bool`: true when
+1. **Detection (pure, shared).** `origin.py` exposes `is_search_query(origin) -> bool`: true when
    `source_type = "extension"` and `origin_app` is a known search engine (`Google` first). It is the same predicate the
    provenance line uses to say "searched" (decision 3), so the two never disagree. It errs toward treating a capture as
    a query: wrongly treating a research page as a query only makes the idea less specific, while the reverse could let
@@ -288,9 +294,8 @@ claim. The design makes that explicit in three places, and the last one is deter
    `search_query`, `idea.j2` instructs the model: the idea says **what to research** ("Look up the new
    quarterly-deadline guidance for contractors"); the title and summary must **not state facts, figures, dates or
    amounts**. A deterministic guard then runs on the result: any digit sequence in the idea's title or summary that does
-   not appear in the query itself replaces the idea with a templated fallback built from the query ("Research this: <query>").
-   The guard is code, not a prompt request, so a model that ignores the instruction still cannot put a number on the
-   board.
+   not appear in the query itself is caught by the idea number guard below, which applies to every capture. The guard is
+   code, not a prompt request, so a model that ignores the instruction still cannot put a number on the board.
 3. **Generation.** The generator payload marks each capture with `kind`. `resolve_claims` gets one more deterministic
    rule: a claim whose `source_capture_id` points at a `search_query` capture is **dropped** with the reason "a search
    query is a topic, not a source". The idea can still be turned into a post, but with no claims every number in the
@@ -298,6 +303,46 @@ claim. The design makes that explicit in three places, and the last one is deter
    stays closed until the owner adds real research. This reuses the existing checks; no new rule type is introduced.
 
 The `kind` is derived from stored origin fields when needed (`is_search_query`), not stored as a new column.
+
+### Unverified captures (changed after the Claude connector check)
+
+A real check showed that a model answering from memory saves with no source links. Such a capture must not be able to
+cover a number in a post.
+
+- **Where `verified` is set.** `origin.compute_verified(origin)`: `manual` → true; `is_search_query` → false;
+  otherwise `bool(sources)`. `submit_capture` stores it with the capture.
+- **Claims carry it.** `RetainedClaim` gets `verified: bool = True`. `resolve_claims_detailed(raw, valid_ids, *,
+  unverified_ids, query_ids)` returns `(retained, dropped_with_reason)`; `resolve_claims` stays as a wrapper with the old
+  return shape. `generate_content` and `edit_post` read the per-capture trust from
+  `MemoryRepository.get_capture_trust(business_id)` (a dict of `CaptureTrust(verified, search_query)`), so the check never
+  trusts the model about it.
+- **`NumberCoverageCheck`** builds its `covered` set only from claims with `verified = true`. When a number is uncovered
+  but appears in a claim from an unverified capture, the failed check's `data` gains
+  `"unverified_numbers": [...]` (absent otherwise, so existing failed-check payloads are unchanged), and the reason
+  text says so. The Approve gate (skeleton-core 12.4) is therefore unchanged and closed.
+- **API.** `ClaimOut.source` is a `ClaimSourceOut` (capture id, origin fields, `sources`, `verified`). The Post View
+  renders "From a capture with no source: its figures can't be published until you add one" for `verified = false`.
+- **Adding a source later.** `POST /api/businesses/{id}/captures/{capture_id}/sources` (`pwa` token) validates the links
+  with the same origin rules, appends them, copies the first link to `source_url`/`source_title` when empty, sets
+  `verified = true` (never for a search-query capture), and re-runs the deterministic checks of the draft and approved
+  posts that cite the capture, in the same transaction. This is what "adds a source" means in the Approve message.
+- **Prompt.** `generation.j2` marks each capture `[no source]` or `[search query: a topic, not a source]` and says that
+  figures from the first kind will be flagged and the second kind must not be cited.
+
+### Idea number guard (every capture) and the date
+
+- `services/idea_guard.py`: `invented_numbers(idea, texts)` returns digit sequences (`\d+`, compared verbatim, as in
+  `NumberCoverageCheck`) of the idea's title and summary that appear in none of `texts`. `texts` is the capture's content
+  and its source link titles (URLs are not included: a publication number inside a URL is not text the owner read).
+  `fallback_idea(capture, kind)` returns the first non-empty line of the capture clipped to 80 characters and an empty
+  summary, prefixed with "Research: " for a search query.
+- `submit_capture` calls the idea generator; if `invented_numbers` is not empty it calls it once more with
+  `avoid_numbers=<those numbers>`; if that also fails it stores `fallback_idea`. The guard lives in the service, so it
+  applies to fakes and to every channel, and it is not a prompt request.
+- **Date.** `timeutil.today_in(timezone, now)` renders, for example, "Sunday, November 8, 2026". `NebiusIdeaGenerator`
+  and `NebiusGenerator` take a clock (default: UTC now) and pass `today` and `timezone` to the prompts. The prompts say
+  to use the date only to judge what is timely and not to write the date or the year unless a capture contains it.
+  `BusinessContext` carries the zone; the generator reads it from the profile.
 
 ### REST schemas
 
@@ -344,8 +389,10 @@ async def save_for_content(content: str, sources: list[SourceItem] | None = None
                            origin_app: str | None = None) -> str: ...
 ```
 
-`SAVE_DESCRIPTION` tells the model to call the tool only when the owner asks to save something, to put the research in
-`content`, and to include every link it actually used in `sources`. There is no business parameter and no override
+`SAVE_DESCRIPTION` tells the model to call the tool only when the owner asks to save something, to look up and cite
+its sources first (with its search tools when it has them), to put the research in `content`, and to include every link
+it actually used in `sources`. Without links the capture is unverified, and the result says so: "Saved, but without
+sources: its figures can't be published until you add one." There is no business parameter and no override
 parameter.
 
 Handler flow:
@@ -559,7 +606,7 @@ All documented in the `Settings` docstring, `.env.example` and the backend READM
 
 ## Correctness Properties
 
-Numbered `C1`–`C9` to keep them apart from skeleton-core's Properties 1–11. Each runs at least 100 Hypothesis or
+Numbered `C1`–`C11` to keep them apart from skeleton-core's Properties 1–11. Each runs at least 100 Hypothesis or
 fast-check iterations and uses fakes for Nebius.
 
 **C1 — Channel-independent privacy boundary** *(extends Property 1; Requirement 4, Requirement 10)*
@@ -613,6 +660,20 @@ such an idea is `deterministic_compliant = false` whenever its text contains a n
 *Strategy:* `FakeIdeaGenerator` returns arbitrary titles and summaries with random numbers; `FakeGenerator` returns
 claims citing the query capture; real checker and test Postgres.
 
+**C10 — Unverified captures cannot cover numbers** *(Requirement 11, Requirement 10)*
+For any set of captures with a random mix of verified and unverified status, any claims citing them, and any post text:
+the check is non-compliant iff the post has a digit sequence that no claim citing a verified capture contains; the
+`unverified_numbers` data lists exactly the uncovered numbers that appear in unverified claims; marking the capture
+verified (adding a source) makes a post that was non-compliant only for that reason compliant after the re-check.
+*Strategy:* `NumberCoverageCheck` directly with generated `RetainedClaim`s, plus the generation service with
+`FakeGenerator` over real test Postgres for the stored `verified` flags.
+
+**C11 — Idea numbers come from the capture** *(Requirement 12, Requirement 10)*
+For any capture (any channel) and any scripted fake idea generator output, including repeated bad output: the stored
+idea's title and summary contain no digit sequence absent from the capture's text and source titles; the generator is
+called at most twice; a clean first idea is stored unchanged and called once; after two bad ideas the stored title is
+the capture's first line (at most 80 characters) and the summary is empty.
+
 **C8 — Secret hygiene** *(Requirement 7, Requirement 10)*
 For any issued token: the raw value appears in no captured log record (including the access log for `/mcp/<token>`),
 no error body, no `token list` output and no database column (only its hash); `list` output never contains the hash.
@@ -661,6 +722,13 @@ no error body, no `token list` output and no database column (only its hash); `l
    with no facts. Besides the prompt and the number guard on the idea, I added the deterministic claim rule in the
    "Search queries are topics of interest" section. It is stricter than prompting alone; the cost is that an idea from
    a query alone cannot produce a compliant post until real research is captured, which matches the intent.
+
+9. **A search-query capture is always unverified** and a source link added later never verifies it, because a query has
+   no facts to vouch for even though the extension attaches the search URL as its link.
+10. **Idea guard allows source link titles but not URLs.** A title the model read (for example "Form 1040-ES 2026") is
+    legitimate evidence for a number in an idea; a number inside a URL path is not text the owner read.
+11. **Existing tests keep the old call form.** `submit_capture`, `resolve_claims` and `IdeaGenerator.generate` keep their
+    old signatures working (new parameters are optional), so skeleton-core tests do not change.
 
 ## Build order
 

@@ -28,7 +28,16 @@ def pack():
 
 # Variables each template requires (documented in each template's header comment).
 _RULE = AdvisoryRule(slug="r", description="d", prompt_instruction="i")
-_CAPTURE = {"id": "cap-1", "content": "text", "source_url": "https://irs.gov", "captured_at": "2026-11-10"}
+_CAPTURE = {
+    "id": "cap-1",
+    "content": "text",
+    "source_url": "https://irs.gov",
+    "source_title": "IRS page",
+    "origin_app": "Claude",
+    "captured_at": "2026-11-10",
+    "verified": True,
+    "kind": "research",
+}
 REQUIRED_VARS = {
     "generation_prompt": {
         "business_name": "ContaBu",
@@ -43,6 +52,7 @@ REQUIRED_VARS = {
         "network_name": "X",
         "max_length": 280,
         "hard_rules": ["HARD-RULE"],
+        "today": "Sunday, November 8, 2026",
     },
     "idea_prompt": {
         "business_name": "ContaBu",
@@ -50,6 +60,9 @@ REQUIRED_VARS = {
         "audience": ["bookkeepers"],
         "captures": [_CAPTURE],
         "rejected_ideas": ["REJECTED-IDEA"],
+        "today": "Sunday, November 8, 2026",
+        "kind": "research",
+        "avoid_numbers": [],
     },
     "classification_prompt": {"topics": ["taxes"], "audience": ["bookkeepers"], "content": "some content"},
     "review_prompt": {"post_text": "A post", "advisory_rules": [_RULE]},
@@ -133,3 +146,28 @@ def test_missing_variable_raises(pack, name, var):
     del ctx[var]
     with pytest.raises(UndefinedError):
         getattr(pack, name).render(**ctx)
+
+
+def test_generation_prompt_marks_unverified_and_search_query_captures(pack):
+    ctx = dict(REQUIRED_VARS["generation_prompt"])
+    ctx["captures"] = [
+        {**_CAPTURE, "id": "cap-nosrc", "verified": False},
+        {**_CAPTURE, "id": "cap-query", "verified": False, "kind": "search_query"},
+        {**_CAPTURE, "id": "cap-ok"},
+    ]
+    out = pack.generation_prompt.render(**ctx)
+    assert "[capture cap-nosrc] [no source]" in out
+    assert "[capture cap-query] [search query: a topic, not a source]" in out
+    assert "[capture cap-ok] IRS page" in out and "[capture cap-ok] [" not in out
+    assert "Today is Sunday, November 8, 2026" in out
+
+
+def test_idea_prompt_date_query_and_avoid_numbers(pack):
+    ctx = dict(REQUIRED_VARS["idea_prompt"])
+    out = pack.idea_prompt.render(**ctx)
+    assert "Today is Sunday, November 8, 2026" in out
+    assert "only a search query" not in out and "previous attempt" not in out
+    ctx.update(kind="search_query", avoid_numbers=["2025", "40"])
+    out = pack.idea_prompt.render(**ctx)
+    assert "only a search query" in out
+    assert "2025, 40" in out

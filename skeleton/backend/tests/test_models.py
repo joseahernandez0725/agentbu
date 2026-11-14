@@ -21,6 +21,8 @@ EXPECTED_TABLES = {
     "advisory_flags",
     "owner_edits",
     "nebius_call_logs",
+    "api_tokens",
+    "rate_events",
 }
 BUSINESS_SCOPED = {
     "business_profiles",
@@ -30,6 +32,7 @@ BUSINESS_SCOPED = {
     "content_posts",
     "owner_edits",
     "nebius_call_logs",
+    "api_tokens",
 }
 
 
@@ -50,7 +53,7 @@ def test_metadata_contains_all_tables() -> None:
 
 
 def test_uuid_primary_keys_and_jsonb_columns() -> None:
-    for name in EXPECTED_TABLES - {"idea_captures"}:
+    for name in EXPECTED_TABLES - {"idea_captures", "rate_events"}:
         pk = _table(name).c.id
         assert pk.primary_key and isinstance(pk.type, UUID)
     profile = _table("business_profiles")
@@ -78,7 +81,9 @@ def test_unique_business_id_on_one_to_one_tables() -> None:
 def test_check_constraints() -> None:
     captures = " ".join(_check_sql("captures"))
     assert "classification = 'business_relevant'" in captures
-    assert "source_type = 'manual'" in captures
+    assert "source_type IN ('manual','mcp','extension')" in captures
+    assert "source_url ~ '^https?://'" in captures
+    assert "label IN ('mcp','extension','pwa')" in " ".join(_check_sql("api_tokens"))
     assert "'new','used','rejected'" in _check_sql("ideas")[0]
     assert "'draft','approved','posted'" in _check_sql("content_posts")[0]
 

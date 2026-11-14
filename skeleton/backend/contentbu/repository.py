@@ -15,6 +15,7 @@ Pydantic API schemas.
 
 from __future__ import annotations
 
+import datetime as dt
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
@@ -25,6 +26,8 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from contentbu.origin import is_search_query_origin
+from contentbu.timeutil import DEFAULT_TIMEZONE
 from contentbu.models import (
     AdvisoryFlag,
     Business,
@@ -73,6 +76,7 @@ class BusinessProfileInput:
     trusted_sources: tuple[str, ...] = ()
     voice_samples: tuple[str, ...] = ()
     hard_rules: tuple[str, ...] = ()
+    timezone: str = DEFAULT_TIMEZONE
 
 
 @dataclass(frozen=True)
@@ -80,6 +84,21 @@ class CaptureInput:
     content: str
     source_type: str = "manual"
     classification: str = "business_relevant"
+    # Origin (capture spec). ``sources`` is a tuple of ``{"url", "title"}`` dicts.
+    source_url: str = ""
+    source_title: str = ""
+    origin_app: str = ""
+    captured_at: dt.datetime | None = None  # None -> now
+    sources: tuple[dict[str, str], ...] = ()
+    verified: bool = True
+
+
+@dataclass(frozen=True)
+class CaptureTrust:
+    """What the rule checks need to know about a capture, never taken from the model."""
+
+    verified: bool
+    search_query: bool
 
 
 @dataclass(frozen=True)
@@ -175,6 +194,7 @@ class MemoryRepository:
             prof.trusted_sources = list(profile.trusted_sources)
             prof.voice_samples = list(profile.voice_samples)
             prof.hard_rules = list(profile.hard_rules)
+            prof.timezone = profile.timezone
             await self._session.commit()
         except Exception:
             await self._session.rollback()
@@ -205,6 +225,7 @@ class MemoryRepository:
             prof.trusted_sources = list(profile.trusted_sources)
             prof.voice_samples = list(profile.voice_samples)
             prof.hard_rules = list(profile.hard_rules)
+            prof.timezone = profile.timezone
             await self._session.commit()
         except Exception:
             await self._session.rollback()
@@ -245,6 +266,12 @@ class MemoryRepository:
             source_type=capture.source_type,
             content=capture.content,
             classification=capture.classification,
+            source_url=capture.source_url,
+            source_title=capture.source_title,
+            origin_app=capture.origin_app,
+            captured_at=capture.captured_at or dt.datetime.now(dt.UTC),
+            sources=[dict(link) for link in capture.sources],
+            verified=capture.verified,
         )
         self._session.add(row)
         await self._commit()
@@ -263,6 +290,21 @@ class MemoryRepository:
             select(Capture.id).where(Capture.business_id == business_id)
         )
         return set(result)
+
+    async def get_capture_trust(self, business_id: UUID) -> dict[UUID, CaptureTrust]:
+        """Verified / search-query status of every capture of the business, by id."""
+        rows = await self._session.execute(
+            select(Capture.id, Capture.verified, Capture.source_type, Capture.origin_app).where(
+                Capture.business_id == business_id
+            )
+        )
+        return {
+            cid: CaptureTrust(
+                verified=verified,
+                search_query=is_search_query_origin(source_type, origin_app),
+            )
+            for cid, verified, source_type, origin_app in rows
+        }
 
     async def get_discarded_count(self, business_id: UUID) -> int:
         """Current Discarded_Counter (0 when nothing was discarded yet)."""
@@ -440,7 +482,7 @@ class MemoryRepository:
             select(ContentPost)
             .where(ContentPost.business_id == business_id)
             .options(
-                selectinload(ContentPost.claims),
+                selectinload(ContentPost.claims).selectinload(Claim.source),
                 selectinload(ContentPost.advisory_flags),
             )
             .order_by(ContentPost.created_at, ContentPost.id)
@@ -598,7 +640,7 @@ class MemoryRepository:
             select(ContentPost)
             .where(ContentPost.id == post_id, ContentPost.business_id == business_id)
             .options(
-                selectinload(ContentPost.claims),
+                selectinload(ContentPost.claims).selectinload(Claim.source),
                 selectinload(ContentPost.advisory_flags),
             )
             .execution_options(populate_existing=True)
@@ -627,6 +669,7 @@ __all__ = [
     "AdvisoryFlagInput",
     "BusinessProfileInput",
     "CaptureInput",
+    "CaptureTrust",
     "ClaimInput",
     "IdeaInput",
     "MemoryRepository",

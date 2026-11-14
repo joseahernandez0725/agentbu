@@ -14,6 +14,16 @@ the counter, so the discard stays counted and the capture is stored once.
 Override is for manual captures only; this service only creates ``manual``
 captures, and passive sources never get an override option.
 
+Channels (capture spec): ``origin`` says where the capture came from (``manual``, ``mcp``,
+``extension``) and carries its source links. The owner override exists for ``manual``
+captures only; this service enforces that itself (``OverrideNotAllowedError``), so no
+caller can bypass it. A discarded capture stores and returns no origin field, URL, title
+or content. ``verified`` is computed from the origin (see ``contentbu.origin``).
+
+Idea honesty: whatever the channel, an idea may only contain numbers found in its capture
+(``idea_guard``). One retry names the invented numbers; after a second failure the idea is
+built from the capture's first line.
+
 Failure semantics: the owner's capture is never lost. The capture is committed
 before the idea is generated; if the idea generator raises (e.g. a Nebius
 error) the error propagates, the capture stays stored and no idea is created.
@@ -23,13 +33,25 @@ anything is persisted, so a classifier failure leaves no trace at all.
 
 from __future__ import annotations
 
+import datetime as dt
 from dataclasses import dataclass
+from uuid import UUID
 
 from contentbu.components.protocols import (
     BusinessContext,
     Classification,
     Classifier,
     IdeaGenerator,
+)
+from contentbu.origin import (
+    DEFAULT_MAX_CONTENT_CHARS,
+    DEFAULT_MAX_SOURCES,
+    CaptureOrigin,
+    OverrideNotAllowedError,
+    check_content_size,
+    compute_verified,
+    is_search_query,
+    normalize_origin,
 )
 from contentbu.repository import CaptureInput, IdeaInput, MemoryRepository
 from contentbu.schemas import (
@@ -38,7 +60,7 @@ from contentbu.schemas import (
     CaptureSubmitOut,
     IdeaOut,
 )
-from uuid import UUID
+from contentbu.services.idea_guard import fallback_idea, invented_numbers
 
 
 @dataclass(frozen=True)
@@ -48,6 +70,8 @@ class CaptureDeps:
     repository: MemoryRepository
     classifier: Classifier
     idea_generator: IdeaGenerator
+    max_content_chars: int = DEFAULT_MAX_CONTENT_CHARS
+    max_sources: int = DEFAULT_MAX_SOURCES
 
 
 async def submit_capture(
@@ -55,7 +79,17 @@ async def submit_capture(
     business_id: UUID,
     content: str,
     owner_override: bool = False,
+    origin: CaptureOrigin = CaptureOrigin(),
+    *,
+    now: dt.datetime | None = None,
 ) -> CaptureSubmitOut:
+    # Cheap, deterministic refusals first: nothing below runs (no Nebius, no write).
+    if owner_override and origin.source_type != "manual":
+        raise OverrideNotAllowedError()
+    check_content_size(content, deps.max_content_chars)
+    received = now or dt.datetime.now(dt.UTC)
+    origin = normalize_origin(origin, received, max_sources=deps.max_sources)
+
     repo = deps.repository
     profile = BusinessProfileOut.model_validate(await repo.get_profile(business_id))
     context = BusinessContext.from_profile(profile)
@@ -63,20 +97,41 @@ async def submit_capture(
     if not owner_override:
         classification = await deps.classifier.classify(content, context)
         if classification is Classification.PERSONAL:
-            # Privacy boundary: no capture, no content, no idea.
+            # Privacy boundary: no capture, no content, no URL, no title, no idea.
             count = await repo.increment_discarded(business_id)
-            return CaptureSubmitOut(discarded_count=count, override_available=True)
+            return CaptureSubmitOut(
+                discarded_count=count,
+                override_available=origin.source_type == "manual",
+            )
 
     capture = await repo.add_capture(
         business_id,
         CaptureInput(
             content=content,
-            source_type="manual",
+            source_type=origin.source_type,
             classification=Classification.BUSINESS_RELEVANT.value,
+            source_url=origin.source_url,
+            source_title=origin.source_title,
+            origin_app=origin.origin_app,
+            captured_at=origin.captured_at,
+            sources=tuple({"url": s.url, "title": s.title} for s in origin.sources),
+            verified=compute_verified(origin),
         ),
     )
     capture_out = CaptureOut.model_validate(capture)
-    drafted = await deps.idea_generator.generate(capture_out, context)
+
+    kind = "search_query" if is_search_query(origin) else "research"
+    # Numbers an idea may contain: those the owner (or the model that researched) wrote.
+    allowed = [content, origin.source_title, *(s.title for s in origin.sources)]
+    drafted = await deps.idea_generator.generate(capture_out, context, kind=kind)
+    invented = invented_numbers(drafted, allowed)
+    if invented:
+        drafted = await deps.idea_generator.generate(
+            capture_out, context, kind=kind, avoid_numbers=tuple(invented)
+        )
+        if invented_numbers(drafted, allowed):
+            drafted = fallback_idea(content, search_query=kind == "search_query")
+
     idea = await repo.add_idea(
         business_id,
         IdeaInput(

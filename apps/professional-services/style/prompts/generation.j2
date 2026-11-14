@@ -9,7 +9,9 @@ Variables (all required, StrictUndefined):
   rejected_ideas list[str]      Titles of ideas the owner rejected.
   idea_title     str            Idea to write about.
   idea_summary   str            Idea summary.
-  captures       list[dict]     Source material, each {"id": str, "content": str, "source_url": str}.
+  captures       list[dict]     Source material, each {"id": str, "content": str, "source_url": str,
+                                "source_title": str, "origin_app": str, "verified": bool, "kind": str}.
+  today          str            Today's date in the business time zone.
   network_name   str            Target network display name.
   max_length     int            Maximum characters for post_text.
   hard_rules     list[str]      Industry and business hard rules.
@@ -40,9 +42,11 @@ The owner rejected these ideas; avoid similar angles:
 {% for r in rejected_ideas %}- {{ r }}
 {% endfor %}
 {% endif %}
+Today is {{ today }}. Use the date only to judge what is timely. Do not write today's date or the year unless a capture contains it.
+
 Source material. Use only these captures:
 {% for c in captures %}
-[capture {{ c["id"] }}] ({{ c["source_url"] }})
+[capture {{ c["id"] }}]{% if c["kind"] == "search_query" %} [search query: a topic, not a source]{% elif not c["verified"] %} [no source]{% endif %}{% if c["source_title"] %} {{ c["source_title"] }}{% endif %} ({{ c["source_url"] }})
 {{ c["content"] }}
 {% endfor %}
 
@@ -51,6 +55,8 @@ Rules:
 {% endfor %}- Plain text only: social networks do not render Markdown, so no **bold**, no # headings. No emojis unless the owner's posts above use them.
 - Use bullet points ("- ") instead of numbered lists.
 - Do not add any number, date or amount that is not present in the text of one of your claims, in digits or in words. When no source gives a figure, leave the quantity out.
+- A capture marked [no source] has no link behind it: any figure taken from it will be flagged and the owner will not be able to publish it. Do not rely on its numbers.
+- A capture marked [search query] is only a topic the owner is interested in. Never cite it in a claim and never take facts or numbers from it.
 - Every factual statement must be listed as a claim with the source_capture_id of the capture it comes from. Do not invent projects, clients or numbers.
 - Keep post_text at most {{ max_length }} characters.
 

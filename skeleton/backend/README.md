@@ -107,3 +107,22 @@ Prerequisites: PostgreSQL running with `DATABASE_URL` migrated (`alembic upgrade
 
 The quick-tunnel URL is public and temporary: anyone with the full URL can call the tool. To revoke the spike token
 stop the backend and remove `SPIKE_MCP_TOKEN` from `.env` (without it the `/mcp` endpoint does not exist).
+
+## Capture origin, trust and the date (capture spec)
+
+Every capture stores where it came from: `source_type` (`manual`, `mcp`, `extension`), `source_url`, `source_title`,
+`origin_app`, `captured_at` and `sources` (a list of `{url, title}`; the first entry is `source_url`/`source_title`).
+Only `http`/`https` links are accepted.
+
+`verified` says whether the owner can vouch for the capture. It is true for manual captures and for `mcp`/`extension`
+captures that carry at least one source link. It is false for a capture with no link and for a search query (a query
+is a topic, not evidence). A claim that cites an unverified capture does not cover its numbers, so a post that uses
+them stays non-compliant and cannot be approved until the owner edits them out or adds a source. A claim that cites a
+search-query capture is dropped.
+
+An idea may only contain numbers that its capture (or its source link titles) contains. When the idea generator
+invents one, it is asked once more; after a second miss the idea becomes the capture's first line (80 characters at
+most) with an empty summary.
+
+The idea and generation prompts include today's date in the business time zone. The zone is a profile field
+(`timezone`, optional in `profile.json`, an IANA name, default `America/Los_Angeles`).

@@ -34,11 +34,52 @@ Findings during the spike:
   before running the spike on 8001.
 - `cloudflared` is not installed on the dev machine yet.
 
-Manual check with a real Claude custom connector: pending (see "Manual check: Claude custom connector" in
-`skeleton/backend/README.md`). Results to record here:
+Manual check with a real Claude custom connector (claude.ai web, Cloudflare quick tunnel
+`cloudflared tunnel --url http://localhost:8001`, connector URL `https://<random>.trycloudflare.com/mcp/<token>`, no
+authentication). Done by the owner.
 
-- What Claude showed when adding the connector:
-- Whether it asked permission before calling the tool:
-- Whether it sent source links (how many):
-- How the tool result read:
-- Errors or surprises:
+- Adding the connector by URL worked. `save_for_content` was called when the owner said "save this for content".
+- Claude sends only the content it writes into the tool call, never the chat.
+- Test 1 (Claude answered from memory): 0 source links. The idea title said "2025" although the capture contained no
+  year. The idea generator invented the number.
+- Test 2 (Claude looked up irs.gov first): 4 source links with titles (Form 1040-ES 2026, IRS FAQ, Publications 505 and
+  509) and `origin_app=Claude`. The idea was correct and timely.
+- Test 3 (a personal sentence): discarded. Counter 0 to 1, nothing stored, one classification call only.
+
+What this changed in the capture spec:
+
+1. A capture saved without source links is unverified: its numbers cannot be published until the owner adds a source
+   (Test 1 showed the model will save from memory).
+2. The tool description now tells the model to look up and cite sources before saving, and the tool result says plainly
+   when it saved without any.
+3. The idea number guard (digits in an idea must come from its captures) applies to every capture, not only search
+   queries (Test 1: an invented "2025" in an idea title).
+4. The idea and generation prompts get today's date in the business time zone, so "timely" is judged against the real
+   date and the model does not assume a year.
+
+## Capture: task 2 (origin, verified captures, idea guard, date)
+
+Date: 2026-11-08.
+
+Built after the Claude check (see the four changes above):
+
+- Migration `0003`: capture origin columns and `verified`, `api_tokens`, `rate_events`, `business_profiles.timezone`.
+  `alembic check` shows no drift; a test migrates a database holding old rows and checks they stay valid.
+- `contentbu/origin.py` (pure): URL/origin validation, `compute_verified`, `is_search_query`. `submit_capture` takes a
+  `CaptureOrigin` and refuses an override off the manual channel inside the service.
+- Unverified captures: claims carry `verified`; `NumberCoverageCheck` counts only verified claims and reports
+  `unverified_numbers`; claims citing a search query are dropped ("a search query is a topic, not a source").
+- Idea number guard for every capture (`services/idea_guard.py`): one retry naming the invented numbers, then a
+  title from the capture's first line.
+- Prompts get today's date in the business time zone, and the origin, trust and kind of each capture.
+- MCP spike tool: description asks the model to look up and cite sources, stores the origin, and says plainly when it
+  saved without sources.
+- Property tests C1, C4, C9, C10 and C11 pass (fakes only). Backend suite: 417 passed.
+
+Decisions made while building:
+
+- `origin.py` is top level, not under `services/`: the repository imports it and `services/` imports the repository.
+- A search-query capture is always unverified, even though the extension attaches the search URL as its link.
+- The idea guard allows numbers from the capture text and from source link titles, not from URLs.
+- `BusinessContext` was left as topics and audience only (a skeleton-core test pins that); the time zone is bound to
+  the Nebius components at construction instead.

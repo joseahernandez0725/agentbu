@@ -15,7 +15,10 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
+    BigInteger,
+    Boolean,
     CheckConstraint,
+    Index,
     DateTime,
     ForeignKey,
     Integer,
@@ -112,6 +115,10 @@ class BusinessProfile(Base):
     trusted_sources: Mapped[Any] = _jsonb_default(list)
     voice_samples: Mapped[Any] = _jsonb_default(list)
     hard_rules: Mapped[Any] = _jsonb_default(list)
+    # IANA zone used to tell the models what "today" is (capture spec, Requirement 12).
+    timezone: Mapped[str] = mapped_column(
+        String, nullable=False, default="America/Los_Angeles", server_default="America/Los_Angeles"
+    )
     created_at: Mapped[dt.datetime] = _created_at()
     updated_at: Mapped[dt.datetime] = _updated_at()
 
@@ -134,7 +141,12 @@ class DiscardedCounter(Base):
 class Capture(Base):
     __tablename__ = "captures"
     __table_args__ = (
-        CheckConstraint("source_type = 'manual'", name="source_type_manual"),
+        CheckConstraint(
+            "source_type IN ('manual','mcp','extension')", name="source_type_valid"
+        ),
+        CheckConstraint(
+            "source_url = '' OR source_url ~ '^https?://'", name="source_url_http"
+        ),
         CheckConstraint(
             "classification = 'business_relevant'",
             name="classification_business_relevant",
@@ -147,6 +159,26 @@ class Capture(Base):
     content: Mapped[str] = mapped_column(Text, nullable=False)
     classification: Mapped[str] = mapped_column(
         String, nullable=False, default="business_relevant"
+    )
+    # Origin (capture spec): where the capture came from and whether the owner can vouch for it.
+    source_url: Mapped[str] = mapped_column(
+        Text, nullable=False, default="", server_default=""
+    )
+    source_title: Mapped[str] = mapped_column(
+        Text, nullable=False, default="", server_default=""
+    )
+    origin_app: Mapped[str] = mapped_column(
+        String, nullable=False, default="", server_default=""
+    )
+    captured_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    # List of {"url", "title"}; the first entry equals source_url / source_title.
+    sources: Mapped[Any] = mapped_column(
+        JSONB, nullable=False, default=list, server_default="[]"
+    )
+    verified: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="true"
     )
     created_at: Mapped[dt.datetime] = _created_at()
 
@@ -242,6 +274,12 @@ class Claim(Base):
     created_at: Mapped[dt.datetime] = _created_at()
 
     content_post: Mapped[ContentPost] = relationship(back_populates="claims")
+    # The cited capture, for the origin shown with each claim. ``raise_on_sql`` makes an
+    # unloaded read fail loudly instead of hitting the database in async code; the
+    # repository eager-loads it.
+    source: Mapped[Capture | None] = relationship(
+        "Capture", viewonly=True, lazy="raise_on_sql", foreign_keys=[source_capture_id]
+    )
 
 
 class AdvisoryFlag(Base):
@@ -291,8 +329,43 @@ class NebiusCallLog(Base):
     created_at: Mapped[dt.datetime] = _created_at()
 
 
+class ApiToken(Base):
+    """A per-business access token, stored only as a hash (capture spec, Requirement 7)."""
+
+    __tablename__ = "api_tokens"
+    __table_args__ = (
+        CheckConstraint("label IN ('mcp','extension','pwa')", name="label_valid"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    label: Mapped[str] = mapped_column(String, nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[dt.datetime] = _created_at()
+    last_used_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class RateEvent(Base):
+    """One accepted capture or generation of a token, for the sliding-hour limit."""
+
+    __tablename__ = "rate_events"
+    __table_args__ = (
+        CheckConstraint("kind IN ('capture','generation')", name="kind_valid"),
+        Index("ix_rate_events_token_kind_created", "token_id", "kind", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    token_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("api_tokens.id", ondelete="CASCADE"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(String, nullable=False)
+    created_at: Mapped[dt.datetime] = _created_at()
+
+
 __all__ = [
     "AdvisoryFlag",
+    "ApiToken",
     "Base",
     "Business",
     "BusinessProfile",
@@ -304,4 +377,5 @@ __all__ = [
     "IdeaCapture",
     "NebiusCallLog",
     "OwnerEdit",
+    "RateEvent",
 ]

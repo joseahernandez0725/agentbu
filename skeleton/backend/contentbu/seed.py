@@ -134,6 +134,7 @@ async def load_business(
             trusted_sources=tuple(p.trusted_sources),
             voice_samples=tuple(p.voice_samples),
             hard_rules=tuple(p.hard_rules),
+            timezone=p.timezone,
         ),
     )
     return SeedResult(industry, business, row.id, p.name, created)

@@ -37,9 +37,11 @@ from contentbu.schemas import (
     GenerationMemory,
     IdeaOut,
     OwnerEditMemory,
-    RawClaim,
 )
-from contentbu.services.claims import dropped_reason, resolve_claims
+from contentbu.services.claims import (
+    DroppedWithReason,
+    resolve_claims_detailed,
+)
 from contentbu.style.types import StylePack
 
 
@@ -88,11 +90,11 @@ class GenerationResult:
     dropped_claims: tuple[DroppedClaim, ...] = ()
 
 
-def _dropped(claim: RawClaim) -> DroppedClaim:
+def _dropped(item: DroppedWithReason) -> DroppedClaim:
     return DroppedClaim(
-        text=claim.text,
-        source_capture_id=claim.source_capture_id,
-        reason=dropped_reason(claim),
+        text=item.claim.text,
+        source_capture_id=item.claim.source_capture_id,
+        reason=item.reason,
     )
 
 
@@ -137,8 +139,13 @@ async def generate_content(
     )
 
     # 4. Claims: keep only those whose source is one of this business's captures.
-    valid_ids = await repo.get_capture_ids(business_id)
-    retained, dropped = resolve_claims(raw.claims, valid_ids)
+    trust = await repo.get_capture_trust(business_id)
+    retained, dropped = resolve_claims_detailed(
+        raw.claims,
+        set(trust),
+        unverified_ids={cid for cid, t in trust.items() if not t.verified},
+        query_ids={cid for cid, t in trust.items() if t.search_query},
+    )
 
     # 5. Deterministic rules (blocking-by-flag, not by refusal to save).
     report = RuleChecker(pack.deterministic_checks).check(

@@ -12,7 +12,7 @@ extension is cut first, never the MCP connector. So:
 3. **PWA** (tasks 8 to 9): token settings, provenance line, source links, plain-language 401/403/429.
 4. **Chrome extension** (task 10), last, with its own backend endpoints.
 
-All property tests C1 to C9 are **required**. Other tests are written inside the task they belong to. Tasks marked `*`
+All property tests C1 to C11 are **required**. Other tests are written inside the task they belong to. Tasks marked `*`
 are optional. Nebius is always faked in tests; no test makes a live call. Python runs from
 `skeleton/backend/.venv`; web and extension tests use `npm test` (vitest `--run`).
 
@@ -80,39 +80,44 @@ Do not start task 2 until the owner confirms the task 1 manual check.
     - **Stop. Do not start task 2.** Tell the owner the spike is ready and what to check in 1.4. Continue only after
       the owner reports the result of the manual check (and any change it implies for the design).
 
-- [ ] 2. Capture origin, migration 0003 and the shared pipeline changes
-  - [ ] 2.1 Models and migration `0003`
+- [x] 2. Capture origin, migration 0003 and the shared pipeline changes
+  - [x] 2.1 Models and migration `0003`
     - Update `models.py`: new `Capture` columns (`source_url`, `source_title`, `origin_app`, `captured_at`, `sources`
-      JSONB), new `ApiToken` and `RateEvent` models, and a read-only `Claim.capture` relationship.
+      JSONB, `verified` boolean default true), new `ApiToken` and `RateEvent` models, a read-only `Claim.source`
+      relationship to the capture, and `BusinessProfile.timezone` (default `America/Los_Angeles`).
     - Create `alembic/versions/0003_capture_origin_tokens.py`: add `captured_at` nullable, backfill from `created_at`,
-      set `NOT NULL`; add the other columns with defaults; drop `source_type_manual`; add
+      set `NOT NULL`; add the other columns with defaults (`verified` true for existing rows, they are all manual);
+      add `business_profiles.timezone` with its default; drop `source_type_manual`; add
       `CHECK source_type IN ('manual','mcp','extension')` and the URL scheme CHECK; create `api_tokens` (label CHECK,
       `token_hash` CHAR(64), `revoked_at`, `last_used_at`) and `rate_events` (kind CHECK, composite index
       `(token_id, kind, created_at)`). The downgrade restores the old constraint and fails loudly if non-manual rows exist.
     - Test: migrate from `0002` with existing rows and assert they stay valid (`manual`, `captured_at = created_at`,
-      empty origin, empty `sources`); assert the CHECKs reject `javascript:` and an unknown `source_type`.
+      empty origin, empty `sources`, `verified = true`, profile timezone default); assert the CHECKs reject `javascript:` and an unknown `source_type`.
     - _Requirements: 1.1, 1.2, 1.4, 1.8, 1.10_
 
-  - [ ] 2.2 Pure origin logic: `services/origin.py`
+  - [x] 2.2 Pure origin logic: `contentbu/origin.py`
     - `SourceLink`, `normalize_origin(origin, now, max_sources, ...)`: accept only `http`/`https` URLs with a host,
       no embedded credentials, length ≤ 2048; clamp a future `captured_at` to `now`; enforce `sources[0]` equals
       `source_url`/`source_title` (copy from `sources[0]`, or build `sources` from a lone `source_url`); enforce the caps
       (content 20,000, sources 10, from `Settings`). Raise `InvalidOriginError` with a plain message.
+    - `compute_verified(origin)`: `manual` true; a search query false; otherwise true only with at least one source link.
     - `is_search_query(origin)`: `source_type == "extension"` and `origin_app` in a configured set of search engines
-      (`Google` to start). Shared by the idea generator, the claim resolver and the web provenance rule.
+      (`Google` to start). Shared by the idea generator, the claim resolver and the web provenance rule. The module is
+      top level (not `services/`) so the repository can import it without a cycle.
     - Unit tests for each rule and boundary (2048, 10 sources, 20,000 characters).
     - _Requirements: 1.3, 1.4, 1.5, 1.6, 1.9_
 
-  - [ ] 2.3 `submit_capture` with `CaptureOrigin` and the override rule
+  - [x] 2.3 `submit_capture` with `CaptureOrigin` and the override rule
     - Add `CaptureOrigin` and the `origin` / `now` parameters; keep the old call form working (default is a manual
       origin) so existing tests still pass.
     - Raise `OverrideNotAllowedError` when `owner_override` is true and `source_type != "manual"`; map it to `422` in
       `api/app.py`. Set `override_available = (source_type == "manual")` on a discard. A discard stores and returns no
       origin field, URL, title or content.
-    - `repository.add_capture` / `CaptureInput` store the origin; `CaptureOut` exposes it.
+    - `repository.add_capture` / `CaptureInput` store the origin and `verified` (from `compute_verified`); `CaptureOut`
+      exposes them.
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.7_
 
-  - [ ] 2.4 Required property test C1: channel-independent privacy boundary
+  - [x] 2.4 Required property test C1: channel-independent privacy boundary
     - **Property C1: Channel-independent privacy boundary** (extends skeleton-core Property 1)
     - Generate sequences of captures with any `source_type`, classification and override flag; assert no personal
       capture is stored unless `manual` with override; the discarded counter equals the number of personal
@@ -121,7 +126,7 @@ Do not start task 2 until the owner confirms the task 1 manual check.
     - Fakes for classifier and idea generator; real test Postgres. Tag: `# Feature: capture, Property C1`
     - _Requirements: 4.2, 4.3, 4.5, 10.1_
 
-  - [ ] 2.5 Required property test C4: origin round trip and URL safety
+  - [x] 2.5 Required property test C4: origin round trip and URL safety
     - **Property C4: Origin round trip and URL safety** (extends Property 7)
     - Generate arbitrary origin fields, including hostile schemes (`javascript:`, `data:`, `file:`), credentials in URLs,
       overlong values and future timestamps. Assert: unsafe URLs are rejected and never stored; accepted values read back
@@ -130,27 +135,26 @@ Do not start task 2 until the owner confirms the task 1 manual check.
     - Tag: `# Feature: capture, Property C4`
     - _Requirements: 1.1 to 1.9, 10.3_
 
-  - [ ] 2.6 Sources reach the Generator; claim source in the API
+  - [x] 2.6 Sources reach the Generator; claim source in the API
     - `idea_generator.py`: replace the `source_url: ""` placeholder with real `source_url`, `source_title`,
       `origin_app`, `captured_at`. `components/generator.py` and `generation.j2`: each capture carries `source_url`,
       `source_title`, `sources`. The claim-to-capture rule is unchanged.
-    - Add `ClaimSourceOut` and `ClaimOut.source`; eager-load `Claim.capture` in `get_post` and `list_posts` so the Post
+    - Add `ClaimSourceOut` (with `verified`) and `ClaimOut.source`; eager-load `Claim.capture` in `get_post` and `list_posts` so the Post
       View needs no extra request.
     - Tests: the generation payload contains the origin fields (spy `FakeGenerator`); `GET posts/{id}` returns the
       origin of each claim's capture.
     - _Requirements: 3.6, 3.7_
 
-  - [ ] 2.7 Search queries are topics, not evidence
+  - [x] 2.7 Search queries are topics, not evidence
     - Pass `kind` (`search_query` | `research`, from `is_search_query`) to `IdeaGenerator.generate` and into the
       generation payload.
     - `idea.j2`: for `search_query`, the idea says what to research and must not state facts, figures, dates or amounts.
-    - Deterministic guard in the idea step: any digit sequence in the idea's title or summary that is not in the query
-      replaces the idea with the fallback "Research this: <query>" (title ≤ 80 characters).
+      The number guard (task 2.10) applies to it like to every capture; its fallback title is prefixed "Research: ".
     - `resolve_claims`: drop a claim whose `source_capture_id` is a `search_query` capture, with the reason "a search
       query is a topic, not a source"; the dropped-claim reason reaches the Post View like any other.
     - _Requirements: 4.7 and the owner's passive-capture note (design: "Search queries are topics of interest")_
 
-  - [ ] 2.8 Required property test C9: search queries never become evidence
+  - [x] 2.8 Required property test C9: search queries never become evidence
     - **Property C9: Search queries never become evidence**
     - `FakeIdeaGenerator` returns arbitrary titles and summaries containing random numbers; `FakeGenerator` returns
       claims citing the query capture. Assert: stored idea title and summary contain no digit sequence absent from the
@@ -158,6 +162,42 @@ Do not start task 2 until the owner confirms the task 1 manual check.
       contains a number is `deterministic_compliant = false`.
     - Real checker and test Postgres. Tag: `# Feature: capture, Property C9`
     - _Requirements: design "Search queries are topics of interest"_
+
+  - [x] 2.9 Unverified captures cannot cover numbers (Requirement 11)
+    - `RetainedClaim.verified` (default true). `resolve_claims_detailed(raw, valid_ids, *, unverified_ids, query_ids)`
+      returns the retained claims (with `verified`) and the dropped claims with their reasons; `resolve_claims` keeps its
+      old return shape as a wrapper. Add `MemoryRepository.get_capture_trust(business_id)`.
+    - `NumberCoverageCheck`: covered numbers come only from claims with `verified = true`; when an uncovered number
+      appears in an unverified claim, add `unverified_numbers` to the failed check's `data` and say so in the reason.
+      Failed-check data is unchanged when there are none.
+    - `generate_content` and `edit_post` use the trust map (not the model) to set `verified` on the claims they check.
+    - `generation.j2` and `NebiusGenerator`: each capture carries `verified`, `kind` and the origin fields; the prompt
+      marks `[no source]` and `[search query: a topic, not a source]` and says what follows from each.
+    - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.6, 11.7_
+
+  - [x] 2.10 Idea number guard for every capture, and the date (Requirement 12)
+    - `services/idea_guard.py`: `invented_numbers`, `fallback_idea` as in the design. `submit_capture` asks the idea
+      generator once more with `avoid_numbers` when the first idea has invented numbers, then falls back (first line,
+      at most 80 characters, empty summary; "Research: " prefix for a search query). `IdeaGenerator.generate` gains the
+      optional keywords `kind` and `avoid_numbers`; the fake and the Nebius implementation accept them.
+    - `timeutil.today_in`; `ProfileFields.timezone` (validated IANA zone, default `America/Los_Angeles`) through the
+      schemas, `BusinessProfileInput`, repository, seed file and `PUT profile`.
+    - `idea.j2`, `generation.j2`, `NebiusIdeaGenerator` and `NebiusGenerator`: pass `today` (in the business zone) and
+      the instruction to use it only to judge what is timely.
+    - _Requirements: 12.1 to 12.6_
+
+  - [x] 2.11 Required property test C10: unverified captures cannot cover numbers
+    - **Property C10: Unverified captures cannot cover numbers**
+    - As in the design: random verified/unverified claims and post text through `NumberCoverageCheck`; plus a service
+      test through `generate_content` with fakes and real test Postgres. Tag: `# Feature: capture, Property C10`
+    - _Requirements: 11.1, 11.2, 10.10_
+
+  - [x] 2.12 Required property test C11: idea numbers come from the capture
+    - **Property C11: Idea numbers come from the capture**
+    - `FakeIdeaGenerator` scripted with random titles and summaries containing numbers (including repeated bad output):
+      assert the stored idea has no digit sequence absent from the capture text and source titles, the generator is
+      called at most twice, and the fallback shape after two bad ideas. Tag: `# Feature: capture, Property C11`
+    - _Requirements: 12.1, 12.2, 10.11_
 
 - [ ] 3. Tokens, CLI and authentication of the existing routes
   - [ ] 3.1 Token primitives and `TokenRepository`
@@ -195,6 +235,15 @@ Do not start task 2 until the owner confirms the task 1 manual check.
       time (no literals), and update **every existing test and fixture** that calls a protected route to send it.
     - The full existing backend suite must pass again after this task.
     - _Requirements: 7.6, 7.7, 7.16_
+
+  - [ ] 3.7 Add a source to an existing capture (Requirement 11.5)
+    - `POST /api/businesses/{id}/captures/{capture_id}/sources` (`pwa` label): validate the links with the origin rules,
+      append them to `sources`, fill `source_url`/`source_title` when empty, set `verified = true` (never for a
+      search-query capture), and re-run the deterministic checks of the draft and approved posts that cite the capture,
+      in one transaction. Add the route to the C2 registry.
+    - Tests (fakes only): a post blocked by an unverified number becomes approvable after the source is added; a
+      search-query capture stays unverified; another business's capture answers 404.
+    - _Requirements: 11.3, 11.5_
 
   - [ ] 3.5 Required property test C2: authentication gate
     - **Property C2: Authentication gate**
@@ -267,6 +316,9 @@ Do not start task 2 until the owner confirms the task 1 manual check.
     - _Requirements: 5.1, 5.9, 7.5, 7.9_
 
   - [ ] 6.2 Complete `save_for_content`
+    - The tool description tells the model to look up and cite sources before saving. When the call has no sources the
+      result is exactly "Saved, but without sources: its figures can't be published until you add one."
+      (implemented in the spike already; keep it).
     - Inputs: `content`, `sources` (url + optional title), `origin_app`. Validate the caps (20,000 characters, 10
       sources) and return a tool error naming the cap. Run the rate limiter (`capture`) and return the same plain
       message as the REST `429` as a tool error.
@@ -318,6 +370,9 @@ Do not start task 2 until the owner confirms the task 1 manual check.
       list of the capture's other `sources`. No link for other schemes or for an empty `source_url`; the existing capture
       reference stays as the fallback.
     - Show the dropped-claim reason "a search query is a topic, not a source" in plain words.
+    - For a claim whose capture is unverified, show "From a capture with no source: its figures can't be published until
+      you add one", with an "Add a source" control that calls the endpoint of task 3.7 and refreshes the post. The
+      Approve message names the numbers that come only from unverified captures (`unverified_numbers`).
     - _Requirements: 3.1 to 3.5_
 
   - [ ] 8.4 Required property test C5: provenance honesty
@@ -407,14 +462,14 @@ Do not start task 2 until the owner confirms the task 1 manual check.
     - _Requirements: 6.1 to 6.14_
 
 - [ ] 11. Final checkpoint - Ensure all tests pass
-  - Run the backend suite, web typecheck/build/vitest, and extension typecheck/build/vitest. All of C1 to C9 must be
+  - Run the backend suite, web typecheck/build/vitest, and extension typecheck/build/vitest. All of C1 to C11 must be
     present and passing.
   - Update `skeleton/backend/README.md` (tokens, CLI, rate limits, redaction, the Cloud Run request-log caveat), the
     steering/README notes if a rule changed, and `docs/kiro-log.md`. Ask the owner if questions arise.
 
 ## Notes
 
-- Tasks marked `*` are optional. All nine property tests (C1 to C9) are required.
+- Tasks marked `*` are optional. All eleven property tests (C1 to C11) are required.
 - Task 1 ends with a stop. The owner runs the manual Claude connector check; nothing after it starts until the owner reports back.
 - If time runs short, cut task 10 (the extension) and everything in it. Do not cut tasks 1 to 9: the MCP connector,
   tokens, rate limiting and the provenance/source-link UI are the core of this spec.
@@ -435,17 +490,18 @@ Do not start task 2 until the owner confirms the task 1 manual check.
     { "id": 5, "tasks": ["2.3", "3.1"] },
     { "id": 6, "tasks": ["2.4", "2.5", "2.6", "3.2", "3.3"] },
     { "id": 7, "tasks": ["2.7", "3.4", "3.6"] },
-    { "id": 8, "tasks": ["2.8", "3.5", "4.1", "5.1"] },
-    { "id": 9, "tasks": ["4.2", "5.2", "6.1"] },
-    { "id": 10, "tasks": ["6.2"] },
-    { "id": 11, "tasks": ["6.3", "7"] },
-    { "id": 12, "tasks": ["8.1", "8.2", "8.3"] },
-    { "id": 13, "tasks": ["8.4", "8.5", "8.6", "9"] },
-    { "id": 14, "tasks": ["10.1", "10.2"] },
-    { "id": 15, "tasks": ["10.3", "10.5"] },
-    { "id": 16, "tasks": ["10.4", "10.6"] },
-    { "id": 17, "tasks": ["10.7"] },
-    { "id": 18, "tasks": ["11"] }
+    { "id": 8, "tasks": ["2.8", "2.9", "2.10", "3.7", "3.5", "4.1", "5.1"] },
+    { "id": 9, "tasks": ["2.11", "2.12"] },
+    { "id": 10, "tasks": ["4.2", "5.2", "6.1"] },
+    { "id": 11, "tasks": ["6.2"] },
+    { "id": 12, "tasks": ["6.3", "7"] },
+    { "id": 13, "tasks": ["8.1", "8.2", "8.3"] },
+    { "id": 14, "tasks": ["8.4", "8.5", "8.6", "9"] },
+    { "id": 15, "tasks": ["10.1", "10.2"] },
+    { "id": 16, "tasks": ["10.3", "10.5"] },
+    { "id": 17, "tasks": ["10.4", "10.6"] },
+    { "id": 18, "tasks": ["10.7"] },
+    { "id": 19, "tasks": ["11"] }
   ]
 }
 ```

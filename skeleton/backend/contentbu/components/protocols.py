@@ -12,6 +12,7 @@ Implementations: fakes (task 5.3) and Nebius-backed classes (tasks 5.4-5.6).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol, runtime_checkable
@@ -105,7 +106,21 @@ class LLMReviewer(Protocol):
 
 @runtime_checkable
 class IdeaGenerator(Protocol):
-    async def generate(self, capture: CaptureOut, context: BusinessContext) -> IdeaConcept: ...
+    async def generate(
+        self,
+        capture: CaptureOut,
+        context: BusinessContext,
+        *,
+        kind: str = "research",
+        avoid_numbers: Sequence[str] = (),
+    ) -> IdeaConcept:
+        """Propose one idea.
+
+        ``kind`` is ``"search_query"`` for a capture that is only a query (a topic: say what
+        to research, state no facts) or ``"research"``. ``avoid_numbers`` lists numbers a
+        previous attempt invented; the idea must not contain them.
+        """
+        ...
 
 
 __all__ = [

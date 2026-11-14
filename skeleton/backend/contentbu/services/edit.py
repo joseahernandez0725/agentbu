@@ -68,8 +68,14 @@ async def edit_post(
         raise UnknownNetworkError(post.network, pack.slug) from None
 
     # Snapshot everything needed before any await that may expire the ORM row.
+    trust = await repo.get_capture_trust(business_id)
     claims = [
-        RetainedClaim(text=c.text, source_capture_id=c.source_capture_id)
+        RetainedClaim(
+            text=c.text,
+            source_capture_id=c.source_capture_id,
+            # An unknown capture cannot vouch for anything.
+            verified=trust[c.source_capture_id].verified if c.source_capture_id in trust else False,
+        )
         for c in post.claims
     ]
     current_flags = tuple(

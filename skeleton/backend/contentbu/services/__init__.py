@@ -1,6 +1,12 @@
 """Pipeline orchestration / service layer."""
 from contentbu.services.capture import CaptureDeps, submit_capture
-from contentbu.services.claims import UNRESOLVED_SOURCE_REASON, dropped_reason, resolve_claims
+from contentbu.services.claims import (
+    SEARCH_QUERY_REASON,
+    UNRESOLVED_SOURCE_REASON,
+    dropped_reason,
+    resolve_claims,
+    resolve_claims_detailed,
+)
 from contentbu.services.edit import EditDeps, EmptyPostTextError, edit_post
 from contentbu.services.status import approve_post, mark_posted, reject_idea
 from contentbu.services.generation import (
@@ -13,6 +19,7 @@ from contentbu.services.generation import (
 )
 
 __all__ = [
+    "SEARCH_QUERY_REASON",
     "UNRESOLVED_SOURCE_REASON",
     "CaptureDeps",
     "DroppedClaim",
@@ -29,5 +36,6 @@ __all__ = [
     "generate_content",
     "dropped_reason",
     "resolve_claims",
+    "resolve_claims_detailed",
     "submit_capture",
 ]

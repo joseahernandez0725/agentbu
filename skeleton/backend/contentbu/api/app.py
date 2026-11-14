@@ -29,6 +29,7 @@ from contentbu.components.nebius import NebiusError
 from contentbu.config import get_settings
 from contentbu.mcp_server.gateway import McpSpikeGateway
 from contentbu.mcp_server.server import build_server
+from contentbu.origin import CaptureTooLargeError, InvalidOriginError, OverrideNotAllowedError
 from contentbu.repository import NotFoundError
 from contentbu.services import EmptyPostTextError, InvalidTransitionError, UnknownNetworkError
 from contentbu.style.loader import UnknownStylePackError
@@ -105,6 +106,18 @@ def create_app(
 
     @app.exception_handler(EmptyPostTextError)
     async def _empty(_: Request, exc: EmptyPostTextError) -> JSONResponse:
+        return _json(422, detail=str(exc))
+
+    @app.exception_handler(InvalidOriginError)
+    async def _bad_origin(_: Request, exc: InvalidOriginError) -> JSONResponse:
+        return _json(422, detail=str(exc))
+
+    @app.exception_handler(CaptureTooLargeError)
+    async def _too_large(_: Request, exc: CaptureTooLargeError) -> JSONResponse:
+        return _json(422, detail=str(exc))
+
+    @app.exception_handler(OverrideNotAllowedError)
+    async def _no_override(_: Request, exc: OverrideNotAllowedError) -> JSONResponse:
         return _json(422, detail=str(exc))
 
     @app.exception_handler(UnknownStylePackError)

@@ -1,4 +1,4 @@
-"""NumberCoverageCheck: every number in a post must appear in a retained claim's text."""
+"""NumberCoverageCheck: every number in a post must appear in a verified retained claim's text."""
 
 from __future__ import annotations
 
@@ -17,28 +17,32 @@ _NUMBER_RE = re.compile(r"\d+")
 
 
 class NumberCoverageCheck:
-    """Passes iff every digit sequence in ``post_text`` appears in some retained claim's text.
+    """Passes iff every digit sequence in ``post_text`` appears in a *verified* retained claim.
 
-    Pure, no I/O.
+    A claim whose capture is unverified (no source link) does not cover anything: a
+    model answering from memory must not be able to put an unchecked number on a post
+    (capture spec, Requirement 11). Pure, no I/O.
     """
 
     slug = "number_coverage"
 
     def check(self, post_text: str, claims: list[RetainedClaim], network: Network) -> CheckResult:
         covered: set[str] = set()
+        unverified: set[str] = set()
         for claim in claims:
-            covered.update(_NUMBER_RE.findall(claim.text))
-
+            numbers = _NUMBER_RE.findall(claim.text)
+            (covered if claim.verified else unverified).update(numbers)
         # Deduplicated, in order of first appearance in the post (deterministic).
         uncovered = [n for n in dict.fromkeys(_NUMBER_RE.findall(post_text)) if n not in covered]
         if not uncovered:
             return CheckResult(self.slug, passed=True)
-        return CheckResult(
-            self.slug,
-            passed=False,
-            reason=f"Numbers not covered by a claim: {', '.join(uncovered)}",
-            data={"numbers": uncovered},
-        )
+        only_unverified = [n for n in uncovered if n in unverified]
+        reason = f"Numbers not covered by a claim: {', '.join(uncovered)}"
+        data: dict[str, object] = {"numbers": uncovered}
+        if only_unverified:
+            reason += f" (only found in captures with no source: {', '.join(only_unverified)})"
+            data["unverified_numbers"] = only_unverified
+        return CheckResult(self.slug, passed=False, reason=reason, data=data)
 
 
 register_check(NumberCoverageCheck.slug, NumberCoverageCheck)

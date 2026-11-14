@@ -46,6 +46,12 @@ content", then Monday's idea board naming where the idea came from).
   with a label (`mcp`, `extension` or `pwa`). It is shown once when issued and stored only as a hash.
 - **Protected_Endpoint**: An endpoint that writes data or spends Nebius calls and therefore requires a token
   (Requirement 7, criterion 6). Read endpoints are not protected.
+- **Verified_Capture**: A capture the owner can stand behind: every `manual` capture (the owner vouches for it), and
+  any `mcp` or `extension` capture that carries at least one source link. An **Unverified_Capture** is an `mcp` or
+  `extension` capture with no source link, and every search-query capture (a query is a topic, not evidence). The flag
+  is stored as `verified`.
+- **Business_Time_Zone**: The IANA time zone of the business (default `America/Los_Angeles`), used to tell the models
+  what "today" is.
 - **Topic_Filter**: The in-browser check that decides whether a page or search is related to the business's topics
   before anything is sent. Uses the topics the business configured in its profile.
 - **Owner_Override**: As defined in skeleton-core: the owner confirms a capture classified `personal` is for the
@@ -79,6 +85,9 @@ the origin of every idea and link every claim to its source.
    never disagree; every `url` in `sources` is subject to the scheme rule in criterion 4.
 10. THE skeleton-core constraint that limits `source_type` to `manual` SHALL be replaced by one that allows the three
    values in criterion 2.
+11. THE Capture record SHALL store `verified` (boolean). `verified` SHALL be true for every `manual` capture, and for an
+   `mcp` or `extension` capture that has at least one source link, and false otherwise, including every search-query
+   capture. Existing rows SHALL be migrated to `verified = true` (they are all manual).
 
 ### Requirement 2: Origin on the Idea Board
 
@@ -119,8 +128,11 @@ publish.
 5. THE Post View SHALL NOT render a link for any URL whose scheme is not `http` or `https`.
 6. THE API SHALL return the origin fields of each claim's capture with the post, so the Post View needs no extra
    request per claim.
-7. THE generation step SHALL pass each capture's `source_url`, `source_title` and `sources` to the Generator, so claims can be
-   attributed; THE claim-to-source rule from skeleton-core (every claim maps to an existing capture) SHALL NOT change.
+7. THE Post View SHALL say in plain words, next to each claim whose capture is unverified, that the claim comes from a
+   capture with no source (for example "From a capture with no source: its figures can't be published until you add
+   one"), and SHALL NOT use internal words or ids.
+8. THE generation step SHALL pass each capture's `source_url`, `source_title`, `sources` and `verified` flag to the
+   Generator, so claims can be attributed; THE claim-to-source rule from skeleton-core (every claim maps to an existing capture) SHALL NOT change.
 
 ### Requirement 4: Shared capture pipeline for every channel
 
@@ -157,15 +169,17 @@ so that the research I just did, with its sources, lands in ContentBu.
 3. THE MCP server SHALL expose exactly one tool, `save_for_content`.
 4. THE `save_for_content` tool SHALL accept: `content` (the research to keep, required), `sources` (a list of links,
    each with a `url` and an optional `title`), and `origin_app` (optional, for example `ChatGPT` or `Claude`).
-5. THE tool description SHALL tell the model to call it only when the owner asks to save something, and to include the
-   source links it used.
+5. THE tool description SHALL tell the model to call it only when the owner asks to save something, to look up and cite
+   its sources before saving (using its search tools when it has them), and to include every link it used in
+   `sources`. A real check showed that a model answering from memory sends no links.
 6. WHEN the tool is called, THE MCP_Connector SHALL create the capture with `source_type = mcp`, the provided
    `origin_app`, and `captured_at` set to the time of the call, through the shared pipeline in Requirement 4.
 7. EACH call SHALL create one capture. THE first link SHALL be stored in `source_url` with its title in
    `source_title`, and every link SHALL be stored in the capture's `sources` list so the Generator can see all of
    them.
 8. THE tool result SHALL tell the model, in one short plain sentence, whether the item was saved as an idea or
-   discarded as personal; on a discard it SHALL NOT repeat the content.
+   discarded as personal; on a discard it SHALL NOT repeat the content. WHEN the call has no source links, the result
+   SHALL say: "Saved, but without sources: its figures can't be published until you add one."
 9. THE tool SHALL NOT accept `owner_override` or any parameter that selects a business.
 10. THE MCP_Connector SHALL reject a call without a valid `mcp` Business_Token (Requirement 7) before any pipeline work
    and before any call to Nebius, and SHALL apply the rate limit of Requirement 9.
@@ -325,4 +339,54 @@ trusted with my research.
    sends nothing when no topic matches, and an empty topic list matches nothing.
 8. THE test suite SHALL include a vitest + fast-check property: the Post View never renders a link for a non-`http(s)`
    URL.
-9. ALL tests SHALL use fakes for Nebius; no test SHALL make a live call.
+9. THE test suite SHALL include a Hypothesis property (C9): a search-query capture never becomes evidence (Requirement
+   12, criterion 6).
+10. THE test suite SHALL include a Hypothesis property (C10): for any captures with any mix of verified and unverified
+    status and any post text, a number covered only by claims that cite unverified captures makes the post
+    non-compliant, and a number covered by a claim citing a verified capture does not.
+11. THE test suite SHALL include a Hypothesis property (C11): for any capture and any fake idea generator output, the
+    stored idea's title and summary contain no digit sequence that is absent from the capture's text and source titles.
+12. ALL tests SHALL use fakes for Nebius; no test SHALL make a live call.
+
+### Requirement 11: Unverified captures
+
+**User Story:** As a business owner, I want ContentBu to refuse to publish figures that nobody sourced, so that a model
+answering from memory cannot put an unchecked number on my posts.
+
+#### Acceptance Criteria
+
+1. THE `NumberCoverageCheck` SHALL count a number as covered only when it appears in the text of a retained claim whose
+   capture is verified. A number that appears only in claims citing unverified captures SHALL be uncovered.
+2. THE failed check SHALL name which uncovered numbers come only from unverified captures, so the UI can say so in plain
+   words.
+3. A post with an uncovered number is deterministically non-compliant, so the existing Approve gate stays closed
+   until the owner removes the number (edit) or adds a source to the capture (criterion 5).
+4. THE API SHALL return, with each claim, whether its capture is verified.
+5. THE ContentBu SHALL let the owner add a source link to an existing capture of their business
+   (`POST /businesses/{id}/captures/{capture_id}/sources`, `pwa` token, same URL rules as Requirement 1). Adding at
+   least one valid link sets `verified = true` and re-runs the deterministic checks of the draft and approved posts
+   that cite the capture. The capture's content is not changed. A search-query capture stays unverified.
+6. THE Generator SHALL be told which captures are unverified and that figures from them will be flagged, and that a
+   search-query capture is a topic and not a source.
+7. Manual captures SHALL count as verified.
+
+### Requirement 12: Honest ideas and the date
+
+**User Story:** As a business owner, I want ideas that contain only what I captured, and prompts that know today's
+date, so that an idea never carries an invented year or figure.
+
+#### Acceptance Criteria
+
+1. FOR every capture, whatever its channel, THE ContentBu SHALL check the generated idea's title and summary: every
+   digit sequence in them must appear in the capture's text or in the titles of its source links.
+2. WHEN the check fails, THE ContentBu SHALL ask the idea generator once more, naming the numbers to avoid; WHEN the
+   second idea also fails, THE ContentBu SHALL use a title built from the first line of the capture (at most 80
+   characters) and an empty summary. For a search-query capture the title is prefixed with "Research: ".
+3. THE check SHALL be deterministic code, not a prompt instruction.
+4. THE idea and generation prompts SHALL include today's date in the Business_Time_Zone, and SHALL tell the model to use
+   it only to judge what is timely and not to write the date or the year unless a capture contains it.
+5. THE Business_Time_Zone SHALL be a field of the business profile (optional in `profile.json`), validated as an IANA
+   time zone, defaulting to `America/Los_Angeles`.
+6. A search-query capture SHALL be treated as a topic: the idea says what to research, and a claim that cites a
+   search-query capture SHALL be dropped with the reason "a search query is a topic, not a source".
+

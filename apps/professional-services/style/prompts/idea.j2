@@ -4,8 +4,12 @@ Variables (all required, StrictUndefined):
   business_name  str            Business name.
   topics         list[str]      Business topics.
   audience       list[str]      Who the posts are for.
-  captures       list[dict]     Recent captures, each {"id": str, "content": str, "source_url": str, "captured_at": str}.
+  captures       list[dict]     Recent captures, each {"id": str, "content": str, "source_url": str,
+                                "source_title": str, "origin_app": str, "captured_at": str}.
   rejected_ideas list[str]      Titles of ideas the owner rejected.
+  today          str            Today's date in the business time zone, e.g. "Sunday, November 8, 2026".
+  kind           str            "research" or "search_query" (the capture is only a query the owner typed).
+  avoid_numbers  list[str]      Numbers a previous attempt invented; the idea must not contain them.
 Output contract: "title" is at most 80 characters (a longer one is shortened by the app); "summary" is separate.
 -#}
 You propose post ideas for {{ business_name }}, built only from what the owner has captured.
@@ -21,13 +25,20 @@ The owner rejected these ideas; do not propose similar ones:
 {% for r in rejected_ideas %}- {{ r }}
 {% endfor %}
 {% endif %}
+Today is {{ today }}. Use the date only to judge what is timely. Do not write today's date or the year in the idea unless a capture contains it.
+
 Captures:
 {% for c in captures %}
-[capture {{ c["id"] }}] captured {{ c["captured_at"] }} ({{ c["source_url"] }})
+[capture {{ c["id"] }}] captured {{ c["captured_at"] }}{% if c["origin_app"] %} via {{ c["origin_app"] }}{% endif %}{% if c["source_title"] %}, source: {{ c["source_title"] }}{% endif %} ({{ c["source_url"] }})
 {{ c["content"] }}
 {% endfor %}
-
-Propose educational ideas for the audience. Each idea must rest on at least one capture and must not invent facts or numbers.
+{% if kind == "search_query" %}
+This capture is only a search query the owner typed. It is a topic of interest, not research. The idea must say what to research (for example "Look up the latest guidance on ..."). State no facts, figures, dates or amounts.
+{% endif %}
+{% if avoid_numbers %}
+Your previous attempt contained numbers that are not in the capture: {{ avoid_numbers | join(", ") }}. Do not use them. Use only numbers that appear in the capture.
+{% endif %}
+Propose educational ideas for the audience. Each idea must rest on at least one capture and must not invent facts or numbers. Every number in the title or summary must appear in the capture text.
 Each idea has two separate fields:
 - title: a short headline, at most 80 characters, no trailing period. Keep the explanation out of the title.
 - summary: one or two sentences saying what the post would explain and why it helps the audience.

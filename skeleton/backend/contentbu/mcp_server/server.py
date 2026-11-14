@@ -3,9 +3,13 @@
 SPIKE (capture spec, task 1). Everything marked TEMPORARY is replaced in task 6:
 
 * The business comes from ``SPIKE_BUSINESS_ID`` instead of a per-business token.
-* ``sources`` and ``origin_app`` are accepted but not stored yet (the origin columns
-  arrive with migration 0003). The tool result reports how many links it received,
-  only so the manual check can see whether Claude sends them.
+* No rate limit and no size caps beyond ``MAX_CONTENT_CHARS`` yet.
+
+Since migration 0003 the call goes through ``submit_capture`` with an ``mcp`` origin:
+``sources`` and ``origin_app`` are stored, and a call without source links is saved as
+an unverified capture (its figures cannot be published until a source is added). The
+real Claude check showed that a model answering from memory sends no links, so the tool
+description asks it to look up and cite sources first and the result says so plainly.
 
 SDK: ``mcp==2.3.0`` (the 2.x ``MCPServer``, successor of 1.x ``FastMCP``). Verified
 against the installed package: ``MCPServer.tool``, ``streamable_http_app(stateless_http,
@@ -25,6 +29,12 @@ from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel, Field
 
 from contentbu.components.nebius import NebiusError
+from contentbu.origin import (
+    CaptureOrigin,
+    CaptureTooLargeError,
+    InvalidOriginError,
+    SourceLink,
+)
 from contentbu.repository import MemoryRepository, NotFoundError
 from contentbu.services import CaptureDeps, submit_capture
 from contentbu.style.loader import load_style_pack
@@ -32,9 +42,14 @@ from contentbu.style.loader import load_style_pack
 SAVE_DESCRIPTION = (
     "Save research to the owner's ContentBu so it can become content ideas. "
     "Call this ONLY when the owner explicitly asks to save something for content "
-    "(for example 'save this for content'). Put the research the owner wants to keep "
-    "in `content`, and include every link you actually used in `sources`."
+    "(for example 'save this for content'). Before saving, look up and cite your sources: "
+    "use your search or browsing tools to find the official pages for any figure, date or "
+    "rule, and do not save facts from memory when you can check them. Put the research the "
+    "owner wants to keep in `content`, and include every link you actually used in "
+    "`sources`. Research saved without any source link cannot be published."
 )
+
+NO_SOURCES_RESULT = "Saved, but without sources: its figures can't be published until you add one."
 
 MAX_CONTENT_CHARS = 20_000  # spike guard; configurable in task 6
 
@@ -86,7 +101,14 @@ def build_server() -> MCPServer:
                     CaptureDeps(repo, components.classifier, components.idea_generator),
                     ctx.business_id,
                     content,
+                    origin=CaptureOrigin(
+                        source_type="mcp",
+                        origin_app=(origin_app or "").strip(),
+                        sources=tuple(SourceLink(s.url, s.title) for s in (sources or [])),
+                    ),
                 )
+        except (InvalidOriginError, CaptureTooLargeError) as exc:
+            raise ToolError(str(exc)) from None
         except NotFoundError:
             raise ToolError("This connector is not linked to a business.") from None
         except NebiusError:
@@ -95,14 +117,11 @@ def build_server() -> MCPServer:
         if result.idea is None:
             # Never repeat the content of a discarded capture.
             return "That looked personal, so it was not saved."
-        # SPIKE ONLY: report received links so the manual check can see what Claude sends.
-        received = len(sources or [])
-        return (
-            f"Saved. It became an idea: {result.idea.title}. "
-            f"(spike: {received} source link(s) received, origin_app={origin_app or 'none'})"
-        )
+        if not sources:
+            return NO_SOURCES_RESULT
+        return f"Saved. It became an idea: {result.idea.title}."
 
     return mcp
 
 
-__all__ = ["SAVE_DESCRIPTION", "SourceItem", "SpikeContext", "build_server", "current_context"]
+__all__ = ["NO_SOURCES_RESULT", "SAVE_DESCRIPTION", "SourceItem", "SpikeContext", "build_server", "current_context"]

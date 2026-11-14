@@ -17,7 +17,7 @@ Used by property tests 1, 2, 8, 9, 10 and the service tests.
 from __future__ import annotations
 
 from collections import deque
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
@@ -206,9 +206,19 @@ class FakeIdeaGenerator(_Scripted):
     ) -> None:
         super().__init__(script, default=default)
         self.calls: list[tuple[CaptureOut, BusinessContext]] = []
+        # Spies for the keywords: (kind, avoid_numbers) per call.
+        self.requests: list[tuple[str, tuple[str, ...]]] = []
 
-    async def generate(self, capture: CaptureOut, context: BusinessContext) -> IdeaConcept:
+    async def generate(
+        self,
+        capture: CaptureOut,
+        context: BusinessContext,
+        *,
+        kind: str = "research",
+        avoid_numbers: Sequence[str] = (),
+    ) -> IdeaConcept:
         self.calls.append((capture, context))
+        self.requests.append((kind, tuple(avoid_numbers)))
         return self._next(capture, context)
 
 

@@ -73,6 +73,7 @@ async def put_profile(
             trusted_sources=tuple(body.trusted_sources),
             voice_samples=tuple(body.voice_samples),
             hard_rules=tuple(body.hard_rules),
+            timezone=body.timezone,
         ),
     )
     return BusinessProfileOut.model_validate(saved)

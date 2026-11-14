@@ -12,7 +12,8 @@ Client errors propagate.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import datetime as dt
+from collections.abc import Callable, Sequence
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -22,6 +23,7 @@ from contentbu.components.protocols import BusinessContext, IdeaConcept
 from contentbu.config import Settings
 from contentbu.schemas import CaptureOut
 from contentbu.style.types import StylePack
+from contentbu.timeutil import DEFAULT_TIMEZONE, today_in
 
 IDEA_PURPOSE = "idea"
 
@@ -48,6 +50,8 @@ class NebiusIdeaGenerator:
         style_pack: StylePack,
         business_name: str,
         rejected_ideas: Sequence[str] = (),
+        timezone: str = DEFAULT_TIMEZONE,
+        clock: Callable[[], dt.datetime] | None = None,
     ) -> None:
         self._client = client
         self._model_id = settings.NEBIUS_FAST_MODEL
@@ -55,8 +59,17 @@ class NebiusIdeaGenerator:
         self._style_pack = style_pack
         self._business_name = business_name
         self._rejected = list(rejected_ideas)
+        self._timezone = timezone
+        self._clock = clock or (lambda: dt.datetime.now(dt.UTC))
 
-    async def generate(self, capture: CaptureOut, context: BusinessContext) -> IdeaConcept:
+    async def generate(
+        self,
+        capture: CaptureOut,
+        context: BusinessContext,
+        *,
+        kind: str = "research",
+        avoid_numbers: Sequence[str] = (),
+    ) -> IdeaConcept:
         prompt = self._style_pack.idea_prompt.render(
             business_name=self._business_name,
             topics=list(context.topics),
@@ -65,11 +78,16 @@ class NebiusIdeaGenerator:
                 {
                     "id": str(capture.id),
                     "content": capture.content,
-                    "source_url": "",
-                    "captured_at": capture.created_at.isoformat(),
+                    "source_url": capture.source_url,
+                    "source_title": capture.source_title,
+                    "origin_app": capture.origin_app,
+                    "captured_at": (capture.captured_at or capture.created_at).isoformat(),
                 }
             ],
             rejected_ideas=self._rejected,
+            today=today_in(self._timezone, self._clock()),
+            kind=kind,
+            avoid_numbers=list(avoid_numbers),
         )
         response = await self._client.complete(
             messages=[{"role": "user", "content": prompt}],
