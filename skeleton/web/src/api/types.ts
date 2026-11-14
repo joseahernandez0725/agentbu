@@ -2,6 +2,11 @@
 export type IdeaStatus = "new" | "used" | "rejected";
 export type PostStatus = "draft" | "approved" | "posted";
 
+export interface SourceLink {
+  url: string;
+  title: string;
+}
+
 export interface Capture {
   id: string;
   business_id: string;
@@ -9,6 +14,12 @@ export interface Capture {
   content: string;
   classification: string;
   created_at: string;
+  source_url?: string;
+  source_title?: string;
+  origin_app?: string;
+  captured_at?: string | null;
+  sources?: SourceLink[];
+  verified?: boolean;
 }
 
 export interface Idea {
@@ -29,10 +40,23 @@ export interface CaptureSubmitResult {
   idea?: Idea;
 }
 
+/** Origin of the capture a claim maps to (`ClaimOut.source`). */
+export interface ClaimSource {
+  id: string;
+  source_type: string;
+  source_url?: string;
+  source_title?: string;
+  origin_app?: string;
+  captured_at?: string | null;
+  sources?: SourceLink[];
+  verified?: boolean;
+}
+
 export interface Claim {
   id: string;
   text: string;
   source_capture_id: string;
+  source?: ClaimSource | null;
 }
 
 export interface AdvisoryFlag {

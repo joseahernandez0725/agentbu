@@ -11,7 +11,13 @@ function describeOne(check: FailedCheck): string {
   if (check.check === "number_coverage" && Array.isArray(data.numbers)) {
     const numbers = data.numbers.filter((n): n is string => typeof n === "string" && DIGITS.test(n));
     if (numbers.length > 0) {
-      return `These numbers have no source: ${numbers.join(", ")}. Edit the post to remove them or add the source.`;
+      const base = `These numbers have no source: ${numbers.join(", ")}. Edit the post to remove them or add the source.`;
+      const unverified = Array.isArray(data.unverified_numbers)
+        ? data.unverified_numbers.filter((n): n is string => typeof n === "string" && DIGITS.test(n))
+        : [];
+      return unverified.length > 0
+        ? `${base} These come only from a capture with no source: ${unverified.join(", ")}. Add a source to that capture below.`
+        : base;
     }
   }
   if (check.check === "length_limit") {

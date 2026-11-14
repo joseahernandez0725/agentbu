@@ -4,16 +4,8 @@ import { Link, useNavigate } from "react-router";
 import { useApi } from "../api/ApiContext";
 import type { Idea, Network } from "../api/types";
 import { Empty, ErrorState, Loading } from "../components/States";
-import { formatDate, snippet } from "../format";
-
-/** Source origin line: which capture(s) the idea came from. */
-export function ideaOrigin(idea: Idea): string {
-  if (idea.captures.length === 0) return "From what you captured";
-  const [first] = idea.captures;
-  const extra = idea.captures.length - 1;
-  const more = extra > 0 ? ` (+${extra} more)` : "";
-  return `From what you captured on ${formatDate(first.created_at)} about “${snippet(first.content)}”${more}`;
-}
+import { snippet } from "../format";
+import { provenanceLine } from "../provenance";
 
 function IdeaCard({ idea, networks }: { idea: Idea; networks: Network[] | undefined }) {
   const api = useApi();
@@ -42,7 +34,7 @@ function IdeaCard({ idea, networks }: { idea: Idea; networks: Network[] | undefi
     <li className="card">
       <h3 className="idea-title">{idea.title}</h3>
       {idea.summary && <p className="idea-summary">{idea.summary}</p>}
-      <p className="origin">{ideaOrigin(idea)}</p>
+      <p className="origin">{provenanceLine(idea.captures)}</p>
       <div className="row">
         <label>
           <span className="visually-hidden">Network for “{snippet(idea.title, 30)}”</span>

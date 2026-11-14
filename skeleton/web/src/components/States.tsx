@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router";
+import { ApiError } from "../api/client";
 
 export function Loading({ label = "Loading…" }: { label?: string }) {
   return (
@@ -16,6 +18,7 @@ export function ErrorState({ error, onRetry }: { error: Error; onRetry?: () => v
   return (
     <div role="alert" className="state error">
       <p>{error.message}</p>
+      {error instanceof ApiError && error.status === 401 && <Link to="/settings">Open Settings</Link>}
       {onRetry && (
         <button type="button" onClick={onRetry}>
           Try again

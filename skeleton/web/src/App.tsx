@@ -1,5 +1,6 @@
 import { NavLink, Route, Routes } from "react-router";
 import { IdeaBoard } from "./screens/IdeaBoard";
+import { Settings } from "./screens/Settings";
 import { PostView } from "./screens/PostView";
 import { SubmitCapture } from "./screens/SubmitCapture";
 
@@ -14,6 +15,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<SubmitCapture />} />
           <Route path="/ideas" element={<IdeaBoard />} />
+          <Route path="/settings" element={<Settings />} />
           <Route path="/posts/:postId" element={<PostView />} />
           <Route path="*" element={<p className="state">Page not found.</p>} />
         </Routes>
@@ -23,6 +25,7 @@ export function App() {
           Capture
         </NavLink>
         <NavLink to="/ideas">Ideas</NavLink>
+        <NavLink to="/settings">Settings</NavLink>
       </nav>
     </div>
   );

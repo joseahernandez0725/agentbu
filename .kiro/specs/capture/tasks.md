@@ -342,8 +342,8 @@ Do not start task 2 until the owner confirms the task 1 manual check.
     CLI) and note the result in `docs/kiro-log.md`. This needs a real Claude client, so the owner runs it; steps are in
     "Manual check: Claude custom connector" in `skeleton/backend/README.md`.
 
-- [ ] 8. PWA: token settings, provenance, source links, plain-language errors
-  - [ ] 8.1 Settings screen and API client
+- [x] 8. PWA: token settings, provenance, source links, plain-language errors
+  - [x] 8.1 Settings screen and API client
     - Add a Settings route with one field for the `pwa` token, stored in `localStorage`. The API client sends
       `Authorization: Bearer` on every non-GET request and on no GET.
     - Plain-language errors, no status codes or ids in the UI: `401` → "Add your access token in Settings." with a link;
@@ -354,7 +354,7 @@ Do not start task 2 until the owner confirms the task 1 manual check.
       never rendered back in full.
     - _Requirements: 7.17, 9.10_
 
-  - [ ] 8.2 Provenance line (`provenance.ts`)
+  - [x] 8.2 Provenance line (`provenance.ts`)
     - Pure `provenanceLine(capture, now, locale = "en")` with a `STRINGS` table keyed by locale. Wording per the design:
       `mcp` + known app → "From what you asked ChatGPT on Tuesday about “...”"; extension + search engine → "From what
       you searched on Google on Tuesday about “...”"; extension otherwise → "From a page you saved on Tuesday about
@@ -365,7 +365,7 @@ Do not start task 2 until the owner confirms the task 1 manual check.
     - Replace `ideaOrigin(idea)` in `IdeaBoard.tsx` with it.
     - _Requirements: 2.1 to 2.7_
 
-  - [ ] 8.3 Source links (`safeUrl.ts`) in the Post View
+  - [x] 8.3 Source links (`safeUrl.ts`) in the Post View
     - `safeHttpUrl(raw)` returns a URL only for `http:`/`https:`. The Post View shows, per claim, a link (text =
       `source_title`, else the host name) with `target="_blank"` and `rel="noopener noreferrer"`, plus an "Also from: ..."
       list of the capture's other `sources`. No link for other schemes or for an empty `source_url`; the existing capture
@@ -376,7 +376,7 @@ Do not start task 2 until the owner confirms the task 1 manual check.
       Approve message names the numbers that come only from unverified captures (`unverified_numbers`).
     - _Requirements: 3.1 to 3.5_
 
-  - [ ] 8.4 Required property test C5: provenance honesty
+  - [x] 8.4 Required property test C5: provenance honesty
     - **Property C5: Provenance honesty** (vitest + fast-check)
     - For any capture and any "now": an app name appears only if `origin_app` equals it; the line contains no word outside
       the fixed templates, stored fields and the capture's text; weekday only for 1 to 6 days, a date when older, "today"
@@ -384,7 +384,7 @@ Do not start task 2 until the owner confirms the task 1 manual check.
     - Tag: `// Feature: capture, Property C5`
     - _Requirements: 2.1 to 2.6, 10.4_
 
-  - [ ] 8.5 Required property test C7: safe source links
+  - [x] 8.5 Required property test C7: safe source links
     - **Property C7: Safe source links** (vitest + fast-check)
     - For any claim payload, the Post View renders a link only for `http`/`https`; every rendered link has `rel`
       containing `noopener noreferrer`; `javascript:`, `data:` and `file:` URLs never become links.
@@ -396,7 +396,7 @@ Do not start task 2 until the owner confirms the task 1 manual check.
       View shows the source links (use the Playwright MCP). Take screenshots for `docs/kiro-log.md`.
     - _Requirements: 2.1, 3.1_
 
-- [ ] 9. Checkpoint - PWA complete
+- [x] 9. Checkpoint - PWA complete
   - Run backend and web suites, typecheck and build. Ask the owner if questions arise. This is the last point at which
     the extension can be cut without touching the core loop.
 
