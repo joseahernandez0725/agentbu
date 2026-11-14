@@ -20,8 +20,8 @@ Do not start task 2 until the owner confirms the task 1 manual check.
 
 ## Tasks
 
-- [ ] 1. MCP spike (stop here for the manual check)
-  - [ ] 1.1 Pin the MCP SDK and verify its real API
+- [x] 1. MCP spike (stop here for the manual check)
+  - [x] 1.1 Pin the MCP SDK and verify its real API
     - Add the `mcp` package to `skeleton/backend/pyproject.toml` with an **exact** version (the design assumes the 2.x
       `MCPServer`; PyPI shows 2.3.0). Install it in `.venv`.
     - Read the installed package and confirm: the server class and its name (`MCPServer` vs `FastMCP`), the tool
@@ -31,7 +31,7 @@ Do not start task 2 until the owner confirms the task 1 manual check.
       the top of `mcp_server/server.py` and in `docs/kiro-log.md`. The gateway design does not change either way.
     - _Requirements: 5.1, 5.2_
 
-  - [ ] 1.2 Minimal `save_for_content` tool behind a secret path (temporary spike auth)
+  - [x] 1.2 Minimal `save_for_content` tool behind a secret path (temporary spike auth)
     - Create `contentbu/mcp_server/server.py`: one tool `save_for_content(content, sources=None, origin_app=None)`,
       stateless, JSON responses, with the description from the design (call only when the owner asks to save; include
       the links used).
@@ -47,7 +47,7 @@ Do not start task 2 until the owner confirms the task 1 manual check.
     - Log nothing that contains the path while the spike runs: start uvicorn with `--no-access-log`.
     - _Requirements: 5.1, 5.2, 5.3, 5.5, 5.7, 5.9_
 
-  - [ ] 1.3 Automated test of the spike
+  - [x] 1.3 Automated test of the spike
     - In-process test with the SDK client over an ASGI transport: `tools/list` returns exactly `save_for_content`; a
       call with the right path token stores a capture and returns an idea sentence; a wrong token, a missing token and
       an extra path segment return `401`/`404` and store nothing; the fake Nebius client records zero calls on the
@@ -55,7 +55,7 @@ Do not start task 2 until the owner confirms the task 1 manual check.
     - Use fakes for the classifier and idea generator; real test Postgres via `TEST_DATABASE_URL`.
     - _Requirements: 5.2, 5.9_
 
-  - [ ] 1.4 Spike runbook and manual-check instructions
+  - [x] 1.4 Spike runbook and manual-check instructions
     - Create `docs/kiro-log.md` if it does not exist and add a "Capture: MCP spike" entry (what was built, SDK version
       chosen and why).
     - Add a "Manual check: Claude custom connector" section to `skeleton/backend/README.md` with exact steps:
@@ -75,7 +75,7 @@ Do not start task 2 until the owner confirms the task 1 manual check.
       stopping the process and unsetting the variable.
     - _Requirements: 5.1, 5.4_
 
-  - [ ] 1.5 CHECKPOINT: stop and hand over to the owner
+  - [x] 1.5 CHECKPOINT: stop and hand over to the owner
     - Run the backend suite; it must pass.
     - **Stop. Do not start task 2.** Tell the owner the spike is ready and what to check in 1.4. Continue only after
       the owner reports the result of the manual check (and any change it implies for the design).

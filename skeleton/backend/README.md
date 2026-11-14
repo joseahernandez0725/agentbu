@@ -65,3 +65,45 @@ alembic upgrade head --sql            # print SQL without connecting
 ```
 
 The initial migration is `alembic/versions/0001_initial.py`.
+
+## Manual check: Claude custom connector (capture spec, MCP spike)
+
+TEMPORARY. This exercises `save_for_content` behind `/mcp/<token>` with one shared spike token. It is replaced by
+per-business tokens in capture task 6. The spike needs the real database, the seeded ContaBu business and a real
+`NEBIUS_API_KEY`, so you see a real idea.
+
+Prerequisites: PostgreSQL running with `DATABASE_URL` migrated (`alembic upgrade head`), ContaBu seeded
+(`python -m contentbu.seed --industry professional-services --business contabu`), and `cloudflared` installed
+(it is not installed on this machine yet; see https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/).
+
+1. Generate a spike token and find the ContaBu business id (re-running the seed is idempotent and prints
+   `... id=<uuid>`):
+   ```
+   python -c "import secrets; print('cbt_spike_' + secrets.token_hex(32))"
+   python -m contentbu.seed --industry professional-services --business contabu
+   ```
+   Put both in `skeleton/backend/.env` (gitignored; never commit them):
+   ```
+   SPIKE_MCP_TOKEN=<the token>
+   SPIKE_BUSINESS_ID=<the ContaBu business id>
+   ```
+2. Make sure nothing else uses port 8001 (a previous backend may still be running there), then start the backend:
+   ```
+   uvicorn contentbu.api.app:create_default_app --factory --port 8001 --no-access-log
+   ```
+   `--no-access-log` matters: uvicorn's own access line would print the secret path.
+3. In a second terminal start the tunnel and copy the printed `https://<random>.trycloudflare.com` address:
+   ```
+   cloudflared tunnel --url http://localhost:8001
+   ```
+4. In Claude (web): Settings, Connectors, add a custom connector with the URL
+   `https://<random>.trycloudflare.com/mcp/<SPIKE_MCP_TOKEN>` and no authentication.
+5. In a chat ask a ContaBu-relevant question (for example about quarterly estimated taxes), then say
+   "save this for content". Check that the tool is offered and called, and that the Idea Board shows a new idea.
+   Repeat with a personal sentence (for example "my kid's birthday party") and check that it is discarded.
+6. Note and paste into `docs/kiro-log.md`: what Claude showed when adding the connector (any warning or auth prompt),
+   whether it asked permission before calling the tool, how many source links it sent (the spike's tool result ends
+   with "(spike: N source link(s) received, origin_app=...)"), how the tool result read, and any error.
+
+The quick-tunnel URL is public and temporary: anyone with the full URL can call the tool. To revoke the spike token
+stop the backend and remove `SPIKE_MCP_TOKEN` from `.env` (without it the `/mcp` endpoint does not exist).

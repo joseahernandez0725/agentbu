@@ -38,6 +38,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -106,6 +107,11 @@ class Settings(DatabaseTestSettings):
     NEBIUS_REASONING_BY_PURPOSE: dict[str, bool] = Field(
         default_factory=lambda: dict(DEFAULT_REASONING_BY_PURPOSE)
     )
+
+    # TEMPORARY (capture spec, task 1 MCP spike; removed in task 6). Both must be set to
+    # enable ``/mcp/<SPIKE_MCP_TOKEN>``; leave unset and the MCP endpoint does not exist.
+    SPIKE_MCP_TOKEN: str | None = None
+    SPIKE_BUSINESS_ID: UUID | None = None
     @model_validator(mode="after")
     def _review_defaults_to_fast(self) -> Settings:
         if not self.NEBIUS_REVIEW_MODEL:
