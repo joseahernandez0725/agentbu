@@ -62,11 +62,12 @@ async def edit_post(
     """Apply the owner's edit. A plain string edits the first language (the single-language case)."""
     repo = deps.repository
     pack = deps.style_pack
-    languages = pack_languages(pack)
-    edits = {languages[0]: new_texts} if isinstance(new_texts, str) else dict(new_texts)
 
     # 1. Load (NotFoundError if missing/foreign) and validate.
     post = await repo.get_post(business_id, post_id)
+    # A post keeps the languages it was generated with, in that order (an older post has one text).
+    languages = tuple(t["language"] for t in post.texts) or (pack_languages(pack)[0],)
+    edits = {languages[0]: new_texts} if isinstance(new_texts, str) else dict(new_texts)
     if post.status == "posted":
         raise InvalidTransitionError(
             f"post {post_id} is 'posted'; posted posts cannot be edited",
@@ -74,7 +75,7 @@ async def edit_post(
         )
     unknown = [lang for lang in edits if lang not in languages]
     if unknown or not edits:
-        raise UnknownLanguageError("edit names a language this app does not write posts in")
+        raise UnknownLanguageError("edit names a language this post is not written in")
     if any(not text.strip() for text in edits.values()):
         raise EmptyPostTextError("post text must not be empty")
     stored = {t["language"]: t["text"] for t in post.texts} or {languages[0]: post.post_text}
@@ -103,12 +104,13 @@ async def edit_post(
     )
     profile = await repo.get_profile(business_id)
     rule_data = dict(profile.rule_data)
+    facts = tuple(dict(profile.business_facts).values())
     owner_language = profile.owner_language
     new_by_language = {lang: changed.get(lang, current[lang]) for lang in languages}
     caption = compose_caption(new_by_language, languages)
 
     # 2. Deterministic rules on the edited Caption.
-    report = run_post_checks(pack, rule_data, new_by_language, claims, network)
+    report = run_post_checks(pack, rule_data, new_by_language, claims, network, facts)
 
     # 3. Advisory review (may raise a Nebius error: nothing written yet).
     if deps.re_review:

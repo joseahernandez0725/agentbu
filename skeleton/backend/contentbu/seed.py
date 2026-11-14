@@ -36,7 +36,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from contentbu.config import BACKEND_DIR
-from contentbu.profile_rules import find_todo_markers, validate_rule_data
+from contentbu.profile_rules import find_todo_markers, validate_default_languages, validate_rule_data
 from contentbu.repository import BusinessProfileInput, MemoryRepository
 from contentbu.schemas import ProfileFields
 
@@ -129,10 +129,13 @@ def read_seed_file(industry: str, business: str, apps_dir: Path) -> SeedFile:
     try:
         pack = load_style_pack(industry, apps_dir)
     except UnknownStylePackError as exc:
-        if seed.profile.rule_data:
-            # Rule data cannot be validated without the pack that declares its fields.
-            raise SeedError(f"{path}: cannot validate rule_data: {exc}") from exc
+        if seed.profile.rule_data or seed.profile.default_languages:
+            # Rule data and languages cannot be validated without the pack that declares them.
+            raise SeedError(f"{path}: cannot validate rule_data or default_languages: {exc}") from exc
         return seed  # no pack yet and nothing to validate: the profile alone is valid
+    language_issues = validate_default_languages(pack, seed.profile.default_languages)
+    if language_issues:
+        raise SeedError(f"{path}: profile.default_languages: {language_issues[0].message}")
     issues = validate_rule_data(pack, seed.profile.rule_data)
     if issues:
         listing = "; ".join(f"profile.rule_data.{i.field}: {i.message}" for i in issues)
@@ -158,6 +161,8 @@ async def load_business(
             timezone=p.timezone,
             rule_data=dict(p.rule_data),
             owner_language=p.owner_language,
+            business_facts=p.business_facts.as_dict(),
+            default_languages=tuple(p.default_languages),
         ),
     )
     return SeedResult(industry, business, row.id, p.name, created)

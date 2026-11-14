@@ -59,11 +59,14 @@ class RuleDataField:
     """A business datum an industry's rules need (for example a license number).
 
     ``validate`` returns a plain message when the value is invalid, or ``None`` when it is valid.
+    ``required_when`` decides, from the business's whole rule data, whether the field must be present:
+    ``None`` means always required. A value that is present is validated whether or not it is required.
     """
 
     name: str
     description: str
     validate: Callable[[str], str | None]
+    required_when: Callable[[Mapping[str, str]], bool] | None = None
 
 
 class RuleDataError(ValueError):
@@ -85,6 +88,8 @@ class CheckContext:
     languages: tuple[str, ...]
     required_lines: tuple[str, ...]
     rule_data_error: str | None = None  # field name when required_lines could not be derived
+    # The business's public contact facts, exactly as stored. ``number_coverage`` ignores an exact occurrence.
+    business_facts: tuple[str, ...] = ()
 
 
 @runtime_checkable
@@ -113,7 +118,9 @@ class StylePack(Protocol):
     def advisory_rules(self) -> list[AdvisoryRule]: ...
 
     # Optional capabilities (all have defaults, read through ``contentbu.style.capabilities``):
-    #   languages: tuple[str, ...]            ordered languages of a post's texts; default ("en",)
+    #   languages: tuple[str, ...]            languages the pack supports, in order; default ("en",). A post is written
+    #                                         in a subset: the request's, else the profile's default, else all of them
+    #   hard_rules_for(rule_data) -> tuple[str, ...]  hard rules that depend on the business's rule data; default ``hard_rules``
     #   capture_inputs: tuple[str, ...]       capture screens, first is home; "photo" enables photo upload; default ("text",)
     #   rule_data_fields: tuple[RuleDataField, ...]   business data the rules need; default ()
     #   required_lines(rule_data) -> tuple[str, ...]  lines every text must contain; may raise RuleDataError; default ()

@@ -14,6 +14,9 @@ capabilities it needs. The design follows four rules.
   of the stored texts, the claims and the business's rule data. No prompt is a safeguard.
 - **Nothing the owner did not give.** The photo description is untrusted model output until deterministic code has filtered
   it. Stored photos have no metadata.
+- **ContentBu checks facts; the owner decides the policy of the business.** The license line, the contact details a post
+  may use, and the languages of a post are the owner's choices, held in the profile as data. The pack supplies the defaults
+  and the rule; the skeleton stays generic.
 
 Facts about the existing code this design builds on (read from the repository):
 
@@ -94,7 +97,7 @@ Nothing before the describe step calls Nebius; a discarded photo is never stored
 | `models.py`, `schemas.py`, `repository.py` | changed | media columns, post texts, profile rule data |
 | `seed.py` | changed | TODO markers and rule data validation (lazy loader import) |
 | `config.py` | changed | photo and vision settings |
-| `alembic/versions/0004_*.py`, `0005_*.py` | new | profile and post texts (0004), media (0005) |
+| `alembic/versions/0004_*.py`, `0005_*.py`, `0006_*.py` | new | profile and post texts (0004), business facts and default languages (0005), media (0006) |
 
 Web (`skeleton/web/src/`): `i18n/` (`en.ts`, `es.ts`, `index.ts`), `AppSetupContext`, `screens/PhotoCapture.tsx`,
 `image.ts` (downscale), changes to `IdeaBoard`, `PostView`, `SubmitCapture`, `Settings`, `client.ts`, `failedChecks.ts`.
@@ -106,11 +109,12 @@ All optional. `style/capabilities.py` reads them with `getattr(pack, name, defau
 
 | Attribute | Default | Meaning |
 |---|---|---|
-| `languages: tuple[str, ...]` | `("en",)` | ordered languages of a post's texts |
+| `languages: tuple[str, ...]` | `("en",)` | the languages the pack supports, in order. A post is written in a subset: the request's, else the profile's `default_languages`, else all of them |
 | `capture_inputs: tuple[str, ...]` | `("text",)` | capture screens, first is home; `"photo"` enables photo upload |
 | `rule_data_fields: tuple[RuleDataField, ...]` | `()` | business data the industry's rules need |
 | `required_lines(rule_data) -> tuple[str, ...]` | `()` | lines every Post_Text must contain, derived from rule data; may raise `RuleDataError(field)` |
 | `trade_terms: frozenset[str]` | empty | capitalized words the photo guard allows |
+| `hard_rules_for(rule_data) -> tuple[str, ...]` | the pack's `hard_rules` | hard rules that depend on the business's rule data (a rule the owner turned off is not mentioned) |
 
 ```python
 @dataclass(frozen=True)
@@ -118,6 +122,7 @@ class RuleDataField:
     name: str
     description: str                     # shown in the seed error and the README
     validate: Callable[[str], str | None]  # returns a plain message, or None when valid
+    required_when: Callable[[Mapping[str, str]], bool] | None = None  # None: always required; a present value is always validated
 
 class RuleDataError(ValueError):
     def __init__(self, field: str): ...  # carries the field name only, never the value
@@ -128,6 +133,7 @@ class CheckContext:
     languages: tuple[str, ...]
     required_lines: tuple[str, ...]
     rule_data_error: str | None          # field name when required_lines could not be derived
+    business_facts: tuple[str, ...]      # the stored contact facts; number_coverage ignores an exact occurrence
 ```
 
 ## Data model
@@ -146,7 +152,17 @@ professional-services posts); `owner_edits.language = 'en'`. `post_text` stays a
 every existing reader and test is unaffected. The downgrade drops the columns and fails loudly when any post has more than one
 text.
 
-### Migration `0005` (media)
+### Migration `0005` (business facts and default languages)
+
+| Table.column | Type | Notes |
+|---|---|---|
+| `business_profiles.business_facts` | JSONB NOT NULL DEFAULT `'{}'` | `{"phone","website","email"}`, only those set; no address |
+| `business_profiles.default_languages` | JSONB NOT NULL DEFAULT `'[]'` | the languages of a new post unless a request names others, in order; `[]` means every language of the pack |
+
+A post needs no new column: it keeps the languages it was generated with in `content_posts.texts` (an ordered array, `0004`).
+The downgrade drops both columns and fails loudly when any profile holds data in them.
+
+### Migration `0006` (media)
 
 | Table.column | Type | Notes |
 |---|---|---|
@@ -160,8 +176,10 @@ The downgrade fails loudly when a photo capture exists.
 
 ### Schemas
 
-- `ProfileFields` gains `rule_data: dict[str, str]` and `owner_language`. `UpdateProfileIn` and the seed file reject a
-  TODO marker (see Rule data).
+- `ProfileFields` gains `rule_data: dict[str, str]` and `owner_language`, `business_facts` (a `BusinessFacts` model: `phone`,
+  `website`, `email`, all optional, stripped, one line, `extra="forbid"` so there is no `address`) and `default_languages`
+  (a list of language codes). `UpdateProfileIn` and the seed file reject a TODO marker (see Rule data).
+- `AppSetupOut` gains `default_languages`; `GeneratePostIn` gains optional `languages`.
 - `CaptureOut` gains `media_type`, `owner_note`, `photo_description` and a computed `photo_url`
   (`/businesses/{id}/captures/{cid}/photo` relative to the API base) when `media_type == "photo"`. The bytes are never part of `CaptureOut`; they are read only by the photo route.
 - `ContentPostOut` gains `texts: dict[str, str]` (built from the stored array, order kept), computed `caption`,
@@ -194,7 +212,12 @@ not.
   any database work).
 - **`PUT /profile`:** the same two functions run in the route (the pack is available as `StylePackDep`); failures are a `422` with
   `loc` and a plain message and never echo the submitted value (the existing handler already strips `input`).
-- **Generation and edit:** the profile's `rule_data` is passed to `run_post_checks`. A profile edited into an invalid state
+- **Optional fields:** `RuleDataField.required_when(rule_data)` makes a field conditional: the construction pack's
+  `license_number` and `license_state` are required only while the line is on, and `license_line` (`on` or `off`) is always
+  optional. `validate_rule_data` skips an absent optional field, and validates a present one. `validate_default_languages`
+  checks a profile's `default_languages` against the pack (non-empty lists only: no repeats, all supported). Both run in
+  the seed and in `PUT profile`.
+- **Generation and edit:** the profile's `rule_data` and stored facts are passed to `run_post_checks`. A profile edited into an invalid state
   cannot crash generation: `required_lines` raises `RuleDataError`, the context records the field, and the `required_lines`
   check fails with `rule_data_error: "license_number"`, which blocks approval and tells the owner what to fix.
 
@@ -205,10 +228,11 @@ not.
 | `name` | `Master of the Fixes` |
 | `description` | one line from the brief: bilingual general contractor in the Bay Area |
 | `audience` | Bay Area homeowners, reading English and Spanish |
-| `hard_rules` | the two industry rules from the brief (license number on every post; only real projects) |
+| `hard_rules` | the "only real projects" rule from the brief. The license rule is not here: the pack supplies it through `hard_rules_for`, so it can drop it when the owner turns the line off |
 | `owner_language` | `es` (the brief: Andrés is Spanish first) |
 | `voice_samples`, `topics`, `trusted_sources` | one item each: `TODO(owner): <what is needed>` |
 | `rule_data.license_number`, `rule_data.license_state` | `TODO(owner): ...` |
+| `business_facts`, `default_languages`, `rule_data.license_line` | omitted (optional owner choices; the README shows them) |
 
 So `python -m contentbu.seed --industry construction` fails until the owner fills them, by design.
 
@@ -225,11 +249,11 @@ definition; the API's `caption`, the checks and (later) Copy & open use it. For 
 ### `run_post_checks`
 
 ```python
-def run_post_checks(pack, rule_data, texts, claims, network) -> DeterministicReport:
-    languages = pack_languages(pack)
+def run_post_checks(pack, rule_data, texts, claims, network, business_facts=()) -> DeterministicReport:
+    languages = tuple(texts)          # the post's own languages, in its order, not the pack's list
     try: lines, err = pack_required_lines(pack, rule_data), None
     except RuleDataError as e: lines, err = (), e.field
-    ctx = CheckContext(texts, languages, lines, err)
+    ctx = CheckContext(texts, languages, lines, err, tuple(business_facts))
     return RuleChecker(pack.deterministic_checks).check(compose_caption(texts, languages), claims, network, ctx)
 ```
 
@@ -243,8 +267,10 @@ def run_post_checks(pack, rule_data, texts, claims, network) -> DeterministicRep
 - **`length_limit`** (accepts context): measures the Caption (`post_text` is the Caption). On failure the data keeps `length`,
   `max_length`, `network` and adds `parts: {language: length}` when a context is present. The reason still reads like today's.
   A single-language post is byte-for-byte the old behavior.
-- **`number_coverage`** (accepts context): before scanning, removes each Required_Line occurrence from the post text. Then
-  reports numbers **as written**.
+- **`number_coverage`** (accepts context): before scanning, removes each Required_Line occurrence and each exact occurrence of
+  a stored business fact from the post text. An occurrence of a fact that starts or ends with a digit is exact only when no
+  digit touches it on that side (`(?<!\d)` and `(?!\d)`); otherwise it is part of a longer number and is checked. Then
+  reports numbers **as written**. A fact written differently, and every other number, still needs a verified claim.
 - **`required_lines`** (new, generic): for each language and each Required_Line, the text must contain the line exactly
   (case-sensitive substring). Failure data: `missing: [{language, line}]`, and `rule_data_error` when the lines could not be
   derived. With no Required_Lines and no error it passes, so the check is harmless for other packs.
@@ -267,15 +293,20 @@ written-number pattern so `$1,000` is shown.
 
 ### Generation
 
-`generate_content` loads the profile (it already does), passes `rule_data` and the pack's languages through
-`normalize_raw_post`, runs `run_post_checks`, and saves `texts` (array, pack order) and `post_text = texts[0]`.
+`generate_content(deps, business_id, idea_id, network, languages=None)` loads the profile (it already does) and resolves the
+post's languages with `resolve_post_languages(pack, requested, profile.default_languages)`: the request when given (invalid:
+`InvalidLanguagesError`, a `422`, before any model call), else the business default (a language the pack no longer supports is
+filtered out), else the pack's languages. It passes them to the generator (`generate(..., languages=...)`) and through
+`normalize_raw_post`, runs `run_post_checks`, and saves `texts` (array, post order) and `post_text = texts[0]`.
 `NebiusGenerator.generate`:
 
-- single-language pack: unchanged schema and prompt (`RawPost` with `post_text`);
-- multi-language pack: a JSON-schema dict with required `texts` (one required string property per language) and `claims`. The
-  client already validates required keys for dict schemas. The prompt context gains `languages`, `required_lines` (so the model
-  is told the exact License_Line and to end each text with it), `owner_language`, and per-capture `media_type`,
-  `owner_note`, `photo_description`.
+- one language (a single-language pack, or one language chosen on a multi-language pack): `RawPost` with `post_text`, and
+  the prompt names that language;
+- several languages: a JSON-schema dict with required `texts` (one required string property per language) and `claims`. The
+  client already validates required keys for dict schemas. The prompt context gains `languages` (the post's), `required_lines`
+  (so the model is told the exact License_Line and to end each text with it; empty when the line is off), `business_facts`
+  (the stored contact facts that are set, as the only contact details a post may use, exactly as stored), `hard_rules` from
+  `pack_hard_rules(pack, rule_data)`, `owner_language`, and per-capture `media_type`, `owner_note`, `photo_description`.
 
 The reviewer is called with the Caption.
 
@@ -286,7 +317,8 @@ compares digit runs of the Caption.
 
 ### Editing
 
-`edit_post(deps, business_id, post_id, edits: Mapping[str, str])` replaces the given languages, keeps the others untouched,
+`edit_post(deps, business_id, post_id, edits: Mapping[str, str])` works in the languages of the post being edited (read from its
+stored texts), so an edit naming another language is `UnknownLanguageError` (`422`). It replaces the given languages, keeps the others untouched,
 re-runs the checks on the new Caption, re-runs the review on the Caption, and stores one `OwnerEdit` per changed language
 (`language` column) in the same transaction. An edit that changes no text is the same no-op as today. `post_text` is kept in
 sync with the first language.
@@ -435,7 +467,7 @@ never changes for a key), `X-Content-Type-Options: nosniff`, `Content-Dispositio
 `GET /api/businesses/{id}/app` (open) returns:
 
 ```json
-{"industry": "construction", "capture_inputs": ["photo", "text"], "languages": ["en", "es"],
+{"industry": "construction", "capture_inputs": ["photo", "text"], "languages": ["en", "es"], "default_languages": ["en", "es"],
  "owner_language": "es", "networks": [{"slug": "instagram", "display_name": "Instagram", "max_length": 2200}, ...]}
 ```
 
@@ -458,7 +490,7 @@ pins: `Pillow`, `python-multipart`.
 
 ### Setup and routing
 
-`AppSetupProvider` fetches `/app` once and exposes `{captureInputs, languages, ownerLanguage, networks}`; the active language is kept in
+`AppSetupProvider` fetches `/app` once and exposes `{captureInputs, languages, defaultLanguages, ownerLanguage, networks}`; the active language is kept in
 `localStorage` so the first paint is already in the right language. Routes: `/` redirects to
 `/capture/<first capture_input>`; `/capture/photo` and `/capture/text` render only for inputs the pack lists; a small switch
 links to the other input when there are two. Professional-services lists only `text`, so it sees no photo screen and no switch.
@@ -519,9 +551,9 @@ apps/construction/
 
 `pack.py`: `SLUG = "construction"`; `NETWORKS = {instagram: 2200, facebook: 63206}`; `LANGUAGES = ("en","es")`;
 `CAPTURE_INPUTS = ("photo","text")`; `TRADE_TERMS = {HVAC, PVC, ABS, GFCI, AFCI, LED, ADU, ...}` (generic trade words, no business
-data); `CHECK_SLUGS = ("length_limit","number_coverage","required_lines")`; `RULE_DATA_FIELDS` for `license_number`
+data); `CHECK_SLUGS = ("length_limit","number_coverage","required_lines")`; `RULE_DATA_FIELDS` for `license_line` (`on`/`off`, optional), `license_number`
 (`^\d{1,8}$`) and `license_state` (two-letter code; only `CA` has a template); `required_lines(rule_data)` returns
-`("CSLB Lic. #" + number,)` for `CA` and raises `RuleDataError("license_state")` for any other state or `RuleDataError("license_number")`
+`()` when `rule_data.license_line` is `off` and otherwise `("CSLB Lic. #" + number,)` for `CA` and raises `RuleDataError("license_state")` for any other state or `RuleDataError("license_number")`
 for an invalid number; `ADVISORY_RULES`: `real_projects_only`, `no_unsourced_claims_about_work_or_prices`.
 
 Prompts follow the existing format (header comment with variables, `StrictUndefined`): voice for homeowners, educate before
@@ -537,13 +569,14 @@ Nebius is always faked; real PostgreSQL via `TEST_DATABASE_URL` where the databa
   override flag is arbitrary. Assert: personal and no override means no capture row, no `capture_photos` row, counter
   +1, and the response contains none of the note, the description or a path; every kept capture has exactly one photo row that
   `get` returns; a failing commit leaves neither capture nor photo row.
-- **K2 License line.** For any texts per language, any rule data (valid, invalid, absent, other state) and any claims: the report is
-  compliant only if every language's text contains the exact line and the rule data is valid; `approve_post` refuses every
+- **K2 License line.** For any texts per language, any rule data (valid, invalid, absent, other state), any claims and both
+  settings of `license_line` (default, `on`, `off`): with the line required the report is compliant only if every language's
+  text contains the exact line and the rule data is valid; with the line off no line is required whatever the rule data holds; `approve_post` refuses every
   non-compliant post; an edit that removes the line re-blocks.
 - **K3 Caption length.** For any texts and networks: compliant only if `len(compose_caption(...)) <= max_length`; the failed check's
   `parts` equal each text's length; a single-language post gives the old result.
 - **K4 Numbers in both languages.** For any claims (photo, research, unverified, search query), any two texts: every written number of
-  the Caption outside a Required_Line has all its digit runs covered by a retained verified claim, or the post is non-compliant;
+  the Caption outside a Required_Line and outside an exact occurrence of a stored business fact has all its digit runs covered by a retained verified claim, or the post is non-compliant;
   every retained claim cites a capture of the same business; reported numbers appear verbatim in the Caption; `1,200` matches
   `1.200`; the License_Line digits never fail the check.
 - **K5 Description honesty.** For any note, trade terms and fake vision output: the stored description has no digit run absent from

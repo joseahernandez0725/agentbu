@@ -23,6 +23,14 @@ def written_numbers(text: str) -> list[str]:
     return list(dict.fromkeys(_WRITTEN_RE.findall(text)))
 
 
+def _remove_exact(text: str, fact: str) -> str:
+    """Replace each exact occurrence of ``fact`` with a space. An occurrence that touches a digit on a side
+    where the fact itself starts or ends with a digit is part of a longer number, so it stays and is checked."""
+    if not fact:
+        return text
+    before = r"(?<!\d)" if fact[0].isdigit() else ""
+    after = r"(?!\d)" if fact[-1].isdigit() else ""
+    return re.sub(before + re.escape(fact) + after, " ", text)
 def _runs(written: str) -> list[str]:
     return _DIGITS_RE.findall(written)
 
@@ -33,7 +41,9 @@ class NumberCoverageCheck:
     A claim whose capture is unverified (no source link) does not cover anything: a
     model answering from memory must not be able to put an unchecked number on a post
     (capture spec, Requirement 11). Each Required_Line of the context (for example a license line) is
-    removed from the post before scanning, because its digits are the business's own data, not a claim.
+    removed from the post before scanning, because its digits are the business's own data, not a claim. The
+    same goes for an exact occurrence of a stored business fact (phone, website, email); any other number
+    needs a verified claim.
     Pure, no I/O.
     """
 
@@ -56,6 +66,8 @@ class NumberCoverageCheck:
         if context is not None:
             for line in context.required_lines:
                 text = text.replace(line, " ")
+            for fact in context.business_facts:
+                text = _remove_exact(text, fact)
         uncovered = [n for n in written_numbers(text) if not all(r in covered for r in _runs(n))]
         if not uncovered:
             return CheckResult(self.slug, passed=True)

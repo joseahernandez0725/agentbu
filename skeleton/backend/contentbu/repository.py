@@ -80,6 +80,8 @@ class BusinessProfileInput:
     timezone: str = DEFAULT_TIMEZONE
     rule_data: Mapping[str, str] = field(default_factory=dict)
     owner_language: str = "en"
+    business_facts: Mapping[str, str] = field(default_factory=dict)
+    default_languages: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -212,6 +214,8 @@ class MemoryRepository:
             prof.timezone = profile.timezone
             prof.rule_data = dict(profile.rule_data)
             prof.owner_language = profile.owner_language
+            prof.business_facts = dict(profile.business_facts)
+            prof.default_languages = list(profile.default_languages)
             await self._session.commit()
         except Exception:
             await self._session.rollback()
@@ -245,6 +249,8 @@ class MemoryRepository:
             prof.timezone = profile.timezone
             prof.rule_data = dict(profile.rule_data)
             prof.owner_language = profile.owner_language
+            prof.business_facts = dict(profile.business_facts)
+            prof.default_languages = list(profile.default_languages)
             await self._session.commit()
         except Exception:
             await self._session.rollback()

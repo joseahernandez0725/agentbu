@@ -248,6 +248,7 @@ def test_every_construction_prompt_renders_with_strict_undefined():
         languages=["en", "es"],
         required_lines=["CSLB Lic. #0000000"],
         owner_language="es",
+        business_facts={},
     )
     assert "CSLB Lic. #0000000" in generation and "[es]" in generation and "Buenas." in generation
     review = pack.review_prompt.render(post_text="Hi.", advisory_rules=pack.advisory_rules, owner_language="es")

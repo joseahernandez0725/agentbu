@@ -72,8 +72,9 @@ async def add_sources(
     trust = await repo.get_capture_trust(business_id)
     trust[capture_id] = CaptureTrust(verified=verified, search_query=trust[capture_id].search_query)
     updates: list[PostComplianceUpdate] = []
-    rule_data = dict((await repo.get_profile(business_id)).rule_data)
-    languages = pack_languages(pack)
+    profile = await repo.get_profile(business_id)
+    rule_data = dict(profile.rule_data)
+    facts = tuple(dict(profile.business_facts).values())
     for post in await repo.list_posts_citing_capture(business_id, capture_id, RECHECKED_STATUSES):
         try:
             network = pack.network(post.network)
@@ -87,9 +88,9 @@ async def add_sources(
             )
             for c in post.claims
         ]
-        stored = {t["language"]: t["text"] for t in post.texts} or {languages[0]: post.post_text}
-        texts = {lang: stored.get(lang, "") for lang in languages}
-        report = run_post_checks(pack, rule_data, texts, claims, network)
+        # The post's own languages, in its order (an older post has one text).
+        texts = {t["language"]: t["text"] for t in post.texts} or {pack_languages(pack)[0]: post.post_text}
+        report = run_post_checks(pack, rule_data, texts, claims, network, facts)
         updates.append(
             PostComplianceUpdate(
                 post_id=post.id,

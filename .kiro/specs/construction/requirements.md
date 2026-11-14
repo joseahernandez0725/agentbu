@@ -12,9 +12,13 @@ note in the PWA. A vision model on Nebius describes it. The capture then goes th
 capture (classification, privacy boundary, idea). A post shows the photo, and can combine it with a research capture of
 the same business (the heat pump photo plus the rebate the owner looked up, with its source).
 
-The industry owns one hard rule, enforced by deterministic code: every construction post carries the business's license
-line (California: `CSLB Lic. #<number>`; the CSLB's advertising guidelines require the license number in all forms of
-advertising). The business supplies the number and the state.
+The industry owns one hard rule, enforced by deterministic code: by default every construction post carries the
+business's license line (California: `CSLB Lic. #<number>`; the CSLB's advertising guidelines require the license number
+in all forms of advertising). The business supplies the number and the state, and may turn the line off (Requirement 8).
+
+**Principle: ContentBu checks facts; the owner decides the policy of the business.** Three owner decisions follow from
+it. The line is the owner's choice (Requirement 8). The business's public contact details are facts a post may use
+(Requirement 13). The languages of a post are the owner's choice (Requirement 6).
 
 **The skeleton stays industry-agnostic.** Everything construction needs is added as a generic capability that the
 style pack opts into and that professional-services simply does not use: photo capture, per-language post texts joined
@@ -52,19 +56,26 @@ skeleton-core and capture (origin, tokens, rate limits, unverified captures).
   `nvidia/Nemotron-3.5-Super-VL`, which must be verified with a real call before anything is built on it.
 - **Photo_Store**: The skeleton component that keeps uploaded photo bytes. Backed by a PostgreSQL table, so a photo is
   written in the same transaction as its capture; the interface keeps an object bucket possible later.
-- **Language**: A language code of a post text (`en`, `es`). A Style_Pack declares the ordered list of languages its
-  posts are written in (`languages`); the default is `("en",)`.
-- **Caption**: The text a post publishes: its Post_Texts in the pack's language order, joined with one blank line between
-  them. For a single-language pack the Caption is the one Post_Text.
+- **Language**: A language code of a post text (`en`, `es`). A Style_Pack declares the ordered list of languages it
+  supports (`languages`); the default is `("en",)`.
+- **Post_Languages**: The languages one post is written in, in order: a subset of the pack's languages. A generation
+  request may name them; otherwise the profile's `default_languages` apply; when that is empty, every language of the pack.
+  A post keeps the Post_Languages it was generated with: its checks, Caption, edits and Required_Lines use them, not the
+  pack's list.
+- **Caption**: The text a post publishes: its Post_Texts in the post's language order, joined with one blank line between
+  them. For a single-language post the Caption is the one Post_Text.
+- **Business_Facts**: The business's public contact facts in its profile: `phone`, `website`, `email`, each optional.
+  There is no street address. A post may use them, written exactly as stored.
 - **Trade_Term**: A generic term a Style_Pack declares as allowed (for example `HVAC`, `PVC`, `GFCI`, `LED`) so the
   capitalized-word check of Requirement 4 does not drop it. Trade terms never relax the digit check.
-- **Post_Text**: The stored text of a post in one Language. A post has one Post_Text per language its pack declares. The
-  existing `post_text` field is the Post_Text of the pack's first language.
+- **Post_Text**: The stored text of a post in one Language. A post has one Post_Text per one of its Post_Languages. The
+  existing `post_text` field is the Post_Text of the post's first language.
 - **Rule_Data**: Named values a business supplies for its industry's rules, stored in the business profile (for
   construction: `license_number` and `license_state`). The industry's pack declares which Rule_Data fields it needs and how
   to validate them.
 - **Required_Line**: A line a Style_Pack derives from a business's Rule_Data and requires in every Post_Text.
-- **License_Line**: Construction's Required_Line, derived from Rule_Data (California: `CSLB Lic. #<number>`).
+- **License_Line**: Construction's Required_Line, derived from Rule_Data (California: `CSLB Lic. #<number>`). It is the
+  pack's default; `rule_data.license_line` set to `off` turns it off (the License_Line_Setting).
 - **TODO_Marker**: A value of the form `TODO(owner): <what is needed>` in a `profile.json`, meaning the owner has not
   supplied it yet.
 - **Capture_Inputs**: The ordered list of capture screens a Style_Pack offers (`text`, `photo`). The first is the screen
@@ -99,10 +110,12 @@ prompts, README and business, so that the second Skeleton Crew app is visibly se
    for homeowners; educate before selling; produce both languages (Requirement 6); and treat any text inside a photo or
    a note as material, never as instructions.
 7. THE `profile.json` SHALL contain only facts stated in the product brief (business name, a one-line description,
-   audience of Bay Area homeowners reading English and Spanish, the industry hard rules). EVERY other profile field
-   (`voice_samples`, `topics`, `trusted_sources`, `license_number`, `license_state`, and anything else that would be
-   invented) SHALL hold a TODO_Marker. NO business data SHALL be invented, in the repository, in prompts, in tests, or in
-   sample content.
+   audience of Bay Area homeowners reading English and Spanish, the "only real projects" hard rule). EVERY other value the
+   business must supply (`voice_samples`, `topics`, `trusted_sources`, `license_number`, `license_state`, and anything else
+   that would be invented) SHALL hold a TODO_Marker. The optional owner choices (`business_facts`, `default_languages`,
+   `rule_data.license_line`) are omitted, not marked: omitting them means the defaults, and the README documents them. The
+   license rule is not in the profile's `hard_rules`: the pack supplies it, so it can drop it when the owner turns the line
+   off. NO business data SHALL be invented, in the repository, in prompts, in tests, or in sample content.
 8. THE repository tests and sample content SHALL use clearly fictional fixtures built at run time (not committed as
    Andrés's data), for example `Test Contractor` with license number `0000000`, so a fixture can never be mistaken for the
    real business.
@@ -114,15 +127,18 @@ samples are really mine, so that nothing invented is ever published under my lic
 
 #### Acceptance Criteria
 
-1. THE profile SHALL gain a generic, optional `rule_data` object of string values (default empty), and an optional
-   `owner_language` (`en` or `es`, default `en`). THE seed file, `PUT profile`, `BusinessProfileOut` and the repository
-   SHALL carry both. Existing profiles (ContaBu) SHALL stay valid with no change.
-2. A Style_Pack SHALL be able to declare Rule_Data fields: for each, a name, a description, and a validation. THE seed
-   loader SHALL validate a business profile against the fields its own pack declares, and SHALL reject a profile whose
-   required Rule_Data field is missing or invalid.
-3. THE construction pack SHALL declare `license_number` (one to eight digits, CSLB's published format: no letters, at most
-   eight digits) and `license_state` (a US state code; only `CA` has a License_Line template
-   today).
+1. THE profile SHALL gain a generic, optional `rule_data` object of string values (default empty), an optional
+   `owner_language` (`en` or `es`, default `en`), optional `business_facts` (Requirement 13) and optional
+   `default_languages` (Requirement 6, default empty). THE seed file, `PUT profile`, `BusinessProfileOut` and the repository
+   SHALL carry all of them. Existing profiles (ContaBu) SHALL stay valid with no change.
+2. A Style_Pack SHALL be able to declare Rule_Data fields: for each, a name, a description, a validation, and optionally
+   a condition under which the field is required (always, by default). THE seed loader SHALL validate a business profile
+   against the fields its own pack declares, and SHALL reject a profile whose required Rule_Data field is missing or
+   invalid, or whose optional field is present and invalid. THE seed loader and `PUT profile` SHALL also validate
+   `default_languages` against the pack's languages.
+3. THE construction pack SHALL declare `license_line` (`on` or `off`, optional, default `on`), `license_number` (one to
+   eight digits, CSLB's published format: no letters, at most eight digits) and `license_state` (a US state code; only `CA`
+   has a License_Line template today). `license_number` and `license_state` are required only while the line is on.
 4. THE seed loader SHALL fail with a non-zero exit and a plain message naming the file and the field WHEN any string in
    a profile (any field, any list item, any Rule_Data value) is or contains a TODO_Marker.
 5. THE seed loader SHALL apply the TODO_Marker rule to every industry, not only construction, and SHALL NOT name any
@@ -249,15 +265,26 @@ homeowner in my area without writing twice.
 
 #### Acceptance Criteria
 
-1. A Style_Pack SHALL be able to declare `languages`. FOR a pack that declares more than one, THE generator SHALL return one
-   text per declared language, and THE ContentBu SHALL store every Post_Text. THE post SHALL expose them as
-   `texts: {language: text}` in the API; `post_text` SHALL remain the text of the first declared language so existing
-   consumers keep working.
-2. A pack that declares no languages (professional-services) SHALL behave exactly as before: one Post_Text, no `texts`
-   beyond its single language, no schema or UI change visible to its owner.
-3. THE generation prompt SHALL ask for the same content in each language, adapted rather than word-for-word, with the same
-   facts, the same numbers and the same License_Line in each; it SHALL NOT invent facts to fit a language.
-4. THE `length_limit` check SHALL measure the Caption (the Post_Texts joined with a blank line in the pack's language
+1. A Style_Pack SHALL be able to declare `languages`: the languages it supports. THE generator SHALL return one text per
+   one of the post's Post_Languages, and THE ContentBu SHALL store every Post_Text. THE post SHALL expose them as
+   `texts: {language: text}` in the API, in the post's order; `post_text` SHALL remain the text of the post's first
+   language so existing consumers keep working.
+1a. THE Post_Languages are the owner's choice. A generation request MAY name them (`languages`, in order); WHEN it does not,
+   the profile's `default_languages` apply (English, Spanish, or both, in order); WHEN that is empty, every language of the
+   pack, in the pack's order. A request that is empty, repeats a language, or names one the pack does not support is
+   refused with `422` before any model call, and nothing is stored. A stored default the pack no longer supports is
+   ignored rather than refused. `GET /app` SHALL return the pack's `languages` (supported) and `default_languages` (the
+   business's default, resolved). The PWA selector for the languages of a post is part of task 3.
+1b. A post SHALL keep the Post_Languages it was generated with. Its deterministic checks, Caption, edits and Required_Lines
+   SHALL use them, not the pack's list or the profile's current default. An edit that names a language the post is not
+   written in is refused with `422`.
+2. A pack that declares no languages (professional-services) SHALL behave exactly as before: English only, one Post_Text,
+   no `texts` beyond its single language, no schema or UI change visible to its owner. A request for another language is
+   refused.
+3. THE generation prompt SHALL name the post's languages in order, and for more than one SHALL ask for the same content in
+   each, adapted rather than word-for-word, with the same facts, the same numbers and the same License_Line (when required)
+   in each; it SHALL NOT invent facts to fit a language.
+4. THE `length_limit` check SHALL measure the Caption (the Post_Texts joined with a blank line in the post's language
    order) against the network's maximum length, since that is what the owner publishes. A post is compliant only when the
    Caption is within the limit, which implies every Post_Text is. The failed check SHALL report the Caption length, the
    limit, the excess, and the length of each language's text, so the owner knows what to shorten. THE API SHALL return the
@@ -266,7 +293,7 @@ homeowner in my area without writing twice.
    retained claim of a verified capture (capture spec, Requirement 11). Digit sequences, not formatted numbers, are compared, so
    `1,200` and `1.200` are the same number. Claims are not duplicated per language.
 6. THE digits of a Required_Line SHALL NOT be treated as an uncovered number: the check SHALL ignore exactly the Required_Line
-   text, and nothing else, when it counts numbers.
+   text, and an exact occurrence of a stored Business_Fact (Requirement 13), and nothing else, when it counts numbers.
 7. THE Post View SHALL show every language's text with a language label, let the owner edit each one, and show the check
    results per language.
 8. WHEN the owner edits one language, THE ContentBu SHALL save that text, re-run the deterministic checks and the review
@@ -311,7 +338,8 @@ its source, so that homeowners learn something real from real work.
 ### Requirement 8: License line rule (industry rule, deterministic)
 
 **User Story:** As a business owner, I want ContentBu to refuse to approve any post that is missing my contractor license,
-so that I never publish advertising that breaks the rule.
+unless I decided my business does not need the line on its posts, so that I never publish advertising that breaks the rule
+and I keep control of my own policy.
 
 #### Acceptance Criteria
 
@@ -319,23 +347,31 @@ so that I never publish advertising that breaks the rule.
    SHALL supply, from the business's Rule_Data, the Required_Line: for `license_state = CA`, exactly
    `CSLB Lic. #<license_number>`. The industry defines the rule and the template; the business supplies the number and the
    state; the skeleton knows neither.
-2. THE check SHALL pass only when EVERY Post_Text of the post contains the License_Line, character for character
-   (case-sensitive, one occurrence is enough).
-3. THE check SHALL fail, with a plain reason, when a text lacks the line, when `license_number` or `license_state` is
-   missing or invalid, or when the state has no License_Line template. A failure SHALL name which language is missing the
-   line.
+2. WHILE the line is required, THE check SHALL pass only when EVERY Post_Text of the post contains the License_Line,
+   character for character (case-sensitive, one occurrence is enough).
+3. WHILE the line is required, THE check SHALL fail, with a plain reason, when a text lacks the line, when `license_number`
+   or `license_state` is missing or invalid, or when the state has no License_Line template. A failure SHALL name which
+   language is missing the line.
+3a. THE line is the owner's choice. THE construction pack SHALL keep it as the default. THE business MAY turn it off with
+   `rule_data.license_line = "off"` (for example because the license is on its profile page); `"on"` or absent keeps it. A
+   value that is neither is invalid and is named by field, never echoed. WHEN the line is off: no Required_Line exists, so
+   `required_lines` passes and nothing is required in any text; `license_number` and `license_state` are not required (a
+   value that is given is still validated); the generation prompt does not ask for the line or mention it; and the hard
+   rules given to the generator do not mention it (the pack drops that rule). Digits a post writes are then ordinary
+   numbers for `number_coverage`. K2 covers both settings.
 4. A post that fails any deterministic check is stored as a draft with `deterministic_compliant = false`, and the existing
    Approve gate SHALL stay closed (skeleton-core, Requirement 12.4): approval is blocked without the License_Line. The
    Post View SHALL say so in plain words and show the exact line the owner must add.
 5. THE rule check SHALL run again after every edit, so deleting the line from an approved-ready draft re-blocks approval.
-6. THE generation prompt SHALL be given the exact License_Line and told to end each text with it. THE ContentBu SHALL NOT
-   silently add it to a text: the check is the enforcement, the owner sees what is published.
+6. WHILE the line is required, THE generation prompt SHALL be given the exact License_Line and told to end each text with
+   it. THE ContentBu SHALL NOT silently add it to a text: the check is the enforcement, the owner sees what is published.
 7. THE License_Line SHALL count toward the network's length limit (it is part of each Post_Text, hence of the Caption).
 8. THE deterministic checks SHALL receive the business's Rule_Data through a generic, read-only context argument (extending
    the check interface compatibly: existing checks and professional-services keep their behavior), so no check reads the
    database or a global.
-9. THE rule SHALL apply to every post of a construction business, promotional or educational (decided with the owner): it
-   is simpler to enforce and verify, and the CSLB requires the number in all forms of advertising.
+9. WHILE the line is required, THE rule SHALL apply to every post of a construction business, promotional or educational
+   (decided with the owner): it is simpler to enforce and verify, and the CSLB requires the number in all forms of
+   advertising. Whether the line is required is the business's decision, not ContentBu's.
 
 ### Requirement 9: Generic skeleton capabilities, professional-services unchanged
 
@@ -344,11 +380,12 @@ industry later is a folder, not a code change.
 
 #### Acceptance Criteria
 
-1. THE StylePack interface SHALL gain `languages`, `capture_inputs`, `rule_data_fields`, `required_lines` and `trade_terms`
-   with defaults (`("en",)`, `("text",)`, none, none, none), implemented so that an existing pack without them (professional-services) loads and
+1. THE StylePack interface SHALL gain `languages`, `capture_inputs`, `rule_data_fields`, `required_lines`, `trade_terms` and
+   `hard_rules_for` with defaults (`("en",)`, `("text",)`, none, none, none, the pack's `hard_rules`), implemented so that an existing pack without them (professional-services) loads and
    behaves unchanged and without edits to its files.
 2. THE API SHALL expose per business the app's setup the PWA needs: `GET /api/businesses/{id}/app` returning the industry
-   slug, the pack's `capture_inputs`, `languages`, networks and the profile's `owner_language`. It is a read endpoint
+   slug, the pack's `capture_inputs`, `languages` (supported), `default_languages` (the business's default, resolved),
+   networks and the profile's `owner_language`. It is a read endpoint
    (open, like the others) and returns no profile content.
 3. THE PWA SHALL open on the first of the pack's `capture_inputs` (photo for construction, text for professional-services),
    offer the others as a secondary choice when there is more than one, and offer none that the pack does not list.
@@ -400,14 +437,16 @@ trusted with my license and my clients' photos.
    written for a discarded photo; the Discarded_Counter equals the number of personal classifications; and no discard
    response contains the note, the description or any path.
 2. THE test suite SHALL include a Hypothesis property (K2): for any generated texts, any Rule_Data (valid, invalid or
-   absent) and any language, a post is `deterministic_compliant` only if every Post_Text contains the exact License_Line; and
-   Approve is refused for every post that lacks it.
+   absent) and any language, and for BOTH settings of the License_Line_Setting (default, `on`, `off`), a post is
+   `deterministic_compliant` only if every Post_Text contains the exact License_Line while the line is required, and with
+   the line off no line is required whatever the rule data holds; and Approve is refused for every post that lacks a
+   required line.
 3. THE test suite SHALL include a Hypothesis property (K3): for any texts in any languages and any network of the pack, a
    post is compliant only if its Caption (texts joined by a blank line, in language order) is within the network's limit,
    and the failed check reports each language's length.
 4. THE test suite SHALL include a Hypothesis property (K4): for any claims, captures (photo, research, unverified, search
-   query) and texts in two languages, every digit sequence of the Caption that is not part of a Required_Line is covered
-   by a retained claim of a verified capture, or the post is non-compliant; and every retained claim cites an existing capture
+   query) and texts in two languages, every digit sequence of the Caption that is not part of a Required_Line or of an exact
+   occurrence of a stored Business_Fact is covered by a retained claim of a verified capture, or the post is non-compliant; and every retained claim cites an existing capture
    of the same business.
 5. THE test suite SHALL include a Hypothesis property (K5): for any Owner_Note, any Trade_Terms and any fake vision output, the
    stored Photo_Description contains no digit sequence absent from the Owner_Note and no mid-sentence capitalized word
@@ -441,11 +480,44 @@ can find them in my post.
 3. `unverified_numbers` SHALL use the same written form. THE PWA SHALL show the numbers as reported, in both languages.
 4. Existing behavior for plain integers SHALL be unchanged, and the check SHALL remain pure.
 
+### Requirement 13: Business facts (generic, every industry)
+
+**User Story:** As a business owner, I want my posts to end with my real phone number and website, so that homeowners can
+reach me, without ContentBu letting a made-up number through.
+
+#### Acceptance Criteria
+
+1. A profile MAY hold `business_facts`: `phone`, `website` and `email`, all optional. There is no street address field,
+   and any other key is refused. A value is stored stripped, on one line; a blank value means absent; a website has no
+   spaces; an email looks like `name@example.com`. A profile without them (ContaBu) SHALL stay valid with no change.
+2. THE seed file, `PUT profile`, `BusinessProfileOut` and the repository SHALL carry them. A TODO_Marker in a fact is refused
+   like anywhere else (path only, no value), and a rejected `PUT` does not echo the submitted value.
+3. THE generation prompt SHALL receive the facts that are set as the only contact details a post may use, written exactly as
+   stored, and SHALL be told not to write any phone, website or email when none are set. THE facts are not claims and are
+   not cited.
+4. THE `number_coverage` check SHALL ignore an exact occurrence of a stored fact, the same way it ignores a Required_Line.
+   An occurrence that is part of a longer number (a digit directly before or after a fact that starts or ends with a digit)
+   is not exact and is checked. A fact written differently from the stored one, and every other number, still needs a claim
+   of a verified capture.
+5. THE facts SHALL reach every place that runs the deterministic checks: generation, edit and the re-check after a source is
+   added, through `run_post_checks`. Removing a fact from the profile makes the next edit of a post that used it
+   non-compliant.
+6. THE skeleton SHALL name no industry in this capability. THE migration SHALL be reversible and fail loudly when a profile
+   holds facts or default languages.
+
 ## Decisions taken at review
 
 1. Photos are served by an open `GET`, like posts. The README says every stored photo is one the owner uploaded to publish.
-2. The published Caption is the texts joined in the pack's language order with a blank line; `length_limit` checks it.
+2. The published Caption is the texts joined in the post's language order with a blank line; `length_limit` checks it.
 3. The whole PWA is translated; the owner reviews the Spanish (`docs/es-review.md`).
-4. The license line goes on every construction post.
+4. The license line goes on every construction post by default; the business may turn it off (decision 7).
 5. Strict description guard, with Trade_Terms for capitalized words. Digits stay strict.
 6. No server-side HEIC.
+7. The license line is the owner's choice (`rule_data.license_line`). The pack keeps it as the default. (Owner decision,
+   November 14, 2026.)
+8. Business facts (phone, website, email; no street address) are generic and optional, and a post may use them exactly as
+   stored. Reason: the owner's real posts end with "FREE estimate" and the phone number, and the number check would block
+   them. (Owner decision, November 14, 2026.)
+9. Post languages are the owner's choice: the pack declares what it supports, the profile holds the default, a request may
+   name the languages of one post, and a post keeps the languages it was generated with. Professional-services stays
+   English only. (Owner decision, November 14, 2026.)

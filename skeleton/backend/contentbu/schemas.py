@@ -12,6 +12,7 @@ All schemas share :class:`ApiModel`, which pins a single snake_case
 from __future__ import annotations
 
 import datetime as dt
+import re
 from decimal import Decimal
 from typing import Any, Literal, Self
 from uuid import UUID
@@ -66,6 +67,56 @@ class BusinessOut(ApiModel):
     created_at: dt.datetime
 
 
+_EMAIL_RE = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+
+
+class BusinessFacts(ApiModel):
+    """The business's public contact facts. All optional, and there is deliberately no street address.
+
+    A fact is stored stripped and is the only form of that contact detail a post may use. A blank value
+    counts as absent. An unknown key (for example ``address``) is refused.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    phone: str | None = Field(default=None, max_length=40)
+    website: str | None = Field(default=None, max_length=200)
+    email: str | None = Field(default=None, max_length=200)
+
+    @field_validator("phone", "website", "email", mode="before")
+    @classmethod
+    def _strip(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            value = value.strip()
+            return value or None
+        return value
+
+    @field_validator("phone", "website", "email")
+    @classmethod
+    def _single_line(cls, value: str | None) -> str | None:
+        if value is not None and any(ch in value for ch in "\r\n\t"):
+            raise ValueError("must be on one line")
+        return value
+
+    @field_validator("website")
+    @classmethod
+    def _website_has_no_spaces(cls, value: str | None) -> str | None:
+        if value is not None and any(ch.isspace() for ch in value):
+            raise ValueError("must not contain spaces")
+        return value
+
+    @field_validator("email")
+    @classmethod
+    def _email_shape(cls, value: str | None) -> str | None:
+        if value is not None and not _EMAIL_RE.fullmatch(value):
+            raise ValueError("must look like name@example.com")
+        return value
+
+    def as_dict(self) -> dict[str, str]:
+        """The facts that are set, in a fixed order (phone, website, email)."""
+        return {k: v for k in ("phone", "website", "email") if (v := getattr(self, k))}
+
+
 class ProfileFields(ApiModel):
     """Reusable profile field shapes (shared with the future seed-file schema)."""
 
@@ -83,6 +134,11 @@ class ProfileFields(ApiModel):
     rule_data: dict[str, str] = Field(default_factory=dict)
     # Language of the owner's UI and of the advice written for the owner.
     owner_language: OwnerLanguage = "en"
+    # Public contact facts a post may use, exactly as stored (phone, website, email; no street address).
+    business_facts: BusinessFacts = Field(default_factory=BusinessFacts)
+    # The languages new posts are written in unless a request names others, in order. Empty means every
+    # language the style pack supports.
+    default_languages: list[str] = Field(default_factory=list, max_length=8)
 
     @field_validator("timezone")
     @classmethod
@@ -300,13 +356,17 @@ class AppSetupOut(ApiModel):
 
     industry: str
     capture_inputs: list[str]
+    # Languages the pack supports, and the business's default for a new post (always a subset, in order).
     languages: list[str]
+    default_languages: list[str]
     owner_language: OwnerLanguage
     networks: list[NetworkOut]
 
 
 class GeneratePostIn(ApiModel):
     network: str = Field(min_length=1)
+    # Languages for this post, in order. Absent: the business's default applies.
+    languages: list[str] | None = Field(default=None, max_length=8)
 
 
 class EditPostIn(ApiModel):

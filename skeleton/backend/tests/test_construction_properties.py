@@ -69,8 +69,20 @@ def _failed_slugs(report) -> list[str]:
     bodies=st.fixed_dictionaries({lang: _LETTERS for lang in LANGS}),
     include=st.fixed_dictionaries({lang: st.sampled_from(["exact", "absent", "lowercase"]) for lang in LANGS}),
     network=_NETWORK,
+    # The owner's choice: not set (the default, on), explicitly on, or off.
+    setting=st.sampled_from([None, "on", "off"]),
 )
-def test_k2_post_is_compliant_only_with_the_exact_line_in_every_language(rule_data, bodies, include, network):
+def test_k2_post_is_compliant_only_with_the_exact_line_in_every_language(
+    rule_data, bodies, include, network, setting
+):
+    rule_data = {**rule_data, **({"license_line": setting} if setting else {})}
+    if setting == "off":
+        # Nothing is required, so whatever the rule data holds, no line is asked for and none is checked.
+        texts = {lang: bodies[lang] for lang in LANGS}
+        report = run_post_checks(PACK, rule_data, texts, [], network)
+        assert report.compliant, report.failures
+        assert "required_lines" not in _failed_slugs(report)
+        return
     line = _line(rule_data)
     texts = {}
     for lang in LANGS:

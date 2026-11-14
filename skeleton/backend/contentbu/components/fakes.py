@@ -127,6 +127,8 @@ class GenerateCall:
     memory: GenerationMemory
     network: Network
     style_pack: StylePack
+    # The languages the post was requested in (``None`` when the caller named none).
+    languages: tuple[str, ...] | None = None
 
 
 class FakeGenerator(_Scripted):
@@ -169,8 +171,15 @@ class FakeGenerator(_Scripted):
         memory: GenerationMemory,
         network: Network,
         style_pack: StylePack,
+        *,
+        languages: Sequence[str] | None = None,
     ) -> RawPost:
-        self.calls.append(GenerateCall(idea, captures, profile, memory, network, style_pack))
+        self.calls.append(
+            GenerateCall(
+                idea, captures, profile, memory, network, style_pack,
+                tuple(languages) if languages is not None else None,
+            )
+        )
         return self._next(
             idea=idea,
             captures=captures,

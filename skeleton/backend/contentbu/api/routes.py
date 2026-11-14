@@ -15,7 +15,7 @@ from fastapi.exceptions import RequestValidationError
 from contentbu.api.deps import PipelineDep, RepoDep, StylePackDep
 from contentbu.auth.deps import PWA_AUTH, PWA_CAPTURE_LIMIT, PWA_GENERATION_LIMIT
 from contentbu.origin import CaptureOrigin, SourceLink
-from contentbu.profile_rules import find_todo_markers, validate_rule_data
+from contentbu.profile_rules import find_todo_markers, validate_default_languages, validate_rule_data
 from contentbu.repository import BusinessProfileInput
 from contentbu.schemas import (
     AddSourcesIn,
@@ -38,7 +38,7 @@ from contentbu.schemas import (
     PostStatus,
     UpdateProfileIn,
 )
-from contentbu.style.capabilities import pack_capture_inputs, pack_languages
+from contentbu.style.capabilities import pack_capture_inputs, pack_languages, resolve_post_languages
 from contentbu.services import (
     CaptureDeps,
     EditDeps,
@@ -85,6 +85,8 @@ async def put_profile(
         problems.append({"loc": ["body", *re.split(r"[.\[\]]+", path.rstrip("]"))], "msg": "replace the placeholder with a real value"})
     for issue in validate_rule_data(style_pack, body.rule_data):
         problems.append({"loc": ["body", "rule_data", issue.field], "msg": issue.message})
+    for issue in validate_default_languages(style_pack, body.default_languages):
+        problems.append({"loc": ["body", issue.field], "msg": issue.message})
     if problems:
         raise RequestValidationError(problems)
     saved = await repo.update_profile(
@@ -100,6 +102,8 @@ async def put_profile(
             timezone=body.timezone,
             rule_data=dict(body.rule_data),
             owner_language=body.owner_language,
+            business_facts=body.business_facts.as_dict(),
+            default_languages=tuple(body.default_languages),
         ),
     )
     return BusinessProfileOut.model_validate(saved)
@@ -118,6 +122,7 @@ async def get_app_setup(
         industry=style_pack.slug,
         capture_inputs=list(pack_capture_inputs(style_pack)),
         languages=list(pack_languages(style_pack)),
+        default_languages=list(resolve_post_languages(style_pack, None, profile.default_languages)),
         owner_language=profile.owner_language,
         networks=[
             NetworkOut(slug=n.slug, display_name=n.display_name, max_length=n.max_length)
@@ -244,6 +249,7 @@ async def generate(
         business_id,
         idea_id,
         body.network,
+        body.languages,
     )
     return GeneratedPostOut(
         **result.post.model_dump(),

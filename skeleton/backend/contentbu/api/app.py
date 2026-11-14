@@ -49,6 +49,7 @@ from contentbu.services import (
     UnknownLanguageError,
     UnknownNetworkError,
 )
+from contentbu.style.capabilities import InvalidLanguagesError
 from contentbu.style.loader import UnknownStylePackError
 
 NEBIUS_FAILURE_MESSAGE = "Content generation failed. Please try again."
@@ -170,6 +171,10 @@ def create_app(
 
     @app.exception_handler(UnknownLanguageError)
     async def _bad_language(_: Request, exc: UnknownLanguageError) -> JSONResponse:
+        return _json(422, detail=str(exc), code="validation")
+
+    @app.exception_handler(InvalidLanguagesError)
+    async def _bad_languages(_: Request, exc: InvalidLanguagesError) -> JSONResponse:
         return _json(422, detail=str(exc), code="validation")
 
     @app.exception_handler(EmptyPostTextError)

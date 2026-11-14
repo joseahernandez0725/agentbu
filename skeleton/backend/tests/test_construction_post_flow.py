@@ -280,6 +280,7 @@ async def test_app_setup_endpoint_for_both_industries(session_factory, env):
             "industry": "construction",
             "capture_inputs": ["photo", "text"],
             "languages": ["en", "es"],
+            "default_languages": ["en", "es"],  # the business names none: everything the pack supports
             "owner_language": "es",
             "networks": [
                 {"slug": "instagram", "display_name": "Instagram", "max_length": 2200},
@@ -303,6 +304,7 @@ async def test_app_setup_for_professional_services_lists_only_text(session_facto
             body = (await client.get(f"/api/businesses/{bid}/app")).json()
         assert body["industry"] == "professional-services"
         assert body["capture_inputs"] == ["text"] and body["languages"] == ["en"] and body["owner_language"] == "en"
+        assert body["default_languages"] == ["en"]
     finally:
         await _wipe(session_factory, bid)
 
@@ -444,6 +446,257 @@ async def test_migration_0004_keeps_existing_rows_valid_and_downgrade_fails_loud
         async with session_factory() as s:
             assert await s.scalar(text("SELECT count(*) FROM information_schema.columns WHERE table_name = 'content_posts' AND column_name = 'texts'")) == 1
             await s.execute(text("UPDATE content_posts SET texts = '[{\"language\":\"en\",\"text\":\"a\"}]' WHERE id = :p"), {"p": pid})
+            await s.commit()
+        await engine.dispose()
+    finally:
+        _alembic("upgrade", "head")
+        await engine.dispose()
+        async with session_factory() as s:
+            await s.execute(text("DELETE FROM businesses WHERE id = :b"), {"b": bid})
+            await s.commit()
+        await engine.dispose()
+
+
+# -- owner decisions: post languages, the optional license line, business facts ------------------------------
+from contentbu.services import add_sources  # noqa: E402
+from contentbu.style.capabilities import InvalidLanguagesError  # noqa: E402
+
+PHONE = "(555) 010-0199"
+
+
+def _profile(**overrides) -> BusinessProfileInput:
+    base = {"name": "Test Contractor", "rule_data": RULE_DATA, "owner_language": "es"}
+    base.update(overrides)
+    return BusinessProfileInput(**base)
+
+
+async def _generate_in(repo, bid, idea_id, generator, languages=None, network="instagram"):
+    return await generate_content(
+        GenerationDeps(repo, generator, FakeLLMReviewer(), PACK), bid, idea_id, network, languages
+    )
+
+
+async def test_a_request_names_the_languages_of_one_post(env):
+    repo, bid, cap_id, idea_id = env
+    gen = _generator(cap_id)
+    post = (await _generate_in(repo, bid, idea_id, gen, ["es"])).post
+    assert gen.calls[0].languages == ("es",)
+    assert post.texts == {"es": ES} and post.post_text == ES and post.caption == ES
+    assert post.deterministic_compliant, post.non_compliance_reason
+    assert [t["language"] for t in (await repo.get_post(bid, post.id)).texts] == ["es"]
+
+
+async def test_the_request_order_is_the_caption_order(env):
+    repo, bid, cap_id, idea_id = env
+    post = (await _generate_in(repo, bid, idea_id, _generator(cap_id), ["es", "en"])).post
+    assert list(post.texts) == ["es", "en"] and post.post_text == ES and post.caption == f"{ES}\n\n{EN}"
+
+
+async def test_without_a_request_the_business_default_applies_then_the_pack(env):
+    repo, bid, cap_id, idea_id = env
+    await repo.update_profile(bid, _profile(default_languages=("es",)))
+    gen = _generator(cap_id)
+    post = (await _generate_in(repo, bid, idea_id, gen)).post
+    assert gen.calls[0].languages == ("es",) and list(post.texts) == ["es"]
+    await repo.update_profile(bid, _profile())  # no default: every language of the pack
+    idea2 = await repo.add_idea(bid, IdeaInput(title="Pipes", capture_ids=(cap_id,)))
+    gen2 = _generator(cap_id)
+    assert list((await _generate_in(repo, bid, idea2.id, gen2)).post.texts) == ["en", "es"]
+    assert gen2.calls[0].languages == ("en", "es")
+
+
+@pytest.mark.parametrize("bad", [[], ["fr"], ["en", "en"], ["en", "fr"]])
+async def test_an_invalid_language_request_is_refused_before_anything_is_generated_or_stored(env, bad):
+    repo, bid, cap_id, idea_id = env
+    gen = _generator(cap_id)
+    with pytest.raises(InvalidLanguagesError):
+        await _generate_in(repo, bid, idea_id, gen, bad)
+    assert gen.calls == [] and await repo.list_posts(bid) == []
+    assert (await repo.get_idea(bid, idea_id)).status == "new"
+
+
+async def test_a_post_keeps_the_languages_it_was_generated_with(env):
+    """Checks, edits and the caption use the post's languages, even after the business default changes."""
+    repo, bid, cap_id, idea_id = env
+    post = (await _generate_in(repo, bid, idea_id, _generator(cap_id), ["es"])).post
+    await repo.update_profile(bid, _profile(default_languages=("en", "es")))
+    deps = EditDeps(repo, FakeLLMReviewer(), PACK)
+    # The English text was never part of this post: it cannot be edited into it.
+    with pytest.raises(UnknownLanguageError):
+        await edit_post(deps, bid, post.id, {"en": EN})
+    new_es = f"Cambie la válvula pronto.\n{LINE}"
+    out = await edit_post(deps, bid, post.id, {"es": new_es})
+    assert out.texts == {"es": new_es} and out.post_text == new_es and out.deterministic_compliant
+    assert [(e.language, e.new_text) for e in await repo.list_owner_edits(bid, post.id)] == [("es", new_es)]
+    # A plain string edits the post's first language, which here is Spanish.
+    again = await edit_post(deps, bid, post.id, "Texto nuevo.")
+    assert again.texts == {"es": "Texto nuevo."} and not again.deterministic_compliant  # the line is gone
+    # The line is required in the post's one language, not in the other.
+    failure = next(f for f in again.failed_checks if f.check == "required_lines")
+    assert failure.data["missing"] == [{"language": "es", "line": LINE}]
+    with pytest.raises(InvalidTransitionError):
+        await approve_post(repo, bid, post.id)
+
+
+async def test_the_license_line_off_means_no_line_is_required_and_the_post_can_be_approved(env):
+    repo, bid, cap_id, idea_id = env
+    await repo.update_profile(bid, _profile(rule_data={"license_line": "off"}))
+    plain_en, plain_es = "Replace the old valve before it fails.", "Cambie la válvula vieja antes de que falle."
+    post = (await _generate_in(repo, bid, idea_id, _generator(cap_id, en=plain_en, es=plain_es))).post
+    assert post.deterministic_compliant, post.non_compliance_reason
+    assert (await approve_post(repo, bid, post.id)).status == "approved"
+
+
+async def test_turning_the_line_back_on_blocks_a_post_that_lacks_it_on_the_next_edit(env):
+    repo, bid, cap_id, idea_id = env
+    await repo.update_profile(bid, _profile(rule_data={"license_line": "off"}))
+    plain_en, plain_es = "Replace the old valve.", "Cambie la válvula."
+    post = (await _generate_in(repo, bid, idea_id, _generator(cap_id, en=plain_en, es=plain_es))).post
+    assert post.deterministic_compliant
+    await repo.update_profile(bid, _profile(rule_data=RULE_DATA))  # the owner changes policy
+    out = await edit_post(EditDeps(repo, FakeLLMReviewer(), PACK), bid, post.id, {"en": "Replace the valve."})
+    assert not out.deterministic_compliant
+    assert next(f for f in out.failed_checks if f.check == "required_lines").data["missing"] == [
+        {"language": "en", "line": LINE},
+        {"language": "es", "line": LINE},
+    ]
+
+
+# Feature: construction, Property K2: License line, both settings
+# **Validates: Requirements 8.2, 8.4, 11.2 and the owner's choice to turn the line off**
+@settings(max_examples=25, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@given(line_on=st.booleans(), en_has=st.booleans(), es_has=st.booleans())
+async def test_k2_approval_follows_the_line_setting(env, line_on, en_has, es_has):
+    repo, bid, cap_id, idea_id = env
+    await repo.update_profile(
+        bid, _profile(rule_data=RULE_DATA if line_on else {**RULE_DATA, "license_line": "off"})
+    )
+    idea = await repo.add_idea(bid, IdeaInput(title=f"K2b {uuid4().hex[:6]}", capture_ids=(cap_id,)))
+    # With the line off nothing is written (its digits would be unclaimed numbers).
+    en = EN if (en_has and line_on) else "Replace the old valve."
+    es = ES if (es_has and line_on) else "Cambie la válvula vieja."
+    post = (await _generate_in(repo, bid, idea.id, _generator(cap_id, en=en, es=es))).post
+    expect_ok = (not line_on) or (en_has and es_has)
+    assert post.deterministic_compliant == expect_ok
+    if expect_ok:
+        assert (await approve_post(repo, bid, post.id)).status == "approved"
+    else:
+        with pytest.raises(InvalidTransitionError):
+            await approve_post(repo, bid, post.id)
+
+
+async def test_a_stored_phone_may_end_a_post_and_any_other_number_still_blocks_it(env):
+    repo, bid, cap_id, idea_id = env
+    await repo.update_profile(bid, _profile(business_facts={"phone": PHONE}))
+    en, es = f"FREE estimate. Call {PHONE}.\n{LINE}", f"Presupuesto GRATIS. Llame al {PHONE}.\n{LINE}"
+    ok = (await _generate_in(repo, bid, idea_id, _generator(cap_id, en=en, es=es))).post
+    assert ok.deterministic_compliant, ok.non_compliance_reason
+    idea2 = await repo.add_idea(bid, IdeaInput(title="Pipes", capture_ids=(cap_id,)))
+    wrong = f"FREE estimate. Call (555) 010-0198.\n{LINE}"
+    bad = (await _generate_in(repo, bid, idea2.id, _generator(cap_id, en=wrong, es=es))).post
+    assert not bad.deterministic_compliant
+    assert next(f for f in bad.failed_checks if f.check == "number_coverage").data["numbers"] == ["555", "010", "0198"]
+
+
+async def test_removing_the_fact_from_the_profile_blocks_the_post_on_the_next_edit(env):
+    repo, bid, cap_id, idea_id = env
+    await repo.update_profile(bid, _profile(business_facts={"phone": PHONE}))
+    en, es = f"Call {PHONE}.\n{LINE}", f"Llame al {PHONE}.\n{LINE}"
+    post = (await _generate_in(repo, bid, idea_id, _generator(cap_id, en=en, es=es))).post
+    assert post.deterministic_compliant
+    await repo.update_profile(bid, _profile())  # the owner took the phone out
+    out = await edit_post(EditDeps(repo, FakeLLMReviewer(), PACK), bid, post.id, {"en": f"Call {PHONE} now.\n{LINE}"})
+    assert not out.deterministic_compliant
+
+
+async def test_adding_a_source_rechecks_with_the_posts_languages_and_the_stored_facts(env):
+    repo, bid, cap_id, idea_id = env
+    await repo.update_profile(bid, _profile(business_facts={"phone": PHONE}))
+    es = f"Llame al {PHONE}.\n{LINE}"
+    post = (await _generate_in(repo, bid, idea_id, _generator(cap_id, en=EN, es=es), ["es"])).post
+    assert post.deterministic_compliant
+    from contentbu.origin import SourceLink
+    from contentbu.services import SourceDeps
+
+    await add_sources(SourceDeps(repo, PACK), bid, cap_id, [SourceLink("https://example.test/a", "A")])
+    assert (await repo.get_post(bid, post.id)).deterministic_compliant
+
+
+async def test_the_api_takes_languages_and_returns_the_defaults(session_factory, env):
+    repo, bid, cap_id, idea_id = env
+    await repo.update_profile(bid, _profile(default_languages=("es", "en")))
+    token = await issue_token(session_factory, bid)
+    app = create_app(session_factory, component_factory=FakeComponents(generator=_generator(cap_id)).factory, limits=AppLimits())
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://t", headers=bearer(token)
+    ) as client:
+        setup = (await client.get(f"/api/businesses/{bid}/app")).json()
+        assert setup["languages"] == ["en", "es"] and setup["default_languages"] == ["es", "en"]
+        url = f"/api/businesses/{bid}/ideas/{idea_id}/generate"
+        for bad in ([], ["fr"], ["es", "es"]):
+            res = await client.post(url, json={"network": "instagram", "languages": bad})
+            assert res.status_code == 422 and res.json()["code"] == "validation"
+        first = await client.post(url, json={"network": "instagram", "languages": ["es"]})
+        assert first.status_code == 200 and first.json()["texts"] == {"es": ES}
+        idea2 = await repo.add_idea(bid, IdeaInput(title="Pipes", capture_ids=(cap_id,)))
+        second = await client.post(f"/api/businesses/{bid}/ideas/{idea2.id}/generate", json={"network": "instagram"})
+        assert list(second.json()["texts"]) == ["es", "en"]  # the business default, in its order
+
+
+async def test_put_profile_stores_facts_and_languages_and_refuses_the_rest_without_echoing(session_factory, env):
+    repo, bid, _cap, _idea = env
+    token = await issue_token(session_factory, bid)
+    app = create_app(session_factory, component_factory=FakeComponents().factory, limits=AppLimits())
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://t", headers=bearer(token)
+    ) as client:
+        url = f"/api/businesses/{bid}/profile"
+        body = {"name": "Test Contractor", "rule_data": {"license_line": "off"}}
+        ok = await client.put(url, json={**body, "business_facts": {"phone": f" {PHONE} "}, "default_languages": ["es"]})
+        assert ok.status_code == 200, ok.text
+        assert ok.json()["business_facts"]["phone"] == PHONE and ok.json()["default_languages"] == ["es"]
+        got = (await client.get(url)).json()
+        assert got["business_facts"] == {"phone": PHONE, "website": None, "email": None}
+        assert got["rule_data"] == {"license_line": "off"}
+        for bad, secret in (
+            ({"business_facts": {"address": "1 Fictional Street"}}, "Fictional Street"),
+            ({"business_facts": {"phone": "TODO(owner): phone"}}, "TODO(owner)"),
+            ({"business_facts": {"email": "nope"}}, "nope"),
+            ({"default_languages": ["fr"]}, "fr\""),
+            ({"rule_data": {"license_line": "sometimes"}}, "sometimes"),
+        ):
+            res = await client.put(url, json={**body, **bad})
+            assert res.status_code == 422 and secret not in res.text, bad
+
+
+# -- migration 0005 ----------------------------------------------------------------------------------------------
+async def test_migration_0005_keeps_profiles_valid_and_downgrade_fails_loudly_with_data(session_factory, engine):
+    bid = uuid4()
+    await engine.dispose()
+    _alembic("downgrade", "0004")
+    try:
+        async with session_factory() as s:
+            await s.execute(text("INSERT INTO businesses (id, style_pack) VALUES (:b, 'construction')"), {"b": bid})
+            await s.execute(
+                text(
+                    "INSERT INTO business_profiles (id, business_id, name, audience, topics, trusted_sources, "
+                    "voice_samples, hard_rules) VALUES (:i, :b, 'Old Co', '[]', '[]', '[]', '[]', '[]')"
+                ),
+                {"i": uuid4(), "b": bid},
+            )
+            await s.commit()
+        await engine.dispose()
+        _alembic("upgrade", "head")
+        async with session_factory() as s:
+            row = (await s.execute(text("SELECT business_facts, default_languages FROM business_profiles WHERE business_id = :b"), {"b": bid})).one()
+            assert tuple(row) == ({}, [])  # the defaults: no facts, every language of the pack
+            await s.execute(text("UPDATE business_profiles SET business_facts = '{\"phone\": \"x\"}' WHERE business_id = :b"), {"b": bid})
+            await s.commit()
+        await engine.dispose()
+        proc = _alembic("downgrade", "0004", check=False)
+        assert proc.returncode != 0 and "business facts or default languages" in proc.stderr + proc.stdout
+        async with session_factory() as s:
+            await s.execute(text("UPDATE business_profiles SET business_facts = '{}' WHERE business_id = :b"), {"b": bid})
             await s.commit()
         await engine.dispose()
     finally:

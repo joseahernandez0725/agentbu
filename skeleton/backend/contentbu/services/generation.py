@@ -19,6 +19,7 @@ its reason, so the owner can edit it (Req 11.3).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -45,7 +46,7 @@ from contentbu.services.claims import (
 )
 from contentbu.services.postcheck import run_post_checks
 from contentbu.services.texts import normalize_raw_post
-from contentbu.style.capabilities import pack_languages
+from contentbu.style.capabilities import resolve_post_languages
 from contentbu.style.types import StylePack
 
 
@@ -109,6 +110,7 @@ async def generate_content(
     business_id: UUID,
     idea_id: UUID,
     network_slug: str,
+    languages: Sequence[str] | None = None,
 ) -> GenerationResult:
     repo = deps.repository
     pack = deps.style_pack
@@ -129,6 +131,9 @@ async def generate_content(
     idea_out = IdeaOut.model_validate(idea)
     captures = [CaptureOut.model_validate(c) for c in idea.captures]
     profile = BusinessProfileOut.model_validate(await repo.get_profile(business_id))
+    # The post's languages: the request's, else the business's default, else everything the pack supports.
+    # An invalid request fails here, before any Nebius call.
+    languages = resolve_post_languages(pack, languages, profile.default_languages)
     edits = await repo.list_owner_edits(business_id)
     rejected = await repo.list_rejected_ideas(business_id)
     memory = GenerationMemory(
@@ -143,7 +148,7 @@ async def generate_content(
 
     # 3. Generate (may raise a Nebius error: nothing has been written yet).
     raw = await deps.generator.generate(
-        idea_out, captures, profile, memory, network, pack
+        idea_out, captures, profile, memory, network, pack, languages=languages
     )
 
     # 4. Claims: keep only those whose source is one of this business's captures.
@@ -157,10 +162,11 @@ async def generate_content(
 
     # 5. Deterministic rules (blocking-by-flag, not by refusal to save).
     # The texts come in the pack's language order; a bad multi-language answer raises before any write.
-    languages = pack_languages(pack)
     texts = normalize_raw_post(raw, languages)
     caption = compose_caption(texts, languages)
-    report = run_post_checks(pack, profile.rule_data, texts, retained, network)
+    report = run_post_checks(
+        pack, profile.rule_data, texts, retained, network, tuple(profile.business_facts.as_dict().values())
+    )
 
     # 6. Advisory review of the Caption (may raise a Nebius error: still nothing written).
     flags = await deps.llm_reviewer.review(caption, pack, owner_language=profile.owner_language)

@@ -96,6 +96,8 @@ class Generator(Protocol):
         memory: GenerationMemory,
         network: Network,
         style_pack: StylePack,
+        *,
+        languages: Sequence[str] | None = None,
     ) -> RawPost: ...
 
 

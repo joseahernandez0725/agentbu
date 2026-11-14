@@ -16,7 +16,6 @@
       "TODO(owner): paste one or two real posts you wrote yourself, in English or Spanish, so ContentBu can match your voice"
     ],
     "hard_rules": [
-      "Show the contractor license line on every post, in both languages",
       "Only real projects: never invent a project, a client or a number"
     ],
     "timezone": "America/Los_Angeles",

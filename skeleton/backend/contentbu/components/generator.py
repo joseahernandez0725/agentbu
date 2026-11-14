@@ -17,7 +17,7 @@ it is never logged here.
 from __future__ import annotations
 
 import datetime as dt
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from uuid import UUID
 
 from contentbu.components.nebius import NebiusClient
@@ -30,7 +30,7 @@ from contentbu.schemas import (
     RawPost,
 )
 from contentbu.origin import is_search_query_origin
-from contentbu.style.capabilities import pack_languages, pack_required_lines
+from contentbu.style.capabilities import pack_hard_rules, pack_required_lines, resolve_post_languages
 from contentbu.style.types import Network, RuleDataError, StylePack
 from contentbu.timeutil import today_in
 
@@ -89,10 +89,15 @@ class NebiusGenerator:
         memory: GenerationMemory,
         network: Network,
         style_pack: StylePack,
+        *,
+        languages: Sequence[str] | None = None,
     ) -> RawPost:
-        # Industry rules first, then the business's own; duplicates dropped.
-        hard_rules = list(dict.fromkeys([*getattr(style_pack, "hard_rules", ()), *profile.hard_rules]))
-        languages = pack_languages(style_pack)
+        # Industry rules first (the pack may drop one the owner turned off), then the business's own.
+        hard_rules = list(
+            dict.fromkeys([*pack_hard_rules(style_pack, profile.rule_data), *profile.hard_rules])
+        )
+        # The post's languages: the caller's, else the business's default, else the pack's.
+        languages = resolve_post_languages(style_pack, languages, profile.default_languages)
         try:
             required_lines = list(pack_required_lines(style_pack, profile.rule_data))
         except RuleDataError:
@@ -132,6 +137,8 @@ class NebiusGenerator:
             hard_rules=hard_rules,
             languages=list(languages),
             required_lines=required_lines,
+            # The only contact details a post may use, exactly as stored.
+            business_facts=profile.business_facts.as_dict(),
             owner_language=profile.owner_language,
         )
         response = await self._client.complete(

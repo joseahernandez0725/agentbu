@@ -12,7 +12,7 @@ Nothing here returns or logs a value: messages carry paths and field names only.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -52,8 +52,10 @@ def validate_rule_data(pack: Any, rule_data: Mapping[str, str]) -> list[RuleData
     declared = {f.name for f in fields}
     issues: list[RuleDataIssue] = []
     for f in fields:
-        if f.name not in rule_data or not str(rule_data[f.name]).strip():
-            issues.append(RuleDataIssue(f.name, f"missing ({f.description})"))
+        present = f.name in rule_data and bool(str(rule_data[f.name]).strip())
+        if not present:
+            if f.required_when is None or f.required_when(rule_data):
+                issues.append(RuleDataIssue(f.name, f"missing ({f.description})"))
             continue
         message = f.validate(rule_data[f.name])
         if message:
@@ -62,3 +64,17 @@ def validate_rule_data(pack: Any, rule_data: Mapping[str, str]) -> list[RuleData
         if key not in declared:
             issues.append(RuleDataIssue(key, "unknown rule data field for this industry"))
     return issues
+
+
+def validate_default_languages(pack: Any, languages: Sequence[str]) -> list[RuleDataIssue]:
+    """Problems of a profile's default post languages against the pack. An empty list is valid (the pack's
+    languages apply). Names the field only, never a value."""
+    from contentbu.style.capabilities import check_languages
+
+    if not languages or check_languages(pack, languages):
+        return []
+    return [
+        RuleDataIssue(
+            "default_languages", "must list only languages this app supports, each once, in the order you want"
+        )
+    ]

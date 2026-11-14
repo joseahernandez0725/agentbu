@@ -128,6 +128,10 @@ class BusinessProfile(Base):
     owner_language: Mapped[str] = mapped_column(
         String(8), nullable=False, default="en", server_default="en"
     )
+    # Public contact facts a post may use ({"phone", "website", "email"}, only those set).
+    business_facts: Mapped[Any] = mapped_column(JSONB, nullable=False, default=dict, server_default="{}")
+    # Languages of a new post unless a request names others, in order; [] means every language of the pack.
+    default_languages: Mapped[Any] = _jsonb_default(list)
     created_at: Mapped[dt.datetime] = _created_at()
     updated_at: Mapped[dt.datetime] = _updated_at()
 

@@ -18,13 +18,14 @@ class GeneratorOutputError(NebiusParseError):
 def normalize_raw_post(raw: RawPost, languages: Sequence[str]) -> dict[str, str]:
     """The post's texts as ``{language: text}`` in ``languages`` order.
 
-    * One language: ``post_text`` as given (``texts[language]`` when ``post_text`` is empty).
+    * One language: ``texts[language]`` when the answer has it, else ``post_text`` (a pack that supports several
+      languages may be asked for one of them; an answer holding several then still gives the one asked for).
     * Several languages: every language must have a non-blank text in ``raw.texts``, otherwise
       :class:`GeneratorOutputError`. Extra languages the pack does not list are ignored.
     """
     if len(languages) == 1:
         (language,) = languages
-        return {language: raw.post_text or raw.texts.get(language, "")}
+        return {language: raw.texts.get(language, "") or raw.post_text}
     texts: dict[str, str] = {}
     for language in languages:
         text = raw.texts.get(language, "")

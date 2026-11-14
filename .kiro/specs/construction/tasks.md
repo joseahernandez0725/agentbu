@@ -6,7 +6,8 @@ The deadline is close and the demo needs the whole path early, so the order is:
 
 1. **Vision model check** (task 1): a real call with a real photo, before anything depends on the model.
 2. **Pack, rule data, TODO markers, license line, bilingual texts** (task 2): backend only, with the generic skeleton
-   capabilities and the numbers-as-written fix.
+   capabilities and the numbers-as-written fix. Task 2.10 adds three owner decisions (business facts, the optional license
+   line, post languages) before the photo path.
 3. **Photo path** (task 3): upload, sanitize, describe, capture, idea, post, shown in the PWA. **The plan stops at the checkpoint
    in task 3.11** so the owner can try the whole path.
 4. **Add research** (task 4): combine a photo idea with a research capture.
@@ -20,6 +21,8 @@ tests; the only live calls are in task 1 and in the manual checks. Python runs f
 
 Deviation from the order above, on purpose: the first PWA task (3.8) introduces `i18n/` with the **English** table so new
 screens never hard-code text; the Spanish table, the language choice in Settings and the migration of the older screens are task 5, as agreed.
+
+Migrations: `0004` (task 2.2), `0005` (task 2.10: business facts and default languages), `0006` (task 3.1: media).
 
 ## Tasks
 
@@ -120,12 +123,37 @@ screens never hard-code text; the Spanish table, the language choice in Settings
     - Tags: `# Feature: construction, Property K<n>`.
     - _Requirements: 6.4, 6.5, 6.6, 8.2 to 8.5, 9.5, 9.6, 11.2, 11.3, 11.4, 11.7, 11.9_
 
+  - [x] 2.10 Owner decisions: business facts, the license line is optional, post languages (backend)
+    - **Principle:** ContentBu checks facts; the owner decides the policy of the business.
+    - **Business facts (generic).** `profile.business_facts` (`phone`, `website`, `email`, all optional, no address; unknown keys
+      refused; stripped, one line). Carried by the seed, `PUT profile`, the schemas and the repository; a TODO marker is refused as
+      elsewhere; ContaBu's profile stays valid without them. The generation prompt receives the facts that are set as the only
+      contact details a post may use, written exactly as stored. `number_coverage` ignores an exact occurrence of a stored fact
+      (not when a digit touches it), the same way it ignores a required line; any other number needs a verified claim.
+      `run_post_checks` takes the facts; generation, edit and the source re-check pass them.
+    - **License line is the owner's choice.** `rule_data.license_line` (`on` or `off`, optional, default `on`). The pack keeps the
+      line as the default. `RuleDataField.required_when` makes `license_number` and `license_state` required only while the line is
+      on. With it off: no required line, the prompt does not ask for it, and `hard_rules_for` drops the license rule so no hard
+      rule mentions it. The license rule moved out of the shipped profile's `hard_rules` (the pack supplies it).
+    - **Post languages are the owner's choice.** The pack's `languages` are the supported ones; `profile.default_languages` (empty:
+      all of the pack's); `GeneratePostIn.languages` and `generate_content(..., languages=None)` name the languages of one post (request,
+      else default, else pack; invalid: `422` before any model call). `generate(..., languages=...)` on the generator protocol and fakes.
+      A post keeps the languages it was generated with: `run_post_checks` takes them from the texts, `edit_post` and `add_sources`
+      from the stored texts. `GET /app` returns `languages` and `default_languages`. The PWA selector is part of task 3.8.
+    - Migration `0005` (new; `0004` is not touched): `business_profiles.business_facts` and `default_languages`, reversible, failing
+      loudly when data would be lost.
+    - Tests: schema, seed and `PUT profile` validation; number coverage with facts (examples and a property); K2 for `default`, `on` and `off`
+      (pure and with the database); languages resolved and refused; a post keeps its languages after the default changes; prompts
+      (facts exact, no license text when off, languages named); migration `0005` from `0004`. Skeleton and ContaBu's files and
+      tests are unchanged, K9 passes.
+    - _Requirements: 2.1 to 2.3, 6.1 to 6.4, 8.1 to 8.9, 9.1, 9.2, 11.2, 11.4, 13.1 to 13.6_
+
 - [ ] 3. Photo path: upload, capture, idea, post, shown in the PWA
-  - [ ] 3.1 Media columns, `0005` and schemas
+  - [ ] 3.1 Media columns, `0006` and schemas
     - `models.py`, `schemas.py` (`media_type`, `owner_note`, `photo_description`, computed `photo_url`, `ContentPostOut.photo_capture_id`
-      and `photo_url`), `repository.py` (`CaptureInput` media fields, `PostInput.photo_capture_id`), `alembic/versions/0005_*.py`
+      and `photo_url`), `repository.py` (`CaptureInput` media fields, `PostInput.photo_capture_id`), `alembic/versions/0006_*.py`
       (media columns on `captures`, the `capture_photos` table with a BYTEA column, `content_posts.photo_capture_id`).
-    - Test: migrate from `0004` with existing captures; the CHECK rejects an unknown `media_type`; deleting a capture removes its
+    - Test: migrate from `0005` with existing captures; the CHECK rejects an unknown `media_type`; deleting a capture removes its
       `capture_photos` row; the downgrade fails loudly with a photo capture.
     - _Requirements: 3.11_
 
@@ -180,12 +208,17 @@ screens never hard-code text; the Spanish table, the language choice in Settings
     - `AppSetupProvider` and the `/app` call; routing by `capture_inputs`; `screens/PhotoCapture.tsx` with `image.ts`
       (`fitWithin`, `downscaleToJpeg`), note field, preview, discard message with the override button, retry on error;
       `client.ts` sends `FormData` without forcing JSON and throws `ApiError` with `code`.
+    - **Post languages selector** (owner decision, task 2.10): where the owner generates a post, a choice of English, Spanish or
+      both (in order), preselected from `default_languages` in the app setup and sent as `languages` in the generate request. Post View
+      shows only the languages the post was generated with. Settings may save the choice as the business default through
+      `PUT profile`. Professional-services lists one language, so it sees no selector. Strings go in the English table.
     - Idea Board: photo thumbnail and the photo provenance line. Post View: the photo and "Download photo", one block per language
       with its own edit, Caption length against the network limit with each language's share, the `required_lines` message with the
       exact line and language, the "different numbers" note, thumbnail for claims that cite a photo.
     - Tests (vitest): `fitWithin` property (never above the max, keeps aspect ratio, never upscales); the home route per
       `capture_inputs`; the photo form posts multipart and shows the discard message; the Post View shows both texts and blocks
-      Approve when the license line is missing.
+      Approve when the license line is missing; the selector is preselected from `default_languages`, sends `languages`, and is absent
+      when the pack supports one language; a one-language post shows one block.
     - _Requirements: 3.1, 3.2, 5.4, 5.5, 6.7, 6.8, 7.2, 7.6, 8.4, 9.3_
 
   - [ ] 3.9 Configure the Playwright MCP (workspace level)
