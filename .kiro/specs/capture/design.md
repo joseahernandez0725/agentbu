@@ -730,6 +730,28 @@ no error body, no `token list` output and no database column (only its hash); `l
 11. **Existing tests keep the old call form.** `submit_capture`, `resolve_claims` and `IdeaGenerator.generate` keep their
     old signatures working (new parameters are optional), so skeleton-core tests do not change.
 
+## Implementation notes (tasks 3 to 6)
+
+Where the code differs from, or adds to, the text above:
+
+- **`AppLimits`** (`contentbu/limits.py`) holds the rate limits, caps, CORS origins and MCP hosts. `create_app` stores it
+  on `app.state`; `create_default_app` builds it from `Settings`. Tests pass their own, so none needs the environment.
+- **Auth dependencies read the path `business_id` as text**, so a malformed id is a 404 only after the token is accepted
+  and never a 422 for an anonymous caller. FastAPI raises a dependency's exception before it reports body or path
+  validation errors, so 401 wins over 422.
+- **`MCP_ALLOWED_HOSTS`**: empty means localhost only, a list means exactly those public names, and `*` turns the host
+  check off (for a throwaway quick tunnel, whose name changes on every run; the secret path still authenticates).
+  The SDK only matches exact names or `name:*`, so it cannot express a wildcard domain.
+- **Redaction** formats a log record's message before redacting it (redacting the template `"/mcp/%s"` would otherwise
+  remove its own placeholder), and a log-record factory applies it to every record at creation.
+- **The MCP tool validates links before it spends a rate slot**, in addition to the service validating them, so an
+  invalid call costs nothing. A failure after the capture was written is reported as "Saved, but the idea could not be
+  created yet." (`submit_capture` marks such errors with `capture_stored`).
+- **Rate limit**: `FOR UPDATE` on the token row, `clock_timestamp()` for the database clock (the transaction start time
+  would be stale after waiting for the lock), and a rejected call rolls back, which releases the lock.
+- **Adding a source** is `services/sources.py`; it appends links, keeps the first link first, never verifies a
+  search-query capture and re-checks draft and approved posts in one transaction.
+
 ## Build order
 
 Phase 1 ends Nov 16, and the brief cuts from the end (the extension first), never the MCP connector. The tasks follow

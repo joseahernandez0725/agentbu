@@ -63,6 +63,14 @@ from contentbu.schemas import (
 from contentbu.services.idea_guard import fallback_idea, invented_numbers
 
 
+CAPTURE_STORED_ATTR = "capture_stored"
+
+
+def capture_was_stored(exc: BaseException) -> bool:
+    """True when ``exc`` was raised after the capture had been written (the idea step failed)."""
+    return bool(getattr(exc, CAPTURE_STORED_ATTR, False))
+
+
 @dataclass(frozen=True)
 class CaptureDeps:
     """Explicit dependencies of :func:`submit_capture` (inject fakes in tests)."""
@@ -118,6 +126,23 @@ async def submit_capture(
             verified=compute_verified(origin),
         ),
     )
+    try:
+        return await _create_idea(deps, business_id, content, origin, context, capture)
+    except Exception as exc:
+        # The owner's capture is kept (see the module docstring); tell callers it was stored.
+        setattr(exc, CAPTURE_STORED_ATTR, True)
+        raise
+
+
+async def _create_idea(
+    deps: CaptureDeps,
+    business_id: UUID,
+    content: str,
+    origin: CaptureOrigin,
+    context: BusinessContext,
+    capture,
+) -> CaptureSubmitOut:
+    repo = deps.repository
     capture_out = CaptureOut.model_validate(capture)
 
     kind = "search_query" if is_search_query(origin) else "research"
@@ -144,4 +169,4 @@ async def submit_capture(
     return CaptureSubmitOut(idea=IdeaOut.model_validate(idea))
 
 
-__all__ = ["CaptureDeps", "submit_capture"]
+__all__ = ["CAPTURE_STORED_ATTR", "CaptureDeps", "capture_was_stored", "submit_capture"]

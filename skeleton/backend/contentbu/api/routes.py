@@ -8,11 +8,14 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Depends, Request, Response, status
 
 from contentbu.api.deps import PipelineDep, RepoDep, StylePackDep
+from contentbu.auth.deps import PWA_AUTH, PWA_CAPTURE_LIMIT, PWA_GENERATION_LIMIT
+from contentbu.origin import CaptureOrigin, SourceLink
 from contentbu.repository import BusinessProfileInput
 from contentbu.schemas import (
+    AddSourcesIn,
     BusinessOut,
     BusinessProfileOut,
     CaptureOut,
@@ -35,6 +38,8 @@ from contentbu.services import (
     CaptureDeps,
     EditDeps,
     GenerationDeps,
+    SourceDeps,
+    add_sources,
     approve_post,
     edit_post,
     generate_content,
@@ -44,6 +49,12 @@ from contentbu.services import (
 )
 
 router = APIRouter(prefix="/api/businesses/{business_id}")
+
+# Routes that write data or spend Nebius calls need a ``pwa`` token of the business in the
+# path (capture spec, Requirement 7). Every GET stays open for the public demo.
+_AUTH = [Depends(PWA_AUTH)]
+_CAPTURE_LIMITED = [Depends(PWA_AUTH), Depends(PWA_CAPTURE_LIMIT)]
+_GENERATION_LIMITED = [Depends(PWA_AUTH), Depends(PWA_GENERATION_LIMIT)]
 
 
 # -- business and profile ------------------------------------------------------
@@ -59,7 +70,7 @@ async def get_profile(business_id: UUID, repo: RepoDep) -> BusinessProfileOut:
     return BusinessProfileOut.model_validate(await repo.get_profile(business_id))
 
 
-@router.put("/profile", response_model=BusinessProfileOut)
+@router.put("/profile", response_model=BusinessProfileOut, dependencies=_AUTH)
 async def put_profile(
     business_id: UUID, body: UpdateProfileIn, repo: RepoDep
 ) -> BusinessProfileOut:
@@ -94,24 +105,64 @@ async def list_networks(style_pack: StylePackDep) -> list[NetworkOut]:
 # -- captures -----------------------------------------------------------------
 
 
-@router.post("/captures", response_model=CaptureSubmitOut, response_model_exclude_none=True)
+@router.post(
+    "/captures",
+    response_model=CaptureSubmitOut,
+    response_model_exclude_none=True,
+    dependencies=_CAPTURE_LIMITED,
+)
 async def post_capture(
     business_id: UUID,
     body: CaptureSubmitIn,
+    request: Request,
     response: Response,
     repo: RepoDep,
     pipeline: PipelineDep,
 ) -> CaptureSubmitOut:
+    limits = request.app.state.limits
     c = pipeline.components
     result = await submit_capture(
-        CaptureDeps(repo, c.classifier, c.idea_generator),
+        CaptureDeps(
+            repo,
+            c.classifier,
+            c.idea_generator,
+            max_content_chars=limits.max_content_chars,
+            max_sources=limits.max_sources,
+        ),
         business_id,
         body.content,
         body.owner_override,
+        # The PWA is the manual channel: the token's label, not the client, decides that.
+        CaptureOrigin(
+            source_type="manual",
+            source_url=body.source_url,
+            source_title=body.source_title,
+            sources=tuple(SourceLink(s.url, s.title) for s in body.sources),
+        ),
     )
     if result.idea is not None:
         response.status_code = status.HTTP_201_CREATED
     return result
+
+
+@router.post(
+    "/captures/{capture_id}/sources", response_model=CaptureOut, dependencies=_AUTH
+)
+async def add_capture_sources(
+    business_id: UUID,
+    capture_id: UUID,
+    body: AddSourcesIn,
+    request: Request,
+    repo: RepoDep,
+    style_pack: StylePackDep,
+) -> CaptureOut:
+    """Give an existing capture a source: it becomes verified and its posts are re-checked."""
+    return await add_sources(
+        SourceDeps(repo, style_pack, request.app.state.limits.max_sources),
+        business_id,
+        capture_id,
+        [SourceLink(s.url, s.title) for s in body.sources],
+    )
 
 
 @router.get("/captures", response_model=list[CaptureOut])
@@ -134,12 +185,16 @@ async def list_ideas(
     return [IdeaOut.model_validate(i) for i in await repo.list_ideas(business_id, status)]
 
 
-@router.post("/ideas/{idea_id}/reject", response_model=IdeaOut)
+@router.post("/ideas/{idea_id}/reject", response_model=IdeaOut, dependencies=_AUTH)
 async def reject(business_id: UUID, idea_id: UUID, repo: RepoDep) -> IdeaOut:
     return await reject_idea(repo, business_id, idea_id)
 
 
-@router.post("/ideas/{idea_id}/generate", response_model=GeneratedPostOut)
+@router.post(
+    "/ideas/{idea_id}/generate",
+    response_model=GeneratedPostOut,
+    dependencies=_GENERATION_LIMITED,
+)
 async def generate(
     business_id: UUID,
     idea_id: UUID,
@@ -180,7 +235,9 @@ async def get_post(business_id: UUID, post_id: UUID, repo: RepoDep) -> ContentPo
     return ContentPostOut.model_validate(await repo.get_post(business_id, post_id))
 
 
-@router.put("/posts/{post_id}", response_model=ContentPostOut)
+@router.put(
+    "/posts/{post_id}", response_model=ContentPostOut, dependencies=_GENERATION_LIMITED
+)
 async def put_post(
     business_id: UUID,
     post_id: UUID,
@@ -196,12 +253,12 @@ async def put_post(
     )
 
 
-@router.post("/posts/{post_id}/approve", response_model=ContentPostOut)
+@router.post("/posts/{post_id}/approve", response_model=ContentPostOut, dependencies=_AUTH)
 async def approve(business_id: UUID, post_id: UUID, repo: RepoDep) -> ContentPostOut:
     return await approve_post(repo, business_id, post_id)
 
 
-@router.post("/posts/{post_id}/post", response_model=ContentPostOut)
+@router.post("/posts/{post_id}/post", response_model=ContentPostOut, dependencies=_AUTH)
 async def post_it(business_id: UUID, post_id: UUID, repo: RepoDep) -> ContentPostOut:
     return await mark_posted(repo, business_id, post_id)
 

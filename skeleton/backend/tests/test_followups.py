@@ -15,6 +15,8 @@ from hypothesis import given
 from hypothesis import strategies as st
 from sqlalchemy import delete
 
+from capture_support import bearer, issue_token
+
 from contentbu.api.app import create_app
 from contentbu.components import (
     FakeClassifier,
@@ -289,7 +291,10 @@ async def test_idea_and_post_api_shapes(env):
         component_factory=_fake_components(cap),
     )
     transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://t") as client:
+    token = await issue_token(session_factory, bid, "pwa")
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://t", headers=bearer(token)
+    ) as client:
         ideas = (await client.get(f"/api/businesses/{bid}/ideas?status=new")).json()
         assert ideas[0]["title"] == "Quarterly taxes"
         assert ideas[0]["summary"] == "Why June 15 matters"
@@ -297,7 +302,7 @@ async def test_idea_and_post_api_shapes(env):
         gen = await client.post(
             f"/api/businesses/{bid}/ideas/{idea_id}/generate", json={"network": "linkedin"}
         )
-        assert gen.status_code == 200
+        assert gen.status_code == 200, gen.text
         post = gen.json()
         assert post["deterministic_compliant"] is False
         assert post["failed_checks"][0]["check"] == "number_coverage"

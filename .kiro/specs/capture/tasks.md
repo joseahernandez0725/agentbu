@@ -199,8 +199,8 @@ Do not start task 2 until the owner confirms the task 1 manual check.
       called at most twice, and the fallback shape after two bad ideas. Tag: `# Feature: capture, Property C11`
     - _Requirements: 12.1, 12.2, 10.11_
 
-- [ ] 3. Tokens, CLI and authentication of the existing routes
-  - [ ] 3.1 Token primitives and `TokenRepository`
+- [x] 3. Tokens, CLI and authentication of the existing routes
+  - [x] 3.1 Token primitives and `TokenRepository`
     - `auth/tokens.py`: format `cbt_<32 hex id>_<64 hex secret>` (`secrets.token_bytes(32)`), SHA-256 of the secret,
       `parse_token` (malformed → `None`), `verify` using `hmac.compare_digest` on the hash after loading the row by id.
     - `TokenRepository`: `issue(business_id, label)` returns the token **once**; `get_by_id` (global by design, used
@@ -210,7 +210,7 @@ Do not start task 2 until the owner confirms the task 1 manual check.
       token, `list_for_business` returns no hash field.
     - _Requirements: 7.1, 7.2, 7.3, 7.10, 7.12, 7.13_
 
-  - [ ] 3.2 CLI `python -m contentbu.token`
+  - [x] 3.2 CLI `python -m contentbu.token`
     - `contentbu/token.py` with `issue --business --label`, `list --business`, `revoke --token-id`. `issue` prints the
       token on stdout and a one-line "shown once" warning on stderr; `list` prints label, created, last used, status;
       errors exit non-zero with a plain message.
@@ -218,7 +218,7 @@ Do not start task 2 until the owner confirms the task 1 manual check.
       `revoke` of one token leaves the others active.
     - _Requirements: 7.1, 7.14_
 
-  - [ ] 3.3 Auth dependencies and the error contract
+  - [x] 3.3 Auth dependencies and the error contract
     - `auth/deps.py`: `AuthContext`, `require_business_token(*labels)`. Order: parse and verify (401) → label scope
       (403) → path business equals token business (404). Register with `dependencies=[...]` on each route so it runs
       **before** `get_repo` (unknown business with no token answers `401`).
@@ -228,7 +228,7 @@ Do not start task 2 until the owner confirms the task 1 manual check.
       The PWA route sets `source_type = manual` from the token label; there is no client-supplied `source_type`.
     - _Requirements: 7.3, 7.4, 7.5, 7.6, 7.9, 7.11, 8.3_
 
-  - [ ] 3.4 Protect the existing write routes
+  - [x] 3.4 Protect the existing write routes
     - Apply the `pwa` label to: `POST /captures`, `POST .../ideas/{id}/generate`, `PUT .../posts/{id}`, `POST
       .../approve`, `POST .../post`, `POST .../ideas/{id}/reject`, `PUT .../profile`. Every `GET` stays open.
     - Add a test helper/fixture `issue_token(business_id, label)` that creates a token in the test database at run
@@ -236,7 +236,7 @@ Do not start task 2 until the owner confirms the task 1 manual check.
     - The full existing backend suite must pass again after this task.
     - _Requirements: 7.6, 7.7, 7.16_
 
-  - [ ] 3.7 Add a source to an existing capture (Requirement 11.5)
+  - [x] 3.7 Add a source to an existing capture (Requirement 11.5)
     - `POST /api/businesses/{id}/captures/{capture_id}/sources` (`pwa` label): validate the links with the origin rules,
       append them to `sources`, fill `source_url`/`source_title` when empty, set `verified = true` (never for a
       search-query capture), and re-run the deterministic checks of the draft and approved posts that cite the capture,
@@ -245,7 +245,7 @@ Do not start task 2 until the owner confirms the task 1 manual check.
       search-query capture stays unverified; another business's capture answers 404.
     - _Requirements: 11.3, 11.5_
 
-  - [ ] 3.5 Required property test C2: authentication gate
+  - [x] 3.5 Required property test C2: authentication gate
     - **Property C2: Authentication gate**
     - Through the real ASGI app with `httpx.AsyncClient`, generate token variants (missing, truncated, one flipped hex
       digit, swapped parts, unknown id, revoked, other business, each label against each route). Assert the status is
@@ -255,7 +255,7 @@ Do not start task 2 until the owner confirms the task 1 manual check.
     - Tag: `# Feature: capture, Property C2`
     - _Requirements: 7.5, 7.6, 7.7, 7.8, 7.9, 10.2_
 
-  - [ ] 3.6 CORS and configuration
+  - [x] 3.6 CORS and configuration
     - Add `CORSMiddleware` from `CORS_ALLOWED_ORIGINS` (methods GET/POST/PUT, headers `Authorization`, `Content-Type`,
       credentials off); empty setting allows no cross-origin access. Add the `Settings` fields from the design
       (`RATE_LIMIT_*`, `CAPTURE_MAX_*`, `CORS_ALLOWED_ORIGINS`, `MCP_ALLOWED_HOSTS`); document them in the `Settings`
@@ -263,8 +263,8 @@ Do not start task 2 until the owner confirms the task 1 manual check.
     - Test the preflight for an allowed and a disallowed origin.
     - _Requirements: 8.4_
 
-- [ ] 4. Rate limiting
-  - [ ] 4.1 `RateLimiter` and wiring
+- [x] 4. Rate limiting
+  - [x] 4.1 `RateLimiter` and wiring
     - `auth/ratelimit.py`: `check(token_id, kind, now=None)` as designed: lock the token row `FOR UPDATE`, count
       `rate_events` in the sliding hour, raise `RateLimitExceeded(kind, retry_after)` or insert an event, prune rows
       older than two hours and commit before any Nebius work. `now` defaults to the database clock.
@@ -275,7 +275,7 @@ Do not start task 2 until the owner confirms the task 1 manual check.
       personal-discarded capture consumes a capture slot; `approve` does not consume anything.
     - _Requirements: 9.1 to 9.9_
 
-  - [ ] 4.2 Required property test C3: rate limit window
+  - [x] 4.2 Required property test C3: rate limit window
     - **Property C3: Rate limit window**
     - Use `RateLimiter.check` with explicit `now` and limits from 1 to 40. For any non-decreasing sequence of call
       times: accepted calls in any sliding hour never exceed the limit; captures and generations do not affect each
@@ -285,8 +285,8 @@ Do not start task 2 until the owner confirms the task 1 manual check.
     - Tag: `# Feature: capture, Property C3`
     - _Requirements: 9.1, 9.4, 9.5, 9.7, 10.2_
 
-- [ ] 5. Log redaction and secret hygiene
-  - [ ] 5.1 Redaction filter and access-log middleware
+- [x] 5. Log redaction and secret hygiene
+  - [x] 5.1 Redaction filter and access-log middleware
     - `logging_redaction.py`: the regex `cbt_[0-9a-f]{32}_[0-9a-f]{64}` → `[redacted-token]`; `RedactionFilter` applied to
       the root logger and to `uvicorn.*`, `mcp.*`, `httpx` and `fastapi`, covering the message and its arguments.
     - `AccessLog`: the outermost ASGI middleware, logging method, **redacted** path, status and duration only (no query
@@ -295,7 +295,7 @@ Do not start task 2 until the owner confirms the task 1 manual check.
     - Confirm the 422 handler from 3.3 and the Nebius call log carry no token or capture content.
     - _Requirements: 4.6, 7.15_
 
-  - [ ] 5.2 Required property test C8: secret hygiene
+  - [x] 5.2 Required property test C8: secret hygiene
     - **Property C8: Secret hygiene**
     - Issue tokens, call every REST route and the MCP path with `caplog` capturing at DEBUG, then search all captured
       records, all error bodies, the `token list` output and every database column for the raw token value. The raw
@@ -304,8 +304,8 @@ Do not start task 2 until the owner confirms the task 1 manual check.
     - Tag: `# Feature: capture, Property C8`
     - _Requirements: 7.2, 7.15, 10.2_
 
-- [ ] 6. Full MCP tool
-  - [ ] 6.1 Token-authenticated gateway
+- [x] 6. Full MCP tool
+  - [x] 6.1 Token-authenticated gateway
     - Replace the spike comparison in `mcp_server/gateway.py` with real auth: token from `/mcp/<token>` or from
       `Authorization: Bearer` on `/mcp`; if both are present and differ → `401`; only label `mcp` is accepted (other
       labels → `403`). Authentication runs before any MCP parsing. Put the `AuthContext` in a `ContextVar` and strip the
@@ -315,7 +315,7 @@ Do not start task 2 until the owner confirms the task 1 manual check.
     - Configure the SDK's allowed hosts from `MCP_ALLOWED_HOSTS`.
     - _Requirements: 5.1, 5.9, 7.5, 7.9_
 
-  - [ ] 6.2 Complete `save_for_content`
+  - [x] 6.2 Complete `save_for_content`
     - The tool description tells the model to look up and cite sources before saving. When the call has no sources the
       result is exactly "Saved, but without sources: its figures can't be published until you add one."
       (implemented in the spike already; keep it).
@@ -329,17 +329,18 @@ Do not start task 2 until the owner confirms the task 1 manual check.
       after the write.
     - _Requirements: 5.2 to 5.11, 4.1 to 4.5_
 
-  - [ ] 6.3 MCP tests
+  - [x] 6.3 MCP tests
     - In-process SDK client: `tools/list` shows exactly `save_for_content` and its description tells the model to call it
       only when asked; a valid `mcp` token creates a capture with `source_type = mcp`, the origin app and all sources; a
       personal capture is discarded with no content in the result; revoked, wrong-label and bearer/path-mismatch tokens
       are refused with zero Nebius calls; over-cap input and the 31st call in an hour return the specified tool errors.
     - _Requirements: 5.2 to 5.11, 9.6_
 
-- [ ] 7. Checkpoint - Backend complete
-  - Run the full backend suite and confirm the migration applies from an empty database and from `0002`.
-  - Re-run the manual Claude connector check from task 1.4 against the real-token URL (issue an `mcp` token with the
-    CLI) and note the result in `docs/kiro-log.md`. Ask the owner if questions arise.
+- [ ] 7. Checkpoint - Backend complete (automated part done; the manual Claude check is the owner's)
+  - [x] Run the full backend suite and confirm the migration applies from an empty database and from `0002`.
+  - [ ] Re-run the manual Claude connector check from task 1.4 against the real-token URL (issue an `mcp` token with the
+    CLI) and note the result in `docs/kiro-log.md`. This needs a real Claude client, so the owner runs it; steps are in
+    "Manual check: Claude custom connector" in `skeleton/backend/README.md`.
 
 - [ ] 8. PWA: token settings, provenance, source links, plain-language errors
   - [ ] 8.1 Settings screen and API client

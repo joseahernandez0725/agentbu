@@ -94,6 +94,16 @@ class CaptureInput:
 
 
 @dataclass(frozen=True)
+class PostComplianceUpdate:
+    """New deterministic result of one post (used when a capture gains a source)."""
+
+    post_id: UUID
+    deterministic_compliant: bool
+    non_compliance_reason: str | None
+    failed_checks: tuple[dict[str, Any], ...]
+
+
+@dataclass(frozen=True)
 class CaptureTrust:
     """What the rule checks need to know about a capture, never taken from the model."""
 
@@ -290,6 +300,71 @@ class MemoryRepository:
             select(Capture.id).where(Capture.business_id == business_id)
         )
         return set(result)
+
+    async def get_capture(self, business_id: UUID, capture_id: UUID) -> Capture:
+        """The capture; NotFoundError if missing or another business's."""
+        row = await self._session.scalar(
+            select(Capture)
+            .where(Capture.id == capture_id, Capture.business_id == business_id)
+            .execution_options(populate_existing=True)
+        )
+        if row is None:
+            raise NotFoundError(f"capture {capture_id} not found")
+        return row
+
+    async def list_posts_citing_capture(
+        self, business_id: UUID, capture_id: UUID, statuses: tuple[str, ...]
+    ) -> list[ContentPost]:
+        """Posts of the business with at least one claim citing the capture, in ``statuses``."""
+        ids = (
+            select(ContentPost.id)
+            .join(Claim, Claim.content_post_id == ContentPost.id)
+            .where(
+                ContentPost.business_id == business_id,
+                Claim.source_capture_id == capture_id,
+                ContentPost.status.in_(statuses),
+            )
+        )
+        result = await self._session.scalars(
+            select(ContentPost)
+            .where(ContentPost.id.in_(ids))
+            .options(
+                selectinload(ContentPost.claims).selectinload(Claim.source),
+                selectinload(ContentPost.advisory_flags),
+            )
+            .order_by(ContentPost.created_at, ContentPost.id)
+            .execution_options(populate_existing=True)
+        )
+        return list(result)
+
+    async def apply_capture_sources(
+        self,
+        business_id: UUID,
+        capture_id: UUID,
+        *,
+        source_url: str,
+        source_title: str,
+        sources: tuple[dict[str, str], ...],
+        verified: bool,
+        post_updates: tuple[PostComplianceUpdate, ...] = (),
+    ) -> Capture:
+        """Store a capture's new sources/verified flag and re-checked posts in ONE transaction."""
+        try:
+            capture = await self.get_capture(business_id, capture_id)
+            capture.source_url = source_url
+            capture.source_title = source_title
+            capture.sources = [dict(s) for s in sources]
+            capture.verified = verified
+            for update_ in post_updates:
+                post = await self._get_post(business_id, update_.post_id)
+                post.deterministic_compliant = update_.deterministic_compliant
+                post.non_compliance_reason = update_.non_compliance_reason
+                post.failed_checks = list(update_.failed_checks)
+            await self._session.commit()
+        except Exception:
+            await self._session.rollback()
+            raise
+        return await self.get_capture(business_id, capture_id)
 
     async def get_capture_trust(self, business_id: UUID) -> dict[UUID, CaptureTrust]:
         """Verified / search-query status of every capture of the business, by id."""
@@ -676,6 +751,7 @@ __all__ = [
     "NebiusLogInput",
     "NotFoundError",
     "PersonalCaptureError",
+    "PostComplianceUpdate",
     "POST_STATUSES",
     "PostInput",
     "StatusConflictError",

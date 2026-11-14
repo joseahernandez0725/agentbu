@@ -24,6 +24,14 @@ NEBIUS_REASONING_BY_PURPOSE  no  JSON map ``purpose -> bool``: reasoning on (``t
                                  llm_review off (fast calls, same answer); generation on. A purpose
                                  not in the map keeps reasoning on. Off sends
                                  ``extra_body={"chat_template_kwargs": {"enable_thinking": False}}``.
+RATE_LIMIT_CAPTURES_PER_HOUR      no  ``30``. Accepted captures per token per sliding hour (REST and MCP).
+RATE_LIMIT_GENERATIONS_PER_HOUR   no  ``30``. Generations and post edits per token per sliding hour.
+CAPTURE_MAX_CONTENT_CHARS         no  ``20000``. Longest capture content accepted (REST and MCP).
+CAPTURE_MAX_SOURCES               no  ``10``. Most source links per capture (REST and MCP).
+CORS_ALLOWED_ORIGINS              no  Comma-separated origins allowed cross-origin (the extension
+                                      ``chrome-extension://<id>`` and PWA origins). Empty: none.
+MCP_ALLOWED_HOSTS                 no  Comma-separated public host names of the MCP endpoint. Empty:
+                                      localhost only. ``*`` disables the host check (quick tunnel only).
 NEBIUS_MODEL_RATES     no        JSON map ``model_id -> {input_per_1k, output_per_1k}`` in USD
                                  per 1K tokens, used for cost estimation. Default:
                                  super-120b: 0.0003 in / 0.0009 out ($0.30 / $0.90 per 1M);
@@ -38,7 +46,6 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
-from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -108,10 +115,14 @@ class Settings(DatabaseTestSettings):
         default_factory=lambda: dict(DEFAULT_REASONING_BY_PURPOSE)
     )
 
-    # TEMPORARY (capture spec, task 1 MCP spike; removed in task 6). Both must be set to
-    # enable ``/mcp/<SPIKE_MCP_TOKEN>``; leave unset and the MCP endpoint does not exist.
-    SPIKE_MCP_TOKEN: str | None = None
-    SPIKE_BUSINESS_ID: UUID | None = None
+    # Capture limits and network settings (capture spec). See ``contentbu.limits.AppLimits``.
+    RATE_LIMIT_CAPTURES_PER_HOUR: int = Field(default=30, ge=1)
+    RATE_LIMIT_GENERATIONS_PER_HOUR: int = Field(default=30, ge=1)
+    CAPTURE_MAX_CONTENT_CHARS: int = Field(default=20_000, ge=1)
+    CAPTURE_MAX_SOURCES: int = Field(default=10, ge=1)
+    CORS_ALLOWED_ORIGINS: str = ""
+    MCP_ALLOWED_HOSTS: str = ""
+
     @model_validator(mode="after")
     def _review_defaults_to_fast(self) -> Settings:
         if not self.NEBIUS_REVIEW_MODEL:

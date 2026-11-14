@@ -83,3 +83,22 @@ Decisions made while building:
 - The idea guard allows numbers from the capture text and from source link titles, not from URLs.
 - `BusinessContext` was left as topics and audience only (a skeleton-core test pins that); the time zone is bound to
   the Nebius components at construction instead.
+
+## Capture: tasks 3 to 7 (tokens, rate limits, log redaction, the full MCP tool)
+
+Date: 2026-11-08.
+
+- Tokens: `cbt_<id>_<secret>`, SHA-256 of the secret only, three labels (`mcp`, `extension`, `pwa`), CLI to issue, list
+  and revoke. Writes and Nebius spending routes need a `pwa` token; reads stay open. 401, 403, 404 as designed, and a
+  422 handler that never echoes the submitted value.
+- Add a source to a capture (Requirement 11.5): the capture becomes verified and its draft and approved posts are
+  re-checked, so a post blocked by an unverified number can be approved afterwards.
+- Rate limit per token (30 captures and 30 generations per sliding hour, in the database, row-locked); edits count as
+  generations; a 429 carries `Retry-After`.
+- Log redaction (record factory plus filter plus our own access log) and the secret-hygiene property.
+- MCP: the spike's shared token is gone. `/mcp/<token>` (or a bearer header on `/mcp`) with an `mcp` token, label scope,
+  caps, rate limit, plain results. Spike settings removed.
+- Properties C2, C3 and C8 added; C1, C4, C9, C10, C11 still pass. Backend suite: 479 passed.
+
+Open: the manual Claude connector check against the real-token URL (task 7). The PWA does not send a token yet, so its
+write actions answer 401 until task 8.

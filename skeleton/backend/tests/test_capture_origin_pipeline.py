@@ -13,7 +13,7 @@ from uuid import uuid4
 
 import httpx
 import pytest
-from capture_support import temp_business
+from capture_support import bearer, issue_token, temp_business
 from sqlalchemy import text
 
 from contentbu.api.app import create_app
@@ -210,7 +210,10 @@ async def test_profile_timezone_round_trips_through_the_repository_and_the_api(s
     async with temp_business(session_factory, timezone="America/New_York") as (repo, _, bid):
         assert (await repo.get_profile(bid)).timezone == "America/New_York"
         app = create_app(session_factory)
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
+        token = await issue_token(session_factory, bid, "pwa")
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://t", headers=bearer(token)
+        ) as client:
             res = await client.put(
                 f"/api/businesses/{bid}/profile", json={"name": "Capture Co", "timezone": "Europe/Madrid"}
             )

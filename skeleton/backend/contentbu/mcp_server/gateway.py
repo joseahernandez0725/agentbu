@@ -1,41 +1,47 @@
-"""ASGI gateway in front of the MCP app: authenticates ``/mcp/<token>`` first.
+"""ASGI gateway in front of the MCP app: authenticates before any MCP parsing.
 
-SPIKE (capture spec, task 1): the token is a single shared value from
-``SPIKE_MCP_TOKEN`` and the business is ``SPIKE_BUSINESS_ID``. Task 6 replaces this
-with per-business tokens (label ``mcp``) and the bearer-header alternative.
+ChatGPT and Claude web custom connectors support OAuth or no authentication, not custom
+headers, so the primary method is a secret path: ``/mcp/<token>`` with a token labeled
+``mcp``. A client that can send headers may use ``Authorization: Bearer <token>`` on
+``/mcp`` instead. If both are present and differ the request is refused.
 
-Order matters: the token is checked BEFORE the MCP SDK parses anything, so a bad
-request never reaches a tool and never costs a Nebius call. The path is rewritten to
-``/mcp`` before forwarding, so the SDK (and anything it logs) never sees the token.
+* Authentication (401) and label scope (403) run first, so a bad request never reaches the
+  MCP SDK, a tool, or Nebius.
+* The token is stripped from the path (and the query string) before the request is
+  forwarded, so nothing downstream can log it. Our own access log redacts it too.
+* Any path other than ``/mcp`` or ``/mcp/<one segment>`` is refused with the same 401.
 """
 
 from __future__ import annotations
 
-import hmac
-from uuid import UUID
-
 from fastapi import FastAPI
+from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from contentbu.mcp_server.server import SpikeContext, current_context
+from contentbu.auth.deps import authenticate
+from contentbu.auth.errors import (
+    FORBIDDEN_MESSAGE,
+    UNAUTHORIZED_MESSAGE,
+    AuthenticationError,
+    ForbiddenError,
+)
+from contentbu.mcp_server.server import McpRequestContext, current_context
 
-UNAUTHORIZED = {"detail": "Missing or invalid access token."}
+
+def _bearer(headers: Headers) -> str | None:
+    value = headers.get("authorization")
+    if not value:
+        return None
+    scheme, _, token = value.partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        return None
+    return token.strip()
 
 
-class McpSpikeGateway:
-    def __init__(
-        self,
-        app: ASGIApp,
-        *,
-        token: str,
-        business_id: UUID,
-        mcp_asgi: ASGIApp,
-        fastapi_app: FastAPI,
-    ) -> None:
+class McpGateway:
+    def __init__(self, app: ASGIApp, *, mcp_asgi: ASGIApp, fastapi_app: FastAPI) -> None:
         self.app = app
-        self._token = token.encode()
-        self._business_id = business_id
         self._mcp_asgi = mcp_asgi
         self._fastapi_app = fastapi_app
 
@@ -48,18 +54,34 @@ class McpSpikeGateway:
             await self.app(scope, receive, send)
             return
 
-        parts = path.split("/")  # "/mcp/<token>" -> ["", "mcp", "<token>"]
-        supplied = parts[2].encode() if len(parts) == 3 else b""
-        if not supplied or not hmac.compare_digest(supplied, self._token):
-            response = JSONResponse(
-                UNAUTHORIZED, status_code=401, headers={"WWW-Authenticate": "Bearer"}
-            )
-            await response(scope, receive, send)
+        parts = path.split("/")  # "/mcp/<t>" -> ["", "mcp", "<t>"]
+        header_token = _bearer(Headers(scope=scope))
+        path_token = parts[2] if len(parts) == 3 and parts[2] else None
+        refused = (
+            len(parts) > 3  # an extra segment, even an empty one
+            or (path_token is not None and header_token is not None and path_token != header_token)
+        )
+        raw = None if refused else (path_token or header_token)
+
+        try:
+            if refused:
+                raise AuthenticationError()
+            async with self._fastapi_app.state.session_factory() as session:
+                auth = await authenticate(session, raw, {"mcp"})
+        except AuthenticationError:
+            await self._reply(scope, receive, send, 401, UNAUTHORIZED_MESSAGE, {"WWW-Authenticate": "Bearer"})
+            return
+        except ForbiddenError:
+            await self._reply(scope, receive, send, 403, FORBIDDEN_MESSAGE)
             return
 
-        current_context.set(SpikeContext(self._fastapi_app, self._business_id))
-        forwarded = {**scope, "path": "/mcp", "raw_path": b"/mcp"}
+        current_context.set(McpRequestContext(self._fastapi_app, auth))
+        forwarded = {**scope, "path": "/mcp", "raw_path": b"/mcp", "query_string": b""}
         await self._mcp_asgi(forwarded, receive, send)
 
+    @staticmethod
+    async def _reply(scope, receive, send, status: int, detail: str, headers: dict | None = None) -> None:
+        await JSONResponse({"detail": detail}, status_code=status, headers=headers)(scope, receive, send)
 
-__all__ = ["McpSpikeGateway"]
+
+__all__ = ["McpGateway"]

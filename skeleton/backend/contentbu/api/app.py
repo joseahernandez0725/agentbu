@@ -8,26 +8,35 @@ Error contract:
 * unknown network, empty edit text -> 422
 * any Nebius failure -> 502 "Content generation failed. Please try again."
   (the raw provider message is never exposed)
+* missing, malformed, unknown, wrong or revoked token -> 401 (always the same body)
+* valid token used outside its label's scope -> 403
+* valid token of another business -> 404 (same as an unknown business)
+* hourly capture/generation budget used up -> 429 with ``Retry-After``
+* invalid input -> 422 with ``loc`` and ``msg`` only: the submitted value is never echoed,
+  so a capture's content cannot leak into an error body or a log
 """
 
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
 from pathlib import Path
-from uuid import UUID
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.middleware.cors import CORSMiddleware
 from mcp.server.transport_security import TransportSecuritySettings
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from contentbu.api.deps import ComponentFactory, nebius_component_factory
 from contentbu.api.routes import router
+from contentbu.auth.errors import AuthenticationError, ForbiddenError, RateLimitExceeded
 from contentbu.components.nebius import NebiusError
+from contentbu.limits import AppLimits
+from contentbu.logging_redaction import AccessLog, configure_logging, install_log_redaction
 from contentbu.config import get_settings
-from contentbu.mcp_server.gateway import McpSpikeGateway
+from contentbu.mcp_server.gateway import McpGateway
 from contentbu.mcp_server.server import build_server
 from contentbu.origin import CaptureTooLargeError, InvalidOriginError, OverrideNotAllowedError
 from contentbu.repository import NotFoundError
@@ -41,56 +50,99 @@ def _json(status_code: int, **body: object) -> JSONResponse:
     return JSONResponse(status_code=status_code, content=body)
 
 
-@dataclass(frozen=True)
-class SpikeMcpConfig:
-    """TEMPORARY (MCP spike, removed in task 6): shared path token and target business."""
+LOCALHOST_HOSTS = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
 
-    token: str
-    business_id: UUID
+
+def mcp_transport_security(hosts: tuple[str, ...]) -> TransportSecuritySettings:
+    """Host check of the MCP SDK from ``MCP_ALLOWED_HOSTS``.
+
+    Empty: localhost only. ``*``: no host check (a throwaway quick tunnel, whose name changes
+    on every run; the secret path still authenticates). Otherwise exactly the listed public
+    names, with and without a port. Browsers' ``Origin`` headers are never allowed: the
+    connectors call from a server.
+    """
+    if "*" in hosts:
+        return TransportSecuritySettings(enable_dns_rebinding_protection=False)
+    allowed = list(LOCALHOST_HOSTS) if not hosts else [h for name in hosts for h in (name, f"{name}:*")]
+    return TransportSecuritySettings(
+        enable_dns_rebinding_protection=True, allowed_hosts=allowed, allowed_origins=[]
+    )
 
 
 def create_app(
     session_factory: async_sessionmaker[AsyncSession],
     component_factory: ComponentFactory = nebius_component_factory,
     apps_dir: Path | str | None = None,
-    spike_mcp: SpikeMcpConfig | None = None,
+    limits: AppLimits | None = None,
 ) -> FastAPI:
-    mcp_asgi = None
-    mcp_server = None
-    if spike_mcp is not None:
-        mcp_server = build_server()
-        # Stateless + JSON: no session affinity needed. DNS-rebinding protection is off
-        # for the spike because a quick-tunnel hostname changes on every run; the secret
-        # path authenticates instead. Task 6 configures MCP_ALLOWED_HOSTS properly.
-        mcp_asgi = mcp_server.streamable_http_app(
-            stateless_http=True,
-            json_response=True,
-            streamable_http_path="/mcp",
-            transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
-        )
+    install_log_redaction()
+    limits = limits or AppLimits()
+    # Stateless + JSON: no session affinity needed on Cloud Run, and every request carries
+    # its own authentication (the gateway below).
+    mcp_server = build_server()
+    mcp_asgi = mcp_server.streamable_http_app(
+        stateless_http=True,
+        json_response=True,
+        streamable_http_path="/mcp",
+        transport_security=mcp_transport_security(limits.mcp_allowed_hosts),
+    )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         # The SDK requires its session manager to run for the app's lifetime.
-        if mcp_server is None:
+        async with mcp_server.session_manager.run():
             yield
-        else:
-            async with mcp_server.session_manager.run():
-                yield
 
     app = FastAPI(title="ContentBu", lifespan=lifespan)
     app.state.session_factory = session_factory
     app.state.component_factory = component_factory
     app.state.apps_dir = apps_dir
+    app.state.limits = limits
     app.include_router(router)
-    if spike_mcp is not None and mcp_asgi is not None:
+    # Authenticates /mcp before any MCP parsing (innermost of the middlewares).
+    app.add_middleware(McpGateway, mcp_asgi=mcp_asgi, fastapi_app=app)
+
+    if app.state.limits.cors_allowed_origins:
+        # Bearer tokens need no cookies, so credentials stay off and "*" is never combined
+        # with them. An empty setting adds no CORS middleware: no cross-origin access.
         app.add_middleware(
-            McpSpikeGateway,
-            token=spike_mcp.token,
-            business_id=spike_mcp.business_id,
-            mcp_asgi=mcp_asgi,
-            fastapi_app=app,
+            CORSMiddleware,
+            allow_origins=list(app.state.limits.cors_allowed_origins),
+            allow_methods=["GET", "POST", "PUT"],
+            allow_headers=["Authorization", "Content-Type"],
+            allow_credentials=False,
         )
+
+    # Outermost: logs method, redacted path, status and duration, nothing else.
+    app.add_middleware(AccessLog)
+
+    @app.exception_handler(AuthenticationError)
+    async def _unauthorized(_: Request, exc: AuthenticationError) -> JSONResponse:
+        res = _json(401, detail=str(exc))
+        res.headers["WWW-Authenticate"] = "Bearer"
+        return res
+
+    @app.exception_handler(ForbiddenError)
+    async def _forbidden(_: Request, exc: ForbiddenError) -> JSONResponse:
+        return _json(403, detail=str(exc))
+
+    @app.exception_handler(RateLimitExceeded)
+    async def _rate_limited(_: Request, exc: RateLimitExceeded) -> JSONResponse:
+        res = _json(
+            429, detail=exc.message, limit=exc.plural, retry_after_s=exc.retry_after_s
+        )
+        res.headers["Retry-After"] = str(exc.retry_after_s)
+        return res
+
+    @app.exception_handler(RequestValidationError)
+    async def _invalid_input(_: Request, exc: RequestValidationError) -> JSONResponse:
+        # FastAPI's default body echoes each rejected ``input``: for a long capture that
+        # would copy the owner's content into the error. Report where and why only.
+        errors = [
+            {"loc": [str(part) for part in e.get("loc", ())], "msg": str(e.get("msg", ""))}
+            for e in exc.errors()
+        ]
+        return _json(422, detail=errors)
 
     @app.exception_handler(NotFoundError)
     async def _not_found(_: Request, exc: NotFoundError) -> JSONResponse:
@@ -133,16 +185,13 @@ def create_app(
 
 def create_default_app() -> FastAPI:
     """Production entry point: ``uvicorn contentbu.api.app:create_default_app --factory``."""
+    configure_logging()  # redaction on, our access log on, uvicorn's access log off
     settings = get_settings()
     engine = create_async_engine(settings.DATABASE_URL, pool_pre_ping=True)
-    spike = (
-        SpikeMcpConfig(settings.SPIKE_MCP_TOKEN, settings.SPIKE_BUSINESS_ID)
-        if settings.SPIKE_MCP_TOKEN and settings.SPIKE_BUSINESS_ID
-        else None
-    )
     return create_app(
-        async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False), spike_mcp=spike
+        async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False),
+        limits=AppLimits.from_settings(settings),
     )
 
 
-__all__ = ["NEBIUS_FAILURE_MESSAGE", "SpikeMcpConfig", "create_app", "create_default_app"]
+__all__ = ["NEBIUS_FAILURE_MESSAGE", "create_app", "mcp_transport_security", "create_default_app"]

@@ -1,0 +1,55 @@
+"""Runtime limits and network settings of the API, injectable for tests.
+
+``create_app`` stores one :class:`AppLimits` on ``app.state``; ``create_default_app``
+builds it from :class:`contentbu.config.Settings`. Tests pass their own values (for
+example a small rate limit), so no test needs the real environment.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from contentbu.origin import DEFAULT_MAX_CONTENT_CHARS, DEFAULT_MAX_SOURCES
+
+if TYPE_CHECKING:
+    from contentbu.config import Settings
+
+RATE_KINDS = ("capture", "generation")
+
+
+def split_csv(value: str) -> tuple[str, ...]:
+    return tuple(part.strip() for part in value.split(",") if part.strip())
+
+
+@dataclass(frozen=True)
+class AppLimits:
+    captures_per_hour: int = 30
+    generations_per_hour: int = 30
+    max_content_chars: int = DEFAULT_MAX_CONTENT_CHARS
+    max_sources: int = DEFAULT_MAX_SOURCES
+    cors_allowed_origins: tuple[str, ...] = ()
+    # Public host names the MCP endpoint answers to. Empty: localhost only. "*": no host
+    # check (for a throwaway quick tunnel; the secret path still authenticates).
+    mcp_allowed_hosts: tuple[str, ...] = ()
+
+    def limit_for(self, kind: str) -> int:
+        if kind == "capture":
+            return self.captures_per_hour
+        if kind == "generation":
+            return self.generations_per_hour
+        raise ValueError(f"unknown rate kind: {kind!r}")
+
+    @classmethod
+    def from_settings(cls, settings: Settings) -> AppLimits:
+        return cls(
+            captures_per_hour=settings.RATE_LIMIT_CAPTURES_PER_HOUR,
+            generations_per_hour=settings.RATE_LIMIT_GENERATIONS_PER_HOUR,
+            max_content_chars=settings.CAPTURE_MAX_CONTENT_CHARS,
+            max_sources=settings.CAPTURE_MAX_SOURCES,
+            cors_allowed_origins=split_csv(settings.CORS_ALLOWED_ORIGINS),
+            mcp_allowed_hosts=split_csv(settings.MCP_ALLOWED_HOSTS),
+        )
+
+
+__all__ = ["AppLimits", "RATE_KINDS", "split_csv"]

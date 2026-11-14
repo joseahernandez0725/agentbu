@@ -99,9 +99,31 @@ class BusinessProfileOut(ProfileFields):
 # ---------------------------------------------------------------------------
 
 
+class SourceLinkIn(ApiModel):
+    """A source link sent by a client. The URL scheme is validated by the service, not echoed."""
+
+    url: str = Field(min_length=1, max_length=2048)
+    title: str = Field(default="", max_length=300)
+
+
 class CaptureSubmitIn(ApiModel):
+    """Body of ``POST /businesses/{id}/captures`` (the PWA, always the ``manual`` channel).
+
+    There is no ``source_type`` here: the token's label decides the channel. The content
+    size cap is configuration (``CAPTURE_MAX_CONTENT_CHARS``) and is enforced by the service.
+    """
+
     content: str = Field(min_length=1)
     owner_override: bool = False
+    source_url: str = Field(default="", max_length=2048)
+    source_title: str = Field(default="", max_length=300)
+    sources: list[SourceLinkIn] = Field(default_factory=list, max_length=100)
+
+
+class AddSourcesIn(ApiModel):
+    """Body of ``POST /businesses/{id}/captures/{capture_id}/sources``."""
+
+    sources: list[SourceLinkIn] = Field(min_length=1, max_length=100)
 
 
 class SourceLinkOut(ApiModel):
@@ -305,7 +327,9 @@ __all__ = [
     "ApiModel",
     "BusinessOut",
     "BusinessProfileOut",
+    "AddSourcesIn",
     "CaptureOut",
+    "SourceLinkIn",
     "CaptureSubmitIn",
     "CaptureSubmitOut",
     "ClaimOut",

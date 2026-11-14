@@ -66,47 +66,75 @@ alembic upgrade head --sql            # print SQL without connecting
 
 The initial migration is `alembic/versions/0001_initial.py`.
 
-## Manual check: Claude custom connector (capture spec, MCP spike)
+## Access tokens, rate limits and logs (capture spec)
 
-TEMPORARY. This exercises `save_for_content` behind `/mcp/<token>` with one shared spike token. It is replaced by
-per-business tokens in capture task 6. The spike needs the real database, the seeded ContaBu business and a real
-`NEBIUS_API_KEY`, so you see a real idea.
+Every endpoint that writes data or spends Nebius calls needs a token of the business:
+`Authorization: Bearer <token>`. Read endpoints (`GET`) stay open for the public demo. Tokens have a label that
+limits what they can do:
 
-Prerequisites: PostgreSQL running with `DATABASE_URL` migrated (`alembic upgrade head`), ContaBu seeded
-(`python -m contentbu.seed --industry professional-services --business contabu`), and `cloudflared` installed
-(it is not installed on this machine yet; see https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/).
+| Label | May call |
+|---|---|
+| `pwa` | every protected REST route (captures, add a source, generate, edit, approve, mark posted, reject, profile update) |
+| `extension` | the extension endpoints (added with the extension) |
+| `mcp` | the MCP endpoint only |
 
-1. Generate a spike token and find the ContaBu business id (re-running the seed is idempotent and prints
-   `... id=<uuid>`):
+A missing, malformed, unknown or revoked token is `401` (always the same body), a token used outside its label is
+`403`, a token of another business is `404`. Tokens are generated with 256 random bits and stored only as a SHA-256
+hash. There are no owner accounts, so you manage tokens from the command line (run from `skeleton/backend/`):
+
+```
+python -m contentbu.token issue  --business <uuid> --label mcp|extension|pwa   # prints the token once
+python -m contentbu.token list   --business <uuid>     # label, created, last used, status; never the value
+python -m contentbu.token revoke --token-id <uuid>     # revokes that one token; the others keep working
+```
+
+Each token may take at most 30 captures and 30 generations per sliding hour (`RATE_LIMIT_*_PER_HOUR`); editing a
+post counts as a generation. Over the limit the API answers `429` with `Retry-After`, and the MCP tool returns the
+same message as a tool error. The counters live in the database, so they hold across instances.
+
+Logs: the app writes its own access log (method, path, status, duration) and redacts token-shaped strings and
+everything after `/mcp/` in every log record. Run uvicorn with `--no-access-log` (its own access line prints the
+path before redaction; `create_default_app` also silences it):
+
+```
+uvicorn contentbu.api.app:create_default_app --factory --port 8001 --no-access-log
+```
+
+Caveat that code cannot fix: on Cloud Run, Google's own request log records the full URL, including
+`/mcp/<token>`. That log lives in your Google Cloud project, not in this repository. The `mcp` token can only save
+captures for one business, is rate limited, and can be revoked alone, so a leak is contained. The fix, if it ever
+matters, is OAuth for the connector.
+
+## Manual check: Claude custom connector (capture spec)
+
+The MCP endpoint is `https://<host>/mcp/<token>` with a token labeled `mcp`. It needs the real database, the seeded
+business and a real `NEBIUS_API_KEY`, so you see a real idea. `cloudflared` must be installed
+(https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/).
+
+1. Seed the business and issue an `mcp` token (the seed prints `... id=<uuid>`):
    ```
-   python -c "import secrets; print('cbt_spike_' + secrets.token_hex(32))"
    python -m contentbu.seed --industry professional-services --business contabu
+   python -m contentbu.token issue --business <uuid> --label mcp
    ```
-   Put both in `skeleton/backend/.env` (gitignored; never commit them):
-   ```
-   SPIKE_MCP_TOKEN=<the token>
-   SPIKE_BUSINESS_ID=<the ContaBu business id>
-   ```
-2. Make sure nothing else uses port 8001 (a previous backend may still be running there), then start the backend:
+2. A quick tunnel's host name changes on every run, so tell the MCP host check to accept any host for this test only
+   (put it in `skeleton/backend/.env`, which is gitignored): `MCP_ALLOWED_HOSTS=*`. For a fixed public name, list it
+   instead (`MCP_ALLOWED_HOSTS=api.example.com`).
+3. Make sure nothing else uses port 8001 (an old backend may still be running), then start the backend:
    ```
    uvicorn contentbu.api.app:create_default_app --factory --port 8001 --no-access-log
    ```
-   `--no-access-log` matters: uvicorn's own access line would print the secret path.
-3. In a second terminal start the tunnel and copy the printed `https://<random>.trycloudflare.com` address:
+4. In a second terminal start the tunnel and copy the printed `https://<random>.trycloudflare.com` address:
    ```
    cloudflared tunnel --url http://localhost:8001
    ```
-4. In Claude (web): Settings, Connectors, add a custom connector with the URL
-   `https://<random>.trycloudflare.com/mcp/<SPIKE_MCP_TOKEN>` and no authentication.
-5. In a chat ask a ContaBu-relevant question (for example about quarterly estimated taxes), then say
-   "save this for content". Check that the tool is offered and called, and that the Idea Board shows a new idea.
-   Repeat with a personal sentence (for example "my kid's birthday party") and check that it is discarded.
-6. Note and paste into `docs/kiro-log.md`: what Claude showed when adding the connector (any warning or auth prompt),
-   whether it asked permission before calling the tool, how many source links it sent (the spike's tool result ends
-   with "(spike: N source link(s) received, origin_app=...)"), how the tool result read, and any error.
-
-The quick-tunnel URL is public and temporary: anyone with the full URL can call the tool. To revoke the spike token
-stop the backend and remove `SPIKE_MCP_TOKEN` from `.env` (without it the `/mcp` endpoint does not exist).
+5. In Claude (web): Settings, Connectors, add a custom connector with the URL
+   `https://<random>.trycloudflare.com/mcp/<token>` and no authentication.
+6. In a chat ask a ContaBu-relevant question, then say "save this for content". Check that the tool is called, that
+   Claude looked up and sent source links (the description asks it to), and that the Idea Board shows an idea. Say it
+   again with a personal sentence and check that it is discarded. Ask Claude to save something without looking
+   anything up and check that the result says the figures can't be published until a source is added.
+7. Record the result in `docs/kiro-log.md`. The quick-tunnel URL is public and temporary: anyone with the full URL
+   can call the tool. Revoke the token afterwards with `python -m contentbu.token revoke --token-id <id>`.
 
 ## Capture origin, trust and the date (capture spec)
 
