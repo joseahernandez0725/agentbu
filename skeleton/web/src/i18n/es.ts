@@ -171,6 +171,7 @@ export const es: Strings = {
   },
   languageChoice: {
     only: (language) => language,
-    both: (first, second) => `${first} y ${second}`,
+    // "e" replaces "y" before a word that starts with the sound "i" (inglés, hindi), but not before "hie" or "hia".
+    both: (first, second) => `${first} ${/^(i|hi(?![ea]))/i.test(second) ? "e" : "y"} ${second}`,
   },
 };

@@ -28,6 +28,13 @@ const text = [
   "|---|---|---|",
   ...rows,
   "",
+  "## Joined values, as the owner sees them",
+  "",
+  "| English | Spanish |",
+  "|---|---|",
+  `| ${en.languageChoice.both(en.languageNames.en, en.languageNames.es)} | ${es.languageChoice.both(es.languageNames.es, es.languageNames.en)} |`,
+  `| ${en.languageChoice.both(en.languageNames.es, en.languageNames.en)} | ${es.languageChoice.both(es.languageNames.en, es.languageNames.es)} |`,
+  "",
 ].join("\n");
 writeFileSync(new URL("../../../docs/es-review.md", import.meta.url), text);
 console.log(`${rows.length} strings written to docs/es-review.md`);
