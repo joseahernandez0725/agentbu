@@ -2,8 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useApi } from "../api/ApiContext";
+import { photoSrc } from "../api/client";
 import type { Idea, Network } from "../api/types";
+import { useAppSetup } from "../AppSetup";
+import { initialLanguages, LanguageChoice } from "../components/LanguageChoice";
 import { Empty, ErrorState, Loading } from "../components/States";
+import { useT } from "../i18n";
 import { snippet } from "../format";
 import { provenanceLine } from "../provenance";
 
@@ -11,7 +15,12 @@ function IdeaCard({ idea, networks }: { idea: Idea; networks: Network[] | undefi
   const api = useApi();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const t = useT();
+  const { languages, default_languages: defaults } = useAppSetup();
   const [chosen, setChosen] = useState<string | undefined>();
+  // Only an industry with several languages asks; the choice starts at the business's default.
+  const [postLanguages, setPostLanguages] = useState<string[]>(() => initialLanguages(languages, defaults));
+  const photo = idea.captures.find((c) => c.media_type === "photo" && c.photo_url);
   // The first network of the style pack until the owner picks another.
   const network = chosen ?? networks?.[0]?.slug;
 
@@ -21,7 +30,11 @@ function IdeaCard({ idea, networks }: { idea: Idea; networks: Network[] | undefi
   });
 
   const generate = useMutation({
-    mutationFn: () => api.generatePost(idea.id, network ?? ""),
+    // An industry with one language sends exactly the request it always did.
+    mutationFn: () =>
+      languages.length > 1
+        ? api.generatePost(idea.id, network ?? "", postLanguages)
+        : api.generatePost(idea.id, network ?? ""),
     onSuccess: (post) => {
       void queryClient.invalidateQueries({ queryKey: ["ideas"] });
       navigate(`/posts/${post.id}`, { state: { droppedClaims: post.dropped_claims } });
@@ -34,6 +47,14 @@ function IdeaCard({ idea, networks }: { idea: Idea; networks: Network[] | undefi
     <li className="card">
       <h3 className="idea-title">{idea.title}</h3>
       {idea.summary && <p className="idea-summary">{idea.summary}</p>}
+      {photo?.photo_url && (
+        <img
+          className="photo-thumb"
+          src={photoSrc(photo.photo_url)}
+          alt={t.ideas.thumbnailFor(snippet(idea.title, 40))}
+          loading="lazy"
+        />
+      )}
       <p className="origin">{provenanceLine(idea.captures)}</p>
       <div className="row">
         <label>
@@ -50,6 +71,15 @@ function IdeaCard({ idea, networks }: { idea: Idea; networks: Network[] | undefi
             ))}
           </select>
         </label>
+        {languages.length > 1 && (
+          <LanguageChoice
+            languages={languages}
+            value={postLanguages}
+            onChange={setPostLanguages}
+            disabled={busy}
+            label={t.ideas.postLanguages}
+          />
+        )}
         <button type="button" disabled={busy || !network} onClick={() => generate.mutate()}>
           {generate.isPending ? "Generating…" : "Generate post"}
         </button>

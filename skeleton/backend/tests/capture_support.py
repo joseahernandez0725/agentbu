@@ -39,12 +39,13 @@ async def temp_business(session_factory, name: str = "Capture Co", **profile):
             yield repo, session, bid
         finally:
             await session.rollback()
-    async with session_factory() as cleanup:
-        await cleanup.execute(delete(ContentPost).where(ContentPost.business_id == bid))
-        await cleanup.execute(delete(Business).where(Business.id == bid))
-        await cleanup.commit()
-
-
+            # Cleanup runs even when the test body raised or the session is broken: a fresh session, and
+            # every row that references the business goes (posts first, then the business; captures, ideas,
+            # photos and tokens cascade from it).
+            async with session_factory() as cleanup:
+                await cleanup.execute(delete(ContentPost).where(ContentPost.business_id == bid))
+                await cleanup.execute(delete(Business).where(Business.id == bid))
+                await cleanup.commit()
 async def issue_token(session_factory, business_id, label: str = "pwa") -> str:
     """A fresh token for the business, created at run time (never a literal)."""
     from contentbu.auth.tokens import TokenRepository

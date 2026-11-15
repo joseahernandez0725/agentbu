@@ -39,6 +39,12 @@ async def test_the_describer_sends_one_image_url_data_url_and_one_vision_call():
     assert "Owner's note: a note" in text and "cannot tell" in text
 
 
+def test_the_describer_is_told_not_to_restate_or_mention_the_note():
+    for note in ("", "a note"):
+        prompt = build_vision_prompt(note, [])
+        assert "Do not restate, quote or mention the owner's note" in prompt
+
+
 async def test_avoid_terms_are_named_in_the_retry_prompt():
     assert "Kohler" in build_vision_prompt("", ["Kohler", "12"]) and "12" in build_vision_prompt("", ["12"])
     assert "No owner's note" in build_vision_prompt("", [])

@@ -2,10 +2,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useLocation, useParams } from "react-router";
 import { useApi } from "../api/ApiContext";
+import { photoSrc } from "../api/client";
 import type { Capture, Claim, ContentPost, DroppedClaim } from "../api/types";
 import { Empty, ErrorState, Loading } from "../components/States";
 import { describeFailedChecks } from "../failedChecks";
 import { formatDate, snippet } from "../format";
+import { languageName, useT } from "../i18n";
+import { composeCaption, numbersDiffer } from "../numbers";
 import { linkText, safeHttpUrl } from "../safeUrl";
 
 function sourceLabel(id: string, captures: Capture[] | undefined): string {
@@ -26,13 +29,18 @@ export function ClaimSources({
   claim: Claim;
   captures: Capture[] | undefined;
 }) {
+  const t = useT();
   const src = claim.source;
+  const photo = captures?.find((c) => c.id === claim.source_capture_id && c.media_type === "photo" && c.photo_url);
   const first = safeHttpUrl(src?.source_url);
   const also = (src?.sources ?? [])
     .map((l) => ({ url: safeHttpUrl(l.url), title: l.title }))
     .filter((l): l is { url: URL; title: string } => l.url !== null && l.url.href !== first?.href);
   return (
     <>
+      {photo?.photo_url && (
+        <img className="photo-thumb" src={photoSrc(photo.photo_url)} alt={t.post.claimPhotoAlt} loading="lazy" />
+      )}
       <p className="muted">
         Source:{" "}
         {first ? (
@@ -88,12 +96,36 @@ function AddSource({ captureId, onAdded }: { captureId: string; onAdded: () => v
   );
 }
 
+/** The Caption against the network's limit, with each language's share. Shown for posts in several languages. */
+function CaptionLength({ texts, network }: { texts: Record<string, string>; network: string }) {
+  const api = useApi();
+  const t = useT();
+  const networks = useQuery({ queryKey: ["networks"], queryFn: () => api.listNetworks() });
+  const limit = networks.data?.find((n) => n.slug === network);
+  if (!limit) return null;
+  const length = composeCaption(texts).length;
+  return (
+    <p className={length > limit.max_length ? "fail" : "muted"} id="caption-length">
+      {t.post.captionLength(length, limit.max_length, limit.display_name)}{" "}
+      {Object.entries(texts)
+        .map(([language, text]) => t.post.captionShare(languageName(t, language), text.length))
+        .join(", ")}
+    </p>
+  );
+}
+
 function PostBody({ post, dropped }: { post: ContentPost; dropped: DroppedClaim[] }) {
   const api = useApi();
   const queryClient = useQueryClient();
   const captures = useQuery({ queryKey: ["captures"], queryFn: () => api.listCaptures() });
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(post.post_text);
+  const t = useT();
+  // The post's own languages, in its order. An older post has only `post_text`.
+  const texts = post.texts && Object.keys(post.texts).length > 0 ? post.texts : { en: post.post_text };
+  const languages = Object.keys(texts);
+  const multi = languages.length > 1;
+  // The language being edited (one at a time), with its draft.
+  const [editing, setEditing] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ["post", post.id] });
@@ -106,12 +138,17 @@ function PostBody({ post, dropped }: { post: ContentPost; dropped: DroppedClaim[
   };
 
   const save = useMutation({
-    mutationFn: () => api.editPost(post.id, draft),
+    // One language: the same request as always. Several: only the edited language is sent.
+    mutationFn: () => api.editPost(post.id, multi && editing ? { [editing]: draft } : draft),
     onSuccess: (saved) => {
       update(saved);
-      setEditing(false);
+      setEditing(null);
     },
   });
+  const startEdit = (language: string) => {
+    setDraft(texts[language]);
+    setEditing(language);
+  };
   const approve = useMutation({ mutationFn: () => api.approvePost(post.id), onSuccess: update });
   const markPosted = useMutation({ mutationFn: () => api.markPosted(post.id), onSuccess: update });
 
@@ -122,40 +159,66 @@ function PostBody({ post, dropped }: { post: ContentPost; dropped: DroppedClaim[
         <span className="muted">{post.network}</span>
       </p>
 
-      {editing ? (
-        <div>
-          <label htmlFor="post-text">Post text</label>
-          <textarea
-            id="post-text"
-            rows={10}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-          <div className="row">
-            <button
-              type="button"
-              disabled={save.isPending || !draft.trim()}
-              onClick={() => save.mutate()}
-            >
-              {save.isPending ? "Saving…" : "Save edit"}
-            </button>
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => {
-                setEditing(false);
-                setDraft(post.post_text);
-              }}
-            >
-              Cancel
-            </button>
-          </div>
-          {save.isError && <ErrorState error={save.error} onRetry={() => save.mutate()} />}
-        </div>
-      ) : (
-        <blockquote className="post-text">{post.post_text}</blockquote>
+      {post.photo_url && (
+        <figure className="post-photo">
+          <img src={photoSrc(post.photo_url)} alt={t.post.photoAlt} />
+          <figcaption>
+            <a href={photoSrc(post.photo_url, true)} download>
+              {t.post.downloadPhoto}
+            </a>
+          </figcaption>
+        </figure>
       )}
-
+      {languages.map((language) => {
+        const name = languageName(t, language);
+        const isEditing = editing === language;
+        return (
+          <div key={language} className="post-language" lang={language}>
+            {multi && <h3 className="language-title">{name}</h3>}
+            {isEditing ? (
+              <div>
+                <label htmlFor={`post-text-${language}`}>
+                  {multi ? t.post.languageTextLabel(name) : t.post.textLabel}
+                </label>
+                <textarea
+                  id={`post-text-${language}`}
+                  rows={10}
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                />
+                <div className="row">
+                  <button
+                    type="button"
+                    disabled={save.isPending || !draft.trim()}
+                    onClick={() => save.mutate()}
+                  >
+                    {save.isPending ? "Saving…" : multi ? t.post.saveLanguage(name) : "Save edit"}
+                  </button>
+                  <button type="button" className="secondary" onClick={() => setEditing(null)}>
+                    Cancel
+                  </button>
+                </div>
+                {save.isError && <ErrorState error={save.error} onRetry={() => save.mutate()} />}
+              </div>
+            ) : (
+              <>
+                <blockquote className="post-text">{texts[language]}</blockquote>
+                {post.status !== "posted" && editing === null && (
+                  <button type="button" className="secondary" onClick={() => startEdit(language)}>
+                    {multi ? t.post.editLanguage(name) : "Edit"}
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        );
+      })}
+      {multi && <CaptionLength texts={texts} network={post.network} />}
+      {multi && numbersDiffer(texts) && (
+        <p className="notice" role="note">
+          {t.post.differentNumbers}
+        </p>
+      )}
       <h3>Claims and sources</h3>
       {post.claims.length === 0 ? (
         <Empty>No claims in this post.</Empty>
@@ -196,7 +259,7 @@ function PostBody({ post, dropped }: { post: ContentPost; dropped: DroppedClaim[
           <p className="ok">Passed all deterministic checks.</p>
         ) : (
           <div className="fail" role="alert" id="non-compliance">
-            {describeFailedChecks(post.failed_checks ?? []).map((message) => (
+            {describeFailedChecks(post.failed_checks ?? [], t).map((message) => (
               <p key={message}>{message}</p>
             ))}
           </div>
@@ -216,11 +279,6 @@ function PostBody({ post, dropped }: { post: ContentPost; dropped: DroppedClaim[
       </div>
 
       <div className="row">
-        {!editing && post.status !== "posted" && (
-          <button type="button" className="secondary" onClick={() => setEditing(true)}>
-            Edit
-          </button>
-        )}
         {post.status === "draft" && (
           <button
             type="button"

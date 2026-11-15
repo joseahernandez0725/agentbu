@@ -1,4 +1,5 @@
 import type { FailedCheck } from "./api/types";
+import { en, languageName, type Strings } from "./i18n";
 
 /** Shown when a post is not compliant but we cannot explain why (unknown check, legacy row). */
 export const GENERIC_NON_COMPLIANCE =
@@ -7,7 +8,7 @@ export const GENERIC_NON_COMPLIANCE =
 // A number as the server reports it: as written (`$1,000`, `2.5`, `15%`). Same shape as the backend's pattern.
 const WRITTEN_NUMBER = /^[$\u20ac\u00a3]?\d+(?:[.,]\d+)*%?$/;
 
-function describeOne(check: FailedCheck): string {
+function describeOne(check: FailedCheck, t: Strings): string {
   const data = check.data ?? {};
   if (check.check === "number_coverage" && Array.isArray(data.numbers)) {
     const numbers = data.numbers.filter((n): n is string => typeof n === "string" && WRITTEN_NUMBER.test(n));
@@ -28,6 +29,19 @@ function describeOne(check: FailedCheck): string {
       return `This post is ${length} characters and ${where} allows ${max}. Shorten it by ${length - max}.`;
     }
   }
+  if (check.check === "required_lines") {
+    if (typeof data.rule_data_error === "string" && data.rule_data_error.length <= 60) {
+      return t.checks.ruleDataError(data.rule_data_error);
+    }
+    const missing = Array.isArray(data.missing) ? data.missing : [];
+    const messages = missing.flatMap((entry: unknown) => {
+      const { language, line } = (entry ?? {}) as { language?: unknown; line?: unknown };
+      return typeof language === "string" && typeof line === "string" && line.length <= 200
+        ? [t.checks.requiredLineMissing(languageName(t, language), line)]
+        : [];
+    });
+    if (messages.length > 0) return messages.join(" ");
+  }
   return GENERIC_NON_COMPLIANCE;
 }
 
@@ -36,7 +50,7 @@ function describeOne(check: FailedCheck): string {
  * Never contains a check slug or an id: unknown checks get a generic sentence.
  * A non-compliant post with no structured checks still gets one message.
  */
-export function describeFailedChecks(checks: FailedCheck[]): string[] {
-  const messages = [...new Set(checks.map(describeOne))];
+export function describeFailedChecks(checks: FailedCheck[], t: Strings = en): string[] {
+  const messages = [...new Set(checks.map((check) => describeOne(check, t)))];
   return messages.length > 0 ? messages : [GENERIC_NON_COMPLIANCE];
 }

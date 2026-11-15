@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { ApiProvider } from "./api/ApiContext";
 import { App } from "./App";
+import { AppSetupProvider } from "./AppSetup";
 import { BUSINESS_ID } from "./config";
 import { registerServiceWorker } from "./registerSW";
 import "./styles.css";
@@ -19,9 +20,11 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <ApiProvider>
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
+        <AppSetupProvider>
+          <BrowserRouter>
+            <App />
+          </BrowserRouter>
+        </AppSetupProvider>
       </ApiProvider>
     </QueryClientProvider>
   </StrictMode>

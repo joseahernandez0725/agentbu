@@ -1,11 +1,23 @@
-import { NavLink, Route, Routes } from "react-router";
+import { Navigate, NavLink, Route, Routes, useLocation } from "react-router";
+import { useAppSetup } from "./AppSetup";
+import { useT } from "./i18n";
 import { IdeaBoard } from "./screens/IdeaBoard";
+import { PhotoCapture } from "./screens/PhotoCapture";
 import { Settings } from "./screens/Settings";
 import { PostView } from "./screens/PostView";
 import { SubmitCapture } from "./screens/SubmitCapture";
 
-/** Mobile-first shell with the three screens: Submit Capture, Idea Board, Post View. */
+/** `/` opens the first capture screen the industry offers: text stays here, photo redirects to its screen. */
+function CaptureHome() {
+  const { capture_inputs: inputs } = useAppSetup();
+  return inputs[0] === "photo" ? <Navigate to="/capture/photo" replace /> : <SubmitCapture />;
+}
+
+/** Mobile-first shell with the screens: capture (photo and/or text), Idea Board, Post View, Settings. */
 export function App() {
+  const { capture_inputs: inputs } = useAppSetup();
+  const { pathname } = useLocation();
+  const t = useT();
   return (
     <div className="app">
       <header>
@@ -13,15 +25,17 @@ export function App() {
       </header>
       <main>
         <Routes>
-          <Route path="/" element={<SubmitCapture />} />
+          <Route path="/" element={<CaptureHome />} />
+          {inputs.includes("photo") && <Route path="/capture/photo" element={<PhotoCapture />} />}
+          {inputs.includes("text") && <Route path="/capture/text" element={<SubmitCapture />} />}
           <Route path="/ideas" element={<IdeaBoard />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/posts/:postId" element={<PostView />} />
-          <Route path="*" element={<p className="state">Page not found.</p>} />
+          <Route path="*" element={<p className="state">{t.app.pageNotFound}</p>} />
         </Routes>
       </main>
       <nav aria-label="Main">
-        <NavLink to="/" end>
+        <NavLink to="/" end className={({ isActive }) => (isActive || pathname.startsWith("/capture/") ? "active" : "")}>
           Capture
         </NavLink>
         <NavLink to="/ideas">Ideas</NavLink>

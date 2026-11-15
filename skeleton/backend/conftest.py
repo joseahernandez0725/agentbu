@@ -104,6 +104,15 @@ def migrated_schema(test_database_url: str):
         _alembic("downgrade", "base")
 
 
+def _fast_local_connect_args(url: str) -> dict:
+    """Test-only speedups for a database on this machine: no TLS (asyncpg negotiates it by default and
+    it cost about a third of the suite's time) and no wait for the disk flush at commit. Neither changes
+    what a test observes; the test database is disposable. A remote database keeps the defaults."""
+    if make_url(url).host not in ("localhost", "127.0.0.1", "::1"):
+        return {}
+    return {"ssl": False, "server_settings": {"synchronous_commit": "off"}}
+
+
 @pytest.fixture(scope="session")
 async def engine(test_database_url: str, migrated_schema):
     """Session-scoped async engine for the test database.
@@ -111,7 +120,7 @@ async def engine(test_database_url: str, migrated_schema):
     Uses ``asyncpg`` via SQLAlchemy 2.0 async.  The engine is created once
     per test session and disposed when the session ends.
     """
-    engine = create_async_engine(test_database_url, echo=False, pool_pre_ping=True)
+    engine = create_async_engine(test_database_url, echo=False, connect_args=_fast_local_connect_args(test_database_url))
     yield engine
     await engine.dispose()
 

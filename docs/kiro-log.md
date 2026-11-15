@@ -135,3 +135,33 @@ Date: 2026-11-13.
 - `apps/construction/`: pack, four prompts, READMEs and the Master of the Fixes profile with brief facts and TODO markers only.
   Tests use a fictional `Test Contractor` (license `0000000`) built at run time.
 - Properties K2, K3, K4, K7 and K9 pass (K2 also against the database). Backend suite: 548 passed. Web: typecheck, build, 30 tests.
+
+## Construction: tasks 3.8 to 3.11 (PWA, phone-size check, checkpoint)
+Date: 2026-11-14.
+- **Review fixes first.** The generation prompt keeps the three lines added in review (no citations inside a text, contact details
+  only in the closing invitation, the exact JSON shape with claims first); a test checks the rendered prompt holds the rule and ends
+  with the output shape. The photo describer is told not to restate or mention the owner's note. The photo screen asks "What was the
+  job? (optional)" in plain words and does not require it. `temp_business` now cleans up in `finally` (before, a failing test body
+  skipped the cleanup).
+- **Backend suite time.** 227 s to 149 s on a quiet machine (about 200 s while a browser and other apps use the CPU). Causes: the
+  asyncpg connection negotiated TLS to a database on localhost (the test engine now turns TLS off and uses `synchronous_commit=off`,
+  for a local database only), and the two generator-context properties seeded the same scenario twice (merged into one test with both
+  layers, every assertion kept). `pytest-xdist` would help more but needs one database per worker and the database role cannot create
+  databases, so it was not added. No property was weakened (100 examples each).
+- **PWA.** `i18n/` with the typed English table, `AppSetupProvider` (`GET /app`), routing by `capture_inputs`, the photo screen
+  (browser downscale to 2048 px JPEG, multipart, note, discard message with override, retry, unreadable-photo message), the languages
+  selector (preselected from `default_languages`, sent as `languages`, absent for one language, saved as default in Settings through
+  `PUT profile`), thumbnails and photo provenance on the Idea Board, and Post View with the photo, download link, one block per
+  language with its own edit, caption length with each share, the missing license line named by language, and the different-numbers
+  note. Web: typecheck, build and 62 tests pass.
+- **Playwright MCP.** `@playwright/mcp@0.0.85` runs headless Chromium (browser installed with
+  `npx @playwright/mcp install-browser chrome-for-testing`) and reports a 390x844 viewport. Writing `.kiro/settings/mcp.json` was
+  blocked by a permission rule, so the config is not committed. The phone check below drove this same server through a small stdio
+  client script. Config to add:
+  `{"mcpServers":{"playwright":{"command":"npx","args":["-y","@playwright/mcp@0.0.85","--headless","--isolated","--browser","chromium","--viewport-size","390x844","--output-dir",".local/playwright"]}}}`
+- **Phone-size check (390x844, real Nebius, fictional `Test Contractor`, license `0000000`, apps directory outside the repo).**
+  Photo with a note, idea, Instagram post in English and Spanish with the license line in both, Spanish edited, approved.
+  Screenshots in `docs/screenshots/` (they show the task 1 check photo). Latency: upload + describe + classify + idea 9.1 s; generate
+  8.0 s. Cost: two vision calls (the guard retried a description that named a brand) $0.00167, classification $0.00002, idea
+  $0.00008, generation $0.00146, two reviews $0.00011; total $0.0033 for the whole path. The fictional business was deleted afterwards.
+- Noticed: on a full-page screenshot the fixed bottom nav overlaps the last card row; in a real viewport the page scrolls past it.

@@ -9,6 +9,7 @@ export const STRINGS = {
       `From what you asked ${app} ${when} about “${about}”`,
     searched: (app: string, when: string, about: string) =>
       `From what you searched on ${app} ${when} about “${about}”`,
+    photo: (when: string, about: string) => `From a photo you uploaded ${when} about “${about}”`,
     page: (when: string, about: string) => `From a page you saved ${when} about “${about}”`,
     captured: (when: string, about: string) =>
       `From what you captured ${when} about “${about}”`,
@@ -40,8 +41,13 @@ export function dayPhrase(at: Date, now: Date, locale: Locale = "en"): string {
 function lineFor(c: Capture, now: Date, locale: Locale): string {
   const t = STRINGS[locale];
   const when = dayPhrase(new Date(c.captured_at ?? c.created_at), now, locale);
-  const about = snippet(c.source_title?.trim() || c.content);
   const app = (c.origin_app ?? "").trim();
+  // A photo reads from stored fields only: the owner's note, else the first words of the description.
+  if (c.media_type === "photo") {
+    const photoAbout = snippet(c.owner_note?.trim() || c.photo_description?.trim() || "");
+    return photoAbout ? t.photo(when, photoAbout) : t.fallback;
+  }
+  const about = snippet(c.source_title?.trim() || c.content);
   if (c.source_type === "mcp" && app) return t.asked(app, when, about);
   if (c.source_type === "extension" && isSearchEngine(app)) return t.searched(app, when, about);
   if (c.source_type === "extension") return t.page(when, about);

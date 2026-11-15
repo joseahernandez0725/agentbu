@@ -202,7 +202,7 @@ Migrations: `0004` (task 2.2), `0005` (task 2.10: business facts and default lan
       flow is unchanged.
     - _Requirements: 7.1, 7.4, 7.5, 7.7_
 
-  - [ ] 3.8 PWA: setup, routing, photo screen, bilingual Post View
+  - [x] 3.8 PWA: setup, routing, photo screen, bilingual Post View
     - Create `src/i18n/` with the typed English table and `useT()` (Spanish comes in task 5; until then `useT()` returns English).
       New strings in this task go in the table.
     - `AppSetupProvider` and the `/app` call; routing by `capture_inputs`; `screens/PhotoCapture.tsx` with `image.ts`
@@ -221,14 +221,14 @@ Migrations: `0004` (task 2.2), `0005` (task 2.10: business facts and default lan
       when the pack supports one language; a one-language post shows one block.
     - _Requirements: 3.1, 3.2, 5.4, 5.5, 6.7, 6.8, 7.2, 7.6, 8.4, 9.3_
 
-  - [ ] 3.9 Configure the Playwright MCP (workspace level)
+  - [ ] 3.9 Configure the Playwright MCP (workspace level) — OPEN: the server runs (checked at 390x844), but writing `.kiro/settings/mcp.json` is blocked by a permission rule; the owner adds it (see docs/kiro-log.md)
     - Create `.kiro/settings/mcp.json` (committed, no secrets) with a `playwright` server (`npx @playwright/mcp@<exact version>`
       with a headless Chromium) and install the browser. Prove it runs: open a page and take a screenshot at an iPhone viewport
       (390x844).
     - **If it cannot run, stop and tell the owner. The phone-size checks (3.10, 5.6) are not skipped or replaced by another check.**
     - _Requirements: 3.1_
 
-  - [ ] 3.10 End-to-end check at phone size
+  - [x] 3.10 End-to-end check at phone size
     - With a temporary apps directory holding the fictional fixture business (outside the repository), real Nebius, the dev server and
       the Playwright MCP (task 3.9) at an iPhone viewport: upload a photo with a note, see the idea, generate a post for Instagram, see both
       texts with the license line, edit one, approve. Save screenshots for `docs/kiro-log.md` (no client photos; use the check photo
@@ -236,7 +236,7 @@ Migrations: `0004` (task 2.2), `0005` (task 2.10: business facts and default lan
     - Record cost and latency of the vision call and of the generation in `docs/kiro-log.md`.
     - _Requirements: 3.1, 3.3, 6.7, 7.2_
 
-  - [ ] 3.11 CHECKPOINT: stop and hand over to the owner
+  - [x] 3.11 CHECKPOINT: stop and hand over to the owner
     - Run the full backend suite, the web typecheck, build and tests. All must pass.
     - **Stop. Do not start task 4.** Tell the owner the photo path works end to end and what to check on the real iPhone:
       fill the profile TODO values, seed `construction`, upload a real photo, read both texts, try removing the license line.

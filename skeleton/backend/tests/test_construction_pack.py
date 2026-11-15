@@ -216,6 +216,33 @@ _CAPTURE = {
 }
 
 
+def _generation_kwargs(**overrides):
+    kwargs = dict(
+    business_name="Test Contractor",
+    description="Fictional.",
+    audience=["Homeowners"],
+    voice_samples=["A fictional voice sample."],
+    owner_edits=[
+        {"original": "Hello.", "edited": "Hi.", "language": "en"},
+        {"original": "Hola.", "edited": "Buenas.", "language": "es"},
+    ],
+    rejected_ideas=[],
+    idea_title="A fictional idea",
+    idea_summary="Fictional summary.",
+    captures=[_CAPTURE],
+    today="Friday, November 13, 2026",
+    network_name="Instagram",
+    max_length=2200,
+    hard_rules=["A rule."],
+    languages=["en", "es"],
+    required_lines=["CSLB Lic. #0000000"],
+    owner_language="es",
+    business_facts={},
+    )
+    kwargs.update(overrides)
+    return kwargs
+
+
 def test_every_construction_prompt_renders_with_strict_undefined():
     pack = load_style_pack("construction")
     common = {"business_name": "Test Contractor", "audience": ["Homeowners"], "topics": ["Remodeling"]}
@@ -231,28 +258,7 @@ def test_every_construction_prompt_renders_with_strict_undefined():
         avoid_numbers=[],
     )
     assert "photo of a real job" in idea
-    generation = pack.generation_prompt.render(
-        business_name="Test Contractor",
-        description="Fictional.",
-        audience=["Homeowners"],
-        voice_samples=["A fictional voice sample."],
-        owner_edits=[
-            {"original": "Hello.", "edited": "Hi.", "language": "en"},
-            {"original": "Hola.", "edited": "Buenas.", "language": "es"},
-        ],
-        rejected_ideas=[],
-        idea_title="A fictional idea",
-        idea_summary="Fictional summary.",
-        captures=[_CAPTURE],
-        today="Friday, November 13, 2026",
-        network_name="Instagram",
-        max_length=2200,
-        hard_rules=["A rule."],
-        languages=["en", "es"],
-        required_lines=["CSLB Lic. #0000000"],
-        owner_language="es",
-        business_facts={},
-    )
+    generation = pack.generation_prompt.render(**_generation_kwargs())
     assert "CSLB Lic. #0000000" in generation and "[es]" in generation and "Buenas." in generation
     review = pack.review_prompt.render(post_text="Hi.", advisory_rules=pack.advisory_rules, owner_language="es")
     assert "real_projects_only" in review and "Spanish" in review
@@ -267,3 +273,21 @@ def test_idea_prompt_asks_for_spanish_only_when_the_owner_reads_spanish():
     assert "in Spanish" in pack.idea_prompt.render(owner_language="es", **args)
     assert "in Spanish" not in pack.idea_prompt.render(owner_language="en", **args)
     assert "in Spanish" not in pack.idea_prompt.render(**args)  # optional variable
+
+
+def test_generation_prompt_forbids_citations_in_texts_and_ends_with_the_output_shape():
+    """Review fix after real calls: the model wrote "(source: <id>)" inside texts and left claims empty."""
+    pack = load_style_pack("construction")
+    for languages in (["en"], ["en", "es"]):
+        prompt = pack.generation_prompt.render(**_generation_kwargs(languages=languages)).rstrip()
+        assert "Never write a capture id, a citation" in prompt
+        assert "inside a text" in prompt and "Sources go only in the" in prompt
+        assert "Contact details go only in the closing invitation" in prompt
+        last_line = prompt.splitlines()[-1]
+        shape = '{"claims": [{"text": "...", "source_capture_id": "<capture id>"}], "texts": {'
+        assert last_line.startswith("Respond only with JSON, claims first: " + shape)
+        assert last_line.endswith("}}")
+        for language in languages:
+            assert f'"{language}": "..."' in last_line
+        # The output shape is the last thing in the prompt: no rule follows it.
+        assert prompt.count("Respond only with JSON") == 1

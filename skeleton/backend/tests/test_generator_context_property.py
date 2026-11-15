@@ -126,23 +126,34 @@ async def _cleanup(session_factory, ids):
         await c.commit()
 
 
+NEBIUS_SETTINGS = Settings(
+    _env_file=None,
+    DATABASE_URL="postgresql+asyncpg://u:p@h/db",
+    NEBIUS_API_KEY="test-key",
+    NEBIUS_TEXT_MODEL="acme/text-test",
+)
+
+
 # Feature: skeleton-core, Property 8: Generator Context Assembly
 # Validates: Requirements 5.2, 7.2, 14.3
+#
+# One test, two layers on the same stored scenario (seeding a scenario is most of the cost, so it is done once
+# per example): layer 1 spies on the payload with ``FakeGenerator``; layer 2 renders the pack's real generation
+# prompt through ``NebiusGenerator`` wired to a ``FakeNebiusClient``. Both layers keep every assertion.
 @settings(max_examples=100, deadline=None)
 @given(sc=_scenario)
-async def test_generator_payload_contains_all_memory(session_factory, sc):
+async def test_generator_context_contains_all_memory(session_factory, sc):
     marker, ids = await _seed(session_factory, sc)
     a_id, b_id = ids
     try:
         async with session_factory() as session:
             repo = MemoryRepository(session)
             target, cap, stored_edits = await _populate(repo, a_id, b_id, marker, sc)
-
+            # -- layer 1: the payload handed to the generator ------------------------------------------------
             gen = FakeGenerator.with_sources("A post.", [])
             await generate_content(
                 GenerationDeps(repo, gen, FakeLLMReviewer(), PACK), a_id, target.id, sc["network"]
             )
-
             (call,) = gen.calls
             # Voice samples: all of them (duplicates preserved).
             assert Counter(call.profile.voice_samples) == Counter(sc["voice"])
@@ -170,41 +181,18 @@ async def test_generator_payload_contains_all_memory(session_factory, sc):
             assert call.idea.title == target.title
             assert [c.id for c in call.captures] == [cap.id]
             assert call.network.slug == sc["network"]
-    finally:
-        await _cleanup(session_factory, ids)
-
-
-NEBIUS_SETTINGS = Settings(
-    _env_file=None,
-    DATABASE_URL="postgresql+asyncpg://u:p@h/db",
-    NEBIUS_API_KEY="test-key",
-    NEBIUS_TEXT_MODEL="acme/text-test",
-)
-
-
-# Feature: skeleton-core, Property 8: Generator Context Assembly
-# Validates: Requirements 5.2, 7.2, 14.3
-@settings(max_examples=100, deadline=None)
-@given(sc=_scenario)
-async def test_rendered_prompt_contains_all_memory(session_factory, sc):
-    marker, ids = await _seed(session_factory, sc)
-    a_id, b_id = ids
-    try:
-        async with session_factory() as session:
-            repo = MemoryRepository(session)
-            target, cap, stored_edits = await _populate(repo, a_id, b_id, marker, sc)
-
+            # -- layer 2: the rendered prompt (a second idea over the same capture and the same memory) -----
+            second = await repo.add_idea(a_id, IdeaInput(title=target.title, capture_ids=(cap.id,)))
             client = FakeNebiusClient([RawPost(post_text="A post.", claims=[])])
             generator = NebiusGenerator(client, NEBIUS_SETTINGS, business_id=a_id)
             await generate_content(
                 GenerationDeps(repo, generator, FakeLLMReviewer(), PACK),
                 a_id,
-                target.id,
+                second.id,
                 sc["network"],
             )
-
-            (call,) = client.calls
-            prompt = call.messages[0]["content"]
+            (nebius_call,) = client.calls
+            prompt = nebius_call.messages[0]["content"]
             for text in sc["voice"]:
                 assert text in prompt
             for prev, new in stored_edits:
