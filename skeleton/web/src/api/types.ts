@@ -112,6 +112,8 @@ export interface DroppedClaim {
   text: string;
   source_capture_id: string;
   reason: string;
+  /** Stable reason (`unresolved_source`, `search_query`); the text shown comes from the language table. */
+  code?: string;
 }
 
 export interface GeneratedPost extends ContentPost {

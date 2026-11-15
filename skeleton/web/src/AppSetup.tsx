@@ -3,7 +3,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import { useApi } from "./api/ApiContext";
 import type { AppSetup } from "./api/types";
 import { ErrorState, Loading } from "./components/States";
-import { useT } from "./i18n";
+import { LocaleProvider, readStoredLocale, tableFor } from "./i18n";
 
 /**
  * What an industry that offers only text capture looks like. It is the value when no provider is mounted, so
@@ -25,11 +25,16 @@ export const APP_SETUP_KEY = ["app-setup"] as const;
 /** Reads `GET /app` once and shows it to every screen; renders nothing else until it arrives. */
 export function AppSetupProvider({ children }: { children: ReactNode }) {
   const api = useApi();
-  const t = useT();
+  // Before the setup arrives the business language is unknown: use the device's choice, else English.
+  const t = tableFor(readStoredLocale() ?? "en");
   const setup = useQuery({ queryKey: APP_SETUP_KEY, queryFn: () => api.getAppSetup() });
   if (setup.isPending) return <Loading label={t.app.loadingSetup} />;
   if (setup.isError) return <ErrorState error={setup.error} onRetry={() => void setup.refetch()} />;
-  return <AppSetupContext.Provider value={setup.data}>{children}</AppSetupContext.Provider>;
+  return (
+    <AppSetupContext.Provider value={setup.data}>
+      <LocaleProvider defaultLanguage={setup.data.owner_language}>{children}</LocaleProvider>
+    </AppSetupContext.Provider>
+  );
 }
 
 export function useAppSetup(): AppSetup {

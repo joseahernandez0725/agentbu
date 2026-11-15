@@ -30,7 +30,7 @@ export function PhotoCapture() {
 
   const submit = useMutation({
     mutationFn: async (ownerOverride: boolean) => {
-      if (!file) throw new Error("No photo chosen.");
+      if (!file) throw new Error("no photo");
       const blob = prepared ?? (await downscaleToJpeg(file));
       setPrepared(blob);
       return api.submitPhoto(blob, note.trim(), ownerOverride);
@@ -88,10 +88,10 @@ export function PhotoCapture() {
       </form>
       {discarded && (
         <div role="status" className="state">
-          <p>{t.photo.discarded(discarded.discarded_count ?? 0)}</p>
+          <p>{t.capture.discarded(discarded.discarded_count ?? 0)}</p>
           {discarded.override_available && (
             <button type="button" disabled={submit.isPending} onClick={() => submit.mutate(true)}>
-              {t.photo.forMyBusiness}
+              {t.capture.forMyBusiness}
             </button>
           )}
         </div>

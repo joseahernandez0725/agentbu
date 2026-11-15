@@ -5,7 +5,7 @@ import { APP_SETUP_KEY, useAppSetup } from "../AppSetup";
 import { getToken, maskToken, setToken } from "../auth";
 import { initialLanguages, LanguageChoice } from "../components/LanguageChoice";
 import { ErrorState } from "../components/States";
-import { useT } from "../i18n";
+import { isLocale, LOCALE_NAMES, LOCALES, useLocale, useT } from "../i18n";
 
 /**
  * The languages new posts are written in, saved as the business default through the profile.
@@ -54,8 +54,33 @@ function DefaultLanguages() {
   );
 }
 
+/** The language of the app, kept on this device. It does not change the languages of the posts. */
+function AppLanguage() {
+  const t = useT();
+  const { locale, setLocale } = useLocale();
+  return (
+    <section aria-labelledby="app-language-title">
+      <h3 id="app-language-title">{t.settings.appLanguageTitle}</h3>
+      <p className="muted">{t.settings.appLanguageHelp}</p>
+      <select
+        aria-label={t.settings.appLanguageLabel}
+        value={locale}
+        onChange={(e) => {
+          if (isLocale(e.target.value)) setLocale(e.target.value);
+        }}
+      >
+        {LOCALES.map((code) => (
+          <option key={code} value={code} lang={code}>
+            {LOCALE_NAMES[code]}
+          </option>
+        ))}
+      </select>
+    </section>
+  );
+}
 /** The access token of this business (stored in this browser only) and, for several languages, the default. */
 export function Settings() {
+  const t = useT();
   const { languages } = useAppSetup();
   const [saved, setSaved] = useState(getToken());
   const [value, setValue] = useState("");
@@ -69,23 +94,23 @@ export function Settings() {
 
   return (
     <section aria-labelledby="settings-title">
-      <h2 id="settings-title">Settings</h2>
+      <h2 id="settings-title">{t.settings.title}</h2>
       <form onSubmit={onSubmit}>
-        <label htmlFor="token">Access token</label>
+        <label htmlFor="token">{t.settings.tokenLabel}</label>
         <input
           id="token"
           type="password"
           autoComplete="off"
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder="Paste the token you were given"
+          placeholder={t.settings.tokenPlaceholder}
         />
         <button type="submit" disabled={!value.trim()}>
-          Save token
+          {t.settings.saveToken}
         </button>
       </form>
       <p className="muted" role="status">
-        {saved ? `Token saved on this device: ${maskToken(saved)}` : "No token saved yet."}
+        {saved ? t.settings.tokenSaved(maskToken(saved)) : t.settings.noToken}
       </p>
       {saved && (
         <button
@@ -96,9 +121,10 @@ export function Settings() {
             setSaved("");
           }}
         >
-          Remove token
+          {t.settings.removeToken}
         </button>
       )}
+      <AppLanguage />
       {languages.length > 1 && <DefaultLanguages />}
     </section>
   );

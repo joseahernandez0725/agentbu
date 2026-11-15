@@ -6,20 +6,22 @@ import { photoSrc } from "../api/client";
 import type { Capture, Claim, ContentPost, DroppedClaim } from "../api/types";
 import { Empty, ErrorState, Loading } from "../components/States";
 import { describeFailedChecks } from "../failedChecks";
-import { formatDate, snippet } from "../format";
-import { languageName, useT } from "../i18n";
+import { formatDate, photoAbout, snippet } from "../format";
+import { capitalize, languageName, useLocale, useT, type Locale, type Strings } from "../i18n";
 import { composeCaption, numbersDiffer } from "../numbers";
 import { linkText, safeHttpUrl } from "../safeUrl";
 
-function sourceLabel(id: string, captures: Capture[] | undefined): string {
+/**
+ * The capture a claim comes from, when it has no link: its date and what it is about. A photo shows the owner's note
+ * (else the photo description) and never the stored text with its internal labels.
+ */
+function sourceLabel(id: string, captures: Capture[] | undefined, t: Strings, locale: Locale): string {
   const capture = captures?.find((c) => c.id === id);
-  return capture
-    ? `Capture of ${formatDate(capture.created_at)}: “${snippet(capture.content, 60)}”`
-    : `Capture ${id}`;
+  if (!capture) return t.post.captureOfNoText(id);
+  const date = formatDate(capture.created_at, locale);
+  const about = capture.media_type === "photo" ? photoAbout(capture, 60) : snippet(capture.content, 60);
+  return about ? t.post.captureOf(date, about) : t.post.captureOfNoText(date);
 }
-
-export const UNVERIFIED_NOTE =
-  "From a capture with no source: its figures can't be published until you add one.";
 
 /** The source of one claim: links (http/https only) when the capture has them, else the capture reference. */
 export function ClaimSources({
@@ -30,6 +32,7 @@ export function ClaimSources({
   captures: Capture[] | undefined;
 }) {
   const t = useT();
+  const { locale } = useLocale();
   const src = claim.source;
   const photo = captures?.find((c) => c.id === claim.source_capture_id && c.media_type === "photo" && c.photo_url);
   const first = safeHttpUrl(src?.source_url);
@@ -42,18 +45,18 @@ export function ClaimSources({
         <img className="photo-thumb" src={photoSrc(photo.photo_url)} alt={t.post.claimPhotoAlt} loading="lazy" />
       )}
       <p className="muted">
-        Source:{" "}
+        {t.post.sourcePrefix}{" "}
         {first ? (
           <a href={first.href} target="_blank" rel="noopener noreferrer">
             {linkText(first, src?.source_title)}
           </a>
         ) : (
-          sourceLabel(claim.source_capture_id, captures)
+          sourceLabel(claim.source_capture_id, captures, t, locale)
         )}
       </p>
       {also.length > 0 && (
         <p className="muted">
-          Also from:{" "}
+          {t.post.alsoFrom}{" "}
           {also.map((l, i) => (
             <span key={l.url.href}>
               {i > 0 && ", "}
@@ -68,8 +71,15 @@ export function ClaimSources({
   );
 }
 
+/** The sentence for a dropped claim, from its stable `code` (the English `reason` is never shown). */
+function droppedReason(t: Strings, claim: DroppedClaim): string {
+  if (claim.code === "unresolved_source") return t.post.droppedUnresolved;
+  if (claim.code === "search_query") return t.post.droppedSearchQuery;
+  return t.post.droppedOther;
+}
 function AddSource({ captureId, onAdded }: { captureId: string; onAdded: () => void }) {
   const api = useApi();
+  const t = useT();
   const [url, setUrl] = useState("");
   const add = useMutation({
     mutationFn: () => api.addSource(captureId, url.trim()),
@@ -80,7 +90,7 @@ function AddSource({ captureId, onAdded }: { captureId: string; onAdded: () => v
   });
   return (
     <div>
-      <label htmlFor={`add-source-${captureId}`}>Add a source link</label>
+      <label htmlFor={`add-source-${captureId}`}>{t.post.addSourceLabel}</label>
       <input
         id={`add-source-${captureId}`}
         type="url"
@@ -89,7 +99,7 @@ function AddSource({ captureId, onAdded }: { captureId: string; onAdded: () => v
         placeholder="https://…"
       />
       <button type="button" disabled={add.isPending || !url.trim()} onClick={() => add.mutate()}>
-        {add.isPending ? "Adding…" : "Add a source"}
+        {add.isPending ? t.post.addingSource : t.post.addSource}
       </button>
       {add.isError && <ErrorState error={add.error} />}
     </div>
@@ -108,7 +118,7 @@ function CaptionLength({ texts, network }: { texts: Record<string, string>; netw
     <p className={length > limit.max_length ? "fail" : "muted"} id="caption-length">
       {t.post.captionLength(length, limit.max_length, limit.display_name)}{" "}
       {Object.entries(texts)
-        .map(([language, text]) => t.post.captionShare(languageName(t, language), text.length))
+        .map(([language, text]) => t.post.captionShare(capitalize(languageName(t, language)), text.length))
         .join(", ")}
     </p>
   );
@@ -155,7 +165,7 @@ function PostBody({ post, dropped }: { post: ContentPost; dropped: DroppedClaim[
   return (
     <>
       <p>
-        <span className={`badge status-${post.status}`}>{post.status}</span>{" "}
+        <span className={`badge status-${post.status}`}>{t.post.status[post.status] ?? post.status}</span>{" "}
         <span className="muted">{post.network}</span>
       </p>
 
@@ -174,7 +184,7 @@ function PostBody({ post, dropped }: { post: ContentPost; dropped: DroppedClaim[
         const isEditing = editing === language;
         return (
           <div key={language} className="post-language" lang={language}>
-            {multi && <h3 className="language-title">{name}</h3>}
+            {multi && <h3 className="language-title">{capitalize(name)}</h3>}
             {isEditing ? (
               <div>
                 <label htmlFor={`post-text-${language}`}>
@@ -192,10 +202,10 @@ function PostBody({ post, dropped }: { post: ContentPost; dropped: DroppedClaim[
                     disabled={save.isPending || !draft.trim()}
                     onClick={() => save.mutate()}
                   >
-                    {save.isPending ? "Saving…" : multi ? t.post.saveLanguage(name) : "Save edit"}
+                    {save.isPending ? t.post.saving : multi ? t.post.saveLanguage(name) : t.post.saveEdit}
                   </button>
                   <button type="button" className="secondary" onClick={() => setEditing(null)}>
-                    Cancel
+                    {t.post.cancel}
                   </button>
                 </div>
                 {save.isError && <ErrorState error={save.error} onRetry={() => save.mutate()} />}
@@ -205,7 +215,7 @@ function PostBody({ post, dropped }: { post: ContentPost; dropped: DroppedClaim[
                 <blockquote className="post-text">{texts[language]}</blockquote>
                 {post.status !== "posted" && editing === null && (
                   <button type="button" className="secondary" onClick={() => startEdit(language)}>
-                    {multi ? t.post.editLanguage(name) : "Edit"}
+                    {multi ? t.post.editLanguage(name) : t.post.edit}
                   </button>
                 )}
               </>
@@ -219,9 +229,9 @@ function PostBody({ post, dropped }: { post: ContentPost; dropped: DroppedClaim[
           {t.post.differentNumbers}
         </p>
       )}
-      <h3>Claims and sources</h3>
+      <h3>{t.post.claimsTitle}</h3>
       {post.claims.length === 0 ? (
-        <Empty>No claims in this post.</Empty>
+        <Empty>{t.post.noClaims}</Empty>
       ) : (
         <ul className="list">
           {post.claims.map((claim) => (
@@ -230,7 +240,7 @@ function PostBody({ post, dropped }: { post: ContentPost; dropped: DroppedClaim[
               <ClaimSources claim={claim} captures={captures.data} />
               {claim.source?.verified === false && (
                 <div className="notice" role="note">
-                  <p>{UNVERIFIED_NOTE}</p>
+                  <p>{t.post.unverifiedNote}</p>
                   <AddSource captureId={claim.source_capture_id} onAdded={refresh} />
                 </div>
               )}
@@ -241,22 +251,22 @@ function PostBody({ post, dropped }: { post: ContentPost; dropped: DroppedClaim[
 
       {dropped.length > 0 && (
         <div className="notice" role="note">
-          <h3>Dropped claims</h3>
+          <h3>{t.post.droppedTitle}</h3>
           <ul className="list">
             {dropped.map((d, i) => (
               <li key={i}>
                 <p>{d.text}</p>
-                <p className="muted">{d.reason}</p>
+                <p className="muted">{droppedReason(t, d)}</p>
               </li>
             ))}
           </ul>
         </div>
       )}
 
-      <h3>Rule checks</h3>
+      <h3>{t.post.rulesTitle}</h3>
       <div className="checks">
         {post.deterministic_compliant ? (
-          <p className="ok">Passed all deterministic checks.</p>
+          <p className="ok">{t.post.passed}</p>
         ) : (
           <div className="fail" role="alert" id="non-compliance">
             {describeFailedChecks(post.failed_checks ?? [], t).map((message) => (
@@ -264,9 +274,9 @@ function PostBody({ post, dropped }: { post: ContentPost; dropped: DroppedClaim[
             ))}
           </div>
         )}
-        <h4>Advisory flags</h4>
+        <h4>{t.post.advisoryTitle}</h4>
         {post.advisory_flags.length === 0 ? (
-          <p className="muted">No advisory flags.</p>
+          <p className="muted">{t.post.noAdvisory}</p>
         ) : (
           <ul className="list">
             {post.advisory_flags.map((f) => (
@@ -286,12 +296,12 @@ function PostBody({ post, dropped }: { post: ContentPost; dropped: DroppedClaim[
             aria-describedby={post.deterministic_compliant ? undefined : "non-compliance"}
             onClick={() => approve.mutate()}
           >
-            Approve
+            {t.post.approve}
           </button>
         )}
         {post.status === "approved" && (
           <button type="button" disabled={markPosted.isPending} onClick={() => markPosted.mutate()}>
-            Mark as posted
+            {t.post.markPosted}
           </button>
         )}
       </div>
@@ -305,6 +315,7 @@ function PostBody({ post, dropped }: { post: ContentPost; dropped: DroppedClaim[
 
 export function PostView() {
   const api = useApi();
+  const t = useT();
   const { postId = "" } = useParams();
   const location = useLocation();
   const dropped = (location.state as { droppedClaims?: DroppedClaim[] } | null)?.droppedClaims ?? [];
@@ -312,8 +323,8 @@ export function PostView() {
 
   return (
     <section aria-labelledby="post-title">
-      <h2 id="post-title">Post</h2>
-      {post.isPending && <Loading label="Loading post…" />}
+      <h2 id="post-title">{t.post.title}</h2>
+      {post.isPending && <Loading label={t.post.loading} />}
       {post.isError && <ErrorState error={post.error} onRetry={() => void post.refetch()} />}
       {post.isSuccess && <PostBody key={post.data.updated_at} post={post.data} dropped={dropped} />}
     </section>

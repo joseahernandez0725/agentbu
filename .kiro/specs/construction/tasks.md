@@ -148,7 +148,7 @@ Migrations: `0004` (task 2.2), `0005` (task 2.10: business facts and default lan
       tests are unchanged, K9 passes.
     - _Requirements: 2.1 to 2.3, 6.1 to 6.4, 8.1 to 8.9, 9.1, 9.2, 11.2, 11.4, 13.1 to 13.6_
 
-- [ ] 3. Photo path: upload, capture, idea, post, shown in the PWA
+- [x] 3. Photo path: upload, capture, idea, post, shown in the PWA
   - [x] 3.1 Media columns, `0006` and schemas
     - `models.py`, `schemas.py` (`media_type`, `owner_note`, `photo_description`, computed `photo_url`, `ContentPostOut.photo_capture_id`
       and `photo_url`), `repository.py` (`CaptureInput` media fields, `PostInput.photo_capture_id`), `alembic/versions/0006_*.py`
@@ -221,7 +221,7 @@ Migrations: `0004` (task 2.2), `0005` (task 2.10: business facts and default lan
       when the pack supports one language; a one-language post shows one block.
     - _Requirements: 3.1, 3.2, 5.4, 5.5, 6.7, 6.8, 7.2, 7.6, 8.4, 9.3_
 
-  - [ ] 3.9 Configure the Playwright MCP (workspace level) — OPEN: the server runs (checked at 390x844), but writing `.kiro/settings/mcp.json` is blocked by a permission rule; the owner adds it (see docs/kiro-log.md)
+  - [x] 3.9 Configure the Playwright MCP (workspace level)
     - Create `.kiro/settings/mcp.json` (committed, no secrets) with a `playwright` server (`npx @playwright/mcp@<exact version>`
       with a headless Chromium) and install the browser. Prove it runs: open a page and take a screenshot at an iPhone viewport
       (390x844).
@@ -263,8 +263,8 @@ Migrations: `0004` (task 2.2), `0005` (task 2.10: business facts and default lan
     - Tests: eligible filter (property over capture lists), attach calls the endpoint, error states.
     - _Requirements: 7.3_
 
-- [ ] 5. Spanish UI for the whole PWA
-  - [ ] 5.1 Locale tables and string migration
+- [x] 5. Spanish UI for the whole PWA
+  - [x] 5.1 Locale tables and string migration
     - `i18n/es.ts` typed to match `en.ts`. Move every owner-facing string into the tables: Submit Capture, Idea Board, Post View,
       Settings, States, `App` navigation, the provenance wording, `failedChecks` messages (taking `t`), the photo screen, and the
       rate-limit and token messages. `client.ts` throws `ApiError` with `code` and params only; a `describeError(t, error)` maps codes
@@ -272,7 +272,7 @@ Migrations: `0004` (task 2.2), `0005` (task 2.10: business facts and default lan
     - Remove the English fallbacks that were hard-coded in components.
     - _Requirements: 10.1, 10.2, 10.3, 10.6_
 
-  - [ ] 5.2 Language choice in Settings
+  - [x] 5.2 Language choice in Settings
     - Settings gets an "English / Español" choice (strings from the tables). The default is the business's `owner_language`; the
       choice is kept on the device in `localStorage` and overrides the default; `useT()` and the formats follow it at once. Judges
       must be able to read the construction app in English.
@@ -280,28 +280,28 @@ Migrations: `0004` (task 2.2), `0005` (task 2.10: business facts and default lan
       stored value is ignored; switching changes visible text without a reload.
     - _Requirements: 10.2_
 
-  - [ ] 5.3 Owner language in the prompts
+  - [x] 5.3 Owner language in the prompts
     - Pass `owner_language` to the idea, generation and review prompts (`BusinessContext`, the reviewer call); the construction
       prompts write idea titles, summaries and advisory flags in it; professional-services prompts ignore it.
     - Tests: the rendered prompt contains the language; the professional-services prompts render unchanged.
     - _Requirements: 10.3_
 
-  - [ ] 5.4 Parity tests, JSX scan and Spanish review file
+  - [x] 5.4 Parity tests, JSX scan and Spanish review file
     - A test that `en` and `es` have the same keys and the same placeholders; a test that scans `skeleton/web/src` for JSX text literals
       outside the tables. `scripts/i18n-review.mjs` writes `docs/es-review.md` (key, English, Spanish); run it and commit the file.
     - _Requirements: 10.4, 10.5, 11.10_
 
-  - [ ] 5.5 Required property test K8: photo provenance in both languages
+  - [x] 5.5 Required property test K8: photo provenance in both languages
     - **Property K8** (vitest + fast-check) in English and Spanish. Tag: `// Feature: construction, Property K8`
     - _Requirements: 5.4, 11.8_
 
-  - [ ] 5.6 Spanish check at phone size
+  - [x] 5.6 Spanish check at phone size
     - With the Playwright MCP at an iPhone viewport and `owner_language = es`: capture, idea board, post view, settings and an error
       state in Spanish, then switch to English in Settings and check the same screens; screenshots for `docs/kiro-log.md`.
     - _Requirements: 10.1_
 
 - [ ] 6. Documentation, hook and final checks
-  - [ ] 6.1 Hook for the EN/ES strings check
+  - [x] 6.1 Hook for the EN/ES strings check
     - Use `createHook` to add a `PostFileSave` hook on `skeleton/web/src/i18n/.*\.ts$` that runs the parity test; the steering rule
       "EN/ES strings check".
     - _Requirements: 10.4_

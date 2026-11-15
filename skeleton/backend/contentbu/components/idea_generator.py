@@ -74,6 +74,7 @@ class NebiusIdeaGenerator:
             business_name=self._business_name,
             topics=list(context.topics),
             audience=list(context.audience),
+            owner_language=context.owner_language,
             captures=[
                 {
                     "id": str(capture.id),

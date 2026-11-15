@@ -59,9 +59,9 @@ def test_classification_values():
         Classification("other")
 
 
-def test_business_context_is_frozen_and_only_topics_audience():
+def test_business_context_is_frozen_and_only_topics_audience_and_language():
     ctx = BusinessContext(topics=("tax",), audience=("owners",))
-    assert [f.name for f in dataclasses.fields(ctx)] == ["topics", "audience"]
+    assert [f.name for f in dataclasses.fields(ctx)] == ["topics", "audience", "owner_language"]
     with pytest.raises(dataclasses.FrozenInstanceError):
         ctx.topics = ()  # type: ignore[misc]
 

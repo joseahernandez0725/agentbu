@@ -34,12 +34,12 @@ export function App() {
           <Route path="*" element={<p className="state">{t.app.pageNotFound}</p>} />
         </Routes>
       </main>
-      <nav aria-label="Main">
+      <nav aria-label={t.app.navLabel}>
         <NavLink to="/" end className={({ isActive }) => (isActive || pathname.startsWith("/capture/") ? "active" : "")}>
-          Capture
+          {t.app.navCapture}
         </NavLink>
-        <NavLink to="/ideas">Ideas</NavLink>
-        <NavLink to="/settings">Settings</NavLink>
+        <NavLink to="/ideas">{t.app.navIdeas}</NavLink>
+        <NavLink to="/settings">{t.app.navSettings}</NavLink>
       </nav>
     </div>
   );

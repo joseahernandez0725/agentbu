@@ -4,10 +4,11 @@ import { useNavigate } from "react-router";
 import { useApi } from "../api/ApiContext";
 import { CaptureSwitch } from "../components/CaptureSwitch";
 import { ErrorState } from "../components/States";
-import { discardedMessage } from "../format";
+import { useT } from "../i18n";
 
 export function SubmitCapture() {
   const api = useApi();
+  const t = useT();
   const navigate = useNavigate();
   const [content, setContent] = useState("");
 
@@ -31,28 +32,28 @@ export function SubmitCapture() {
 
   return (
     <section aria-labelledby="capture-title">
-      <h2 id="capture-title">Submit capture</h2>
+      <h2 id="capture-title">{t.textCapture.title}</h2>
       <CaptureSwitch current="text" />
       <form onSubmit={onSubmit}>
-        <label htmlFor="capture-content">What did you research or learn?</label>
+        <label htmlFor="capture-content">{t.textCapture.label}</label>
         <textarea
           id="capture-content"
           rows={8}
           value={content}
           onChange={(e) => setContent(e.target.value)}
-          placeholder="Paste text or notes from your research"
+          placeholder={t.textCapture.placeholder}
         />
         <button type="submit" disabled={submit.isPending || !content.trim()}>
-          {submit.isPending ? "Submitting…" : "Submit"}
+          {submit.isPending ? t.textCapture.submitting : t.textCapture.submit}
         </button>
       </form>
 
       {discarded && (
         <div role="status" className="state">
-          <p>{discardedMessage(discarded.discarded_count ?? 0)}</p>
+          <p>{t.capture.discarded(discarded.discarded_count ?? 0)}</p>
           {discarded.override_available && (
             <button type="button" disabled={submit.isPending} onClick={() => submit.mutate(true)}>
-              It's for my business
+              {t.capture.forMyBusiness}
             </button>
           )}
         </div>

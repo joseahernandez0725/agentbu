@@ -39,14 +39,20 @@ class Classification(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class BusinessContext:
-    """Topics and audience from the profile. Never the full profile."""
+    """Topics, audience and the owner's language from the profile. Never the full profile."""
 
     topics: tuple[str, ...] = ()
     audience: tuple[str, ...] = ()
+    # The language the owner reads (``en`` or ``es``): idea titles and summaries are written in it.
+    owner_language: str = "en"
 
     @classmethod
     def from_profile(cls, profile: BusinessProfileOut) -> BusinessContext:
-        return cls(topics=tuple(profile.topics), audience=tuple(profile.audience))
+        return cls(
+            topics=tuple(profile.topics),
+            audience=tuple(profile.audience),
+            owner_language=profile.owner_language,
+        )
 
 
 class IdeaConcept(BaseModel):

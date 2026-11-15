@@ -43,10 +43,10 @@ This capture is a photo of a real job. The idea is about that job: what was done
 Your previous attempt contained numbers that are not in the capture: {{ avoid_numbers | join(", ") }}. Do not use them. Use only numbers that appear in the capture.
 {% endif %}
 Propose educational ideas for homeowners: teach something useful first, sell second. Each idea must rest on at least one capture and must not invent facts or numbers. Every number in the title or summary must appear in the capture text.
-{% if owner_language is defined and owner_language == "es" %}
-Write the title and the summary in Spanish: the owner reads Spanish first.
-{% endif %}
 Each idea has two separate fields:
 - title: a short headline, at most 80 characters, no trailing period. Keep the explanation out of the title.
 - summary: one or two sentences saying what the post would explain and why it helps homeowners.
+{% if owner_language is defined and owner_language == "es" %}
+Language: write the title and the summary in Spanish, even when the captures are in English: the owner reads Spanish first. The JSON keys stay in English.
+{% endif %}
 Respond only with JSON: {"ideas": [{"title": "...", "summary": "...", "source_capture_ids": ["<capture id>"]}]}

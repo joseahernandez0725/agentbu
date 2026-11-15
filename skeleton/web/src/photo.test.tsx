@@ -246,22 +246,22 @@ describe("photo screen", () => {
     renderPhoto(createApi("b1"));
     choose();
     fireEvent.click(screen.getByRole("button", { name: en.photo.submit }));
-    expect(await screen.findByText(en.photo.discarded(3))).toBeInTheDocument();
+    expect(await screen.findByText(en.capture.discarded(3))).toBeInTheDocument();
     fetchFn.mockImplementation(
       async () => new Response(JSON.stringify({ idea: idea() }), { status: 201, headers: { "Content-Type": "application/json" } }),
     );
-    fireEvent.click(screen.getByRole("button", { name: en.photo.forMyBusiness }));
+    fireEvent.click(screen.getByRole("button", { name: en.capture.forMyBusiness }));
     expect(await screen.findByText("ideas page")).toBeInTheDocument();
     expect((fetchFn.mock.calls[1][1].body as FormData).get("owner_override")).toBe("true");
     expect((fetchFn.mock.calls[1][1].body as FormData).get("photo")).toBeInstanceOf(File);
   });
 
-  it("shows the server's plain message with a retry, and the error code is kept", async () => {
-    const fetchFn = fetchStub(422, { detail: "Add a few words about the job.", code: "photo_needs_note" });
+  it("shows the message of the error code with a retry, and the error code is kept", async () => {
+    const fetchFn = fetchStub(422, { detail: "English server text", code: "photo_needs_note" });
     renderPhoto(createApi("b1"));
     choose();
     fireEvent.click(screen.getByRole("button", { name: en.photo.submit }));
-    expect(await screen.findByText("Add a few words about the job.")).toBeInTheDocument();
+    expect(await screen.findByText(en.errors.photoNeedsNote)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(fetchFn).toHaveBeenCalledTimes(2));
   });
@@ -375,7 +375,7 @@ describe("Post View for a post in two languages", () => {
     expect(screen.getByRole("heading", { name: "English" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Spanish" })).toBeInTheDocument();
     const length = "Replace it early.".length + 2 + "Cámbielo a tiempo.".length;
-    expect(await screen.findByText(new RegExp(`Caption length: ${length} of 2200 characters on Instagram\\.`))).toBeInTheDocument();
+    expect(await screen.findByText(new RegExp(`Caption length: ${length.toLocaleString("en")} of 2,200 characters on Instagram\\.`))).toBeInTheDocument();
     expect(screen.getByText(/English: 17, Spanish: 18/)).toBeInTheDocument();
   });
 

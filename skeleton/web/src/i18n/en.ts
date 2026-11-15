@@ -1,18 +1,57 @@
 /**
- * The English table: every owner-facing string of the screens added for the photo path.
- * Strings with values are functions, so placeholders cannot drift. The Spanish table (`es.ts`) must satisfy
- * the same type; it arrives with the Spanish UI task. The older screens still hold their English literals until
- * that task moves them here.
+ * The English table: every owner-facing string of the PWA. Strings with values are functions, so placeholders
+ * cannot drift. The Spanish table (`es.ts`) must satisfy the same type, and a test checks that both have the same
+ * keys and the same placeholders.
  */
 export const en = {
   app: {
     loadingSetup: "Loading your app…",
     pageNotFound: "Page not found.",
+    noBusiness: "No business configured. Set VITE_BUSINESS_ID (see .env.example).",
+    navLabel: "Main",
+    navCapture: "Capture",
+    navIdeas: "Ideas",
+    navSettings: "Settings",
+  },
+  states: {
+    loading: "Loading…",
+    tryAgain: "Try again",
+    openSettings: "Open Settings",
+  },
+  errors: {
+    generic: "Something went wrong. Please try again.",
+    network: "Can't reach the server. Check your connection and try again.",
+    unauthorized: "Add your access token in Settings.",
+    forbidden: "This token cannot do that.",
+    rateLimited: (what: "captures" | "generations", minutes: number) =>
+      `You reached the hourly limit for ${what === "generations" ? "generations" : "captures"}. Try again in ${minutes} ${
+        minutes === 1 ? "minute" : "minutes"
+      }.`,
+    notFound: "We couldn't find that. It may have been removed.",
+    conflict: "This item changed in the meantime. Reload the page and try again.",
+    validation: "Some of the information isn't valid. Check it and try again.",
+    overrideNotAllowed: "This can't be added to your business.",
+    photoNotAccepted: "This business doesn't use photos.",
+    photoInvalid: "This photo can't be used. Choose a different photo.",
+    photoTooLarge: "That photo is too large to upload.",
+    photoNeedsNote: "We could not describe this photo. Add a short note about the job and try again.",
+    noteTooLong: (max: number) => `The note is too long. Keep it under ${max} characters.`,
+    aiUnavailable: "The writing service is not available right now. Try again in a few minutes.",
+    styleUnavailable: "This business's style is unavailable. Try again later.",
   },
   capture: {
     switchLabel: "Capture type",
     switchPhoto: "Photo",
     switchText: "Text",
+    discarded: (count: number) => `${count} item(s) discarded as personal`,
+    forMyBusiness: "It's for my business",
+  },
+  textCapture: {
+    title: "Submit capture",
+    label: "What did you research or learn?",
+    placeholder: "Paste text or notes from your research",
+    submit: "Submit",
+    submitting: "Submitting…",
   },
   photo: {
     title: "Add a photo",
@@ -27,29 +66,74 @@ export const en = {
     submitting: "Uploading…",
     cannotRead:
       "This photo can't be read by your browser (some iPhone photos are saved in a format it can't open). Choose a different photo, or take a new one.",
-    discarded: (count: number) => `${count} item(s) discarded as personal`,
-    forMyBusiness: "It's for my business",
   },
   ideas: {
+    title: "Idea board",
+    loadingIdeas: "Loading ideas…",
+    loadingNetworks: "Loading networks…",
+    emptyBefore: "No ideas yet. ",
+    emptyLink: "Submit a capture",
+    emptyAfter: " to get started.",
     photoAlt: "Photo of the job",
     postLanguages: "Post languages",
     thumbnailFor: (title: string) => `Photo for “${title}”`,
+    networkFor: (title: string) => `Network for “${title}”`,
+    generate: "Generate post",
+    generating: "Generating…",
+    reject: "Reject",
   },
   post: {
+    title: "Post",
+    loading: "Loading post…",
+    status: { draft: "draft", approved: "approved", posted: "posted" } as Record<string, string>,
     photoAlt: "Photo of the job",
     downloadPhoto: "Download photo",
     textLabel: "Post text",
     languageTextLabel: (language: string) => `Post text (${language})`,
+    edit: "Edit",
     editLanguage: (language: string) => `Edit ${language} text`,
+    saveEdit: "Save edit",
     saveLanguage: (language: string) => `Save ${language} edit`,
+    saving: "Saving…",
+    cancel: "Cancel",
     captionLength: (length: number, max: number, network: string) =>
-      `Caption length: ${length} of ${max} characters on ${network}.`,
-    captionShare: (language: string, length: number) => `${language}: ${length}`,
+      `Caption length: ${length.toLocaleString("en")} of ${max.toLocaleString("en")} characters on ${network}.`,
+    captionShare: (language: string, length: number) => `${language}: ${length.toLocaleString("en")}`,
     differentNumbers:
       "The texts contain different numbers. Check that every language says the same thing.",
+    claimsTitle: "Claims and sources",
+    noClaims: "No claims in this post.",
     claimPhotoAlt: "Photo this claim comes from",
+    sourcePrefix: "Source:",
+    alsoFrom: "Also from:",
+    captureOf: (date: string, about: string) => `Capture of ${date}: “${about}”`,
+    captureOfNoText: (date: string) => `Capture of ${date}`,
+    unverifiedNote: "From a capture with no source: its figures can't be published until you add one.",
+    addSourceLabel: "Add a source link",
+    addSource: "Add a source",
+    addingSource: "Adding…",
+    droppedTitle: "Dropped claims",
+    droppedUnresolved: "This claim pointed to a capture that could not be found.",
+    droppedSearchQuery: "This claim came from a search query, which is a topic and not a source.",
+    droppedOther: "This claim was removed because it could not be tied to a source.",
+    rulesTitle: "Rule checks",
+    passed: "Passed all deterministic checks.",
+    advisoryTitle: "Advisory flags",
+    noAdvisory: "No advisory flags.",
+    approve: "Approve",
+    markPosted: "Mark as posted",
   },
   settings: {
+    title: "Settings",
+    tokenLabel: "Access token",
+    tokenPlaceholder: "Paste the token you were given",
+    saveToken: "Save token",
+    tokenSaved: (masked: string) => `Token saved on this device: ${masked}`,
+    noToken: "No token saved yet.",
+    removeToken: "Remove token",
+    appLanguageTitle: "App language",
+    appLanguageLabel: "Language of the app",
+    appLanguageHelp: "Changes the app on this device only. It does not change the language of your posts.",
     languagesTitle: "Languages of new posts",
     languagesSelect: "Default languages",
     languagesHelp: "Used for every new post unless you choose others when you generate it.",
@@ -58,10 +142,32 @@ export const en = {
     languagesSaved: "Saved. New posts will use this choice.",
   },
   checks: {
+    generic: "This post doesn't meet one of the publishing rules. Edit it and try again.",
+    numbersNoSource: (numbers: string) =>
+      `These numbers have no source: ${numbers}. Edit the post to remove them or add the source.`,
+    numbersUnverified: (numbers: string) =>
+      `These come only from a capture with no source: ${numbers}. Add a source to that capture below.`,
+    thisNetwork: "this network",
+    tooLong: (length: number, network: string, max: number, over: number) =>
+      `This post is ${length} characters and ${network} allows ${max}. Shorten it by ${over}.`,
     requiredLineMissing: (language: string, line: string) =>
       `The ${language} text is missing this line: “${line}”. Add it exactly as written.`,
     ruleDataError: (field: string) =>
       `A required line can't be built because the business data “${field}” is missing or invalid. Fix it in the business profile.`,
+  },
+  provenance: {
+    asked: (app: string, when: string, about: string) =>
+      `From what you asked ${app} ${when} about “${about}”`,
+    searched: (app: string, when: string, about: string) =>
+      `From what you searched on ${app} ${when} about “${about}”`,
+    photo: (when: string, about: string) => `From a photo you uploaded ${when} about “${about}”`,
+    page: (when: string, about: string) => `From a page you saved ${when} about “${about}”`,
+    captured: (when: string, about: string) => `From what you captured ${when} about “${about}”`,
+    fallback: "From what you captured",
+    today: "today",
+    on: (day: string) => `on ${day}`,
+    date: (month: string, day: number) => `${month} ${day}`,
+    more: (n: number) => `(+${n} more)`,
   },
   languageNames: {
     en: "English",
@@ -72,5 +178,4 @@ export const en = {
     both: (first: string, second: string) => `${first} and ${second}`,
   },
 };
-
 export type Strings = typeof en;

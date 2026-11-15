@@ -5,7 +5,8 @@ import type { ReactNode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiProvider } from "./api/ApiContext";
-import type { Api } from "./api/client";
+import { ApiError, type Api } from "./api/client";
+import { en } from "./i18n";
 import type { ContentPost, FailedCheck, Idea, Network } from "./api/types";
 import { describeFailedChecks, GENERIC_NON_COMPLIANCE } from "./failedChecks";
 import { IdeaBoard } from "./screens/IdeaBoard";
@@ -262,14 +263,14 @@ describe("Idea Board", () => {
   it("disables Generate and offers a retry when the networks fail to load", async () => {
     const listNetworks = vi
       .fn()
-      .mockRejectedValueOnce(new Error("Can't reach the server."))
+      .mockRejectedValueOnce(new ApiError(0, "network"))
       .mockResolvedValue(NETWORKS);
     const api: Partial<Api> = {
       listIdeas: vi.fn().mockResolvedValue([idea()]),
       listNetworks,
     };
     renderBoard(api);
-    expect(await screen.findByText("Can't reach the server.")).toBeInTheDocument();
+    expect(await screen.findByText(en.errors.network)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Generate post" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Generate post" })).toBeEnabled());

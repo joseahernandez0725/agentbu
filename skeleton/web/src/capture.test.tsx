@@ -4,7 +4,8 @@ import fc from "fast-check";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiProvider } from "./api/ApiContext";
-import { createApi, type Api } from "./api/client";
+import { ApiError, createApi, describeError, type Api } from "./api/client";
+import { en, es } from "./i18n";
 import type { Capture, Claim } from "./api/types";
 import { getToken, maskToken, setToken } from "./auth";
 import { describeFailedChecks } from "./failedChecks";
@@ -65,7 +66,22 @@ describe("API client token and plain-language errors", () => {
     ],
   ])("maps %i to plain words", async (status, body, message) => {
     mockFetch(status, body);
-    await expect(createApi("b1").submitCapture("x")).rejects.toMatchObject({ message });
+    const error = await createApi("b1").submitCapture("x").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(describeError(en, error)).toBe(message);
+  });
+  it("carries a code and params only, and the same error reads in Spanish", async () => {
+    mockFetch(429, { detail: "English text", limit: "captures", retry_after_s: 600 });
+    const error = await createApi("b1").submitCapture("x").catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 429, code: "rate_limited", params: { limit: "captures", retry_after_s: 600 } });
+    expect((error as Error).message).not.toContain("English text");
+    expect(describeError(es, error)).toBe("Llegaste al límite por hora de capturas. Inténtalo de nuevo en 10 minutos.");
+  });
+  it("gives an unknown code the generic sentence, never the server's text", async () => {
+    mockFetch(500, { detail: "Traceback...", code: "something_new" });
+    const error = await createApi("b1").submitCapture("x").catch((e: unknown) => e);
+    expect(describeError(en, error)).toBe(en.errors.generic);
+    expect(describeError(es, error)).toBe(es.errors.generic);
   });
 
   it("add source posts the link to the capture", async () => {

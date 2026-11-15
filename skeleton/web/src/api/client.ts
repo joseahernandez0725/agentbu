@@ -1,5 +1,6 @@
 import { API_BASE_URL, BUSINESS_ID } from "../config";
 import { getToken } from "../auth";
+import type { Strings } from "../i18n";
 import type {
   AppSetup,
   Capture,
@@ -11,33 +12,83 @@ import type {
   Profile,
 } from "./types";
 
-/** An HTTP error from the API, carrying the status and a human-readable message. */
+/** Values some error codes carry (the rate limit, the note length). Never text to show. */
+export interface ErrorParams {
+  limit?: unknown;
+  retry_after_s?: unknown;
+  max_chars?: unknown;
+}
+/**
+ * An HTTP error from the API: the status, a stable `code` and its params. It carries no text for the owner;
+ * `describeError` turns it into a sentence in the language of the app.
+ */
 export class ApiError extends Error {
   readonly status: number;
   readonly currentStatus?: string;
-  /** The server's stable error code (`photo_needs_note`, `rate_limited`, ...), when it sent one. */
-  readonly code?: string;
-  constructor(status: number, message: string, currentStatus?: string, code?: string) {
-    super(message);
+  /** The server's stable error code (`photo_needs_note`, `rate_limited`, ...), or one derived from the status. */
+  readonly code: string;
+  readonly params: ErrorParams;
+  constructor(status: number, code: string, params: ErrorParams = {}, currentStatus?: string) {
+    super(code);
     this.name = "ApiError";
     this.status = status;
-    this.currentStatus = currentStatus;
     this.code = code;
+    this.params = params;
+    this.currentStatus = currentStatus;
   }
 }
-
-const GENERIC_ERROR = "Something went wrong. Please try again.";
-export const MISSING_TOKEN_MESSAGE = "Add your access token in Settings.";
-export const FORBIDDEN_MESSAGE = "This token cannot do that.";
-
-/** Plain "Try again in N minutes" for a 429, from the API's `limit` and `retry_after_s`. */
-export function rateLimitMessage(limit: unknown, retryAfterS: unknown): string {
-  const what = limit === "generations" ? "generations" : "captures";
+/** The code for a failure that sent none, from its status. */
+function codeFromStatus(status: number): string {
+  if (status === 0) return "network";
+  if (status === 401) return "unauthorized";
+  if (status === 403) return "forbidden";
+  if (status === 404) return "not_found";
+  if (status === 429) return "rate_limited";
+  return "generic";
+}
+/** "Try again in N minutes": from the API's `retry_after_s`, rounded up, at least one minute. */
+function retryMinutes(retryAfterS: unknown): number {
   const seconds = typeof retryAfterS === "number" && retryAfterS > 0 ? retryAfterS : 3600;
-  const minutes = Math.max(1, Math.ceil(seconds / 60));
-  return `You reached the hourly limit for ${what}. Try again in ${minutes} ${
-    minutes === 1 ? "minute" : "minutes"
-  }.`;
+  return Math.max(1, Math.ceil(seconds / 60));
+}
+/** The plain-language text of an error, in the language of `t`. Anything unknown gets the generic sentence. */
+export function describeError(t: Strings, error: unknown): string {
+  if (!(error instanceof ApiError)) return t.errors.generic;
+  const e = t.errors;
+  switch (error.code) {
+    case "network":
+      return e.network;
+    case "unauthorized":
+      return e.unauthorized;
+    case "forbidden":
+      return e.forbidden;
+    case "rate_limited":
+      return e.rateLimited(error.params.limit === "generations" ? "generations" : "captures", retryMinutes(error.params.retry_after_s));
+    case "not_found":
+      return e.notFound;
+    case "conflict":
+      return e.conflict;
+    case "validation":
+      return e.validation;
+    case "override_not_allowed":
+      return e.overrideNotAllowed;
+    case "photo_not_accepted":
+      return e.photoNotAccepted;
+    case "photo_invalid":
+      return e.photoInvalid;
+    case "photo_too_large":
+      return e.photoTooLarge;
+    case "photo_needs_note":
+      return e.photoNeedsNote;
+    case "note_too_long":
+      return typeof error.params.max_chars === "number" ? e.noteTooLong(error.params.max_chars) : e.validation;
+    case "ai_unavailable":
+      return e.aiUnavailable;
+    case "style_pack_unavailable":
+      return e.styleUnavailable;
+    default:
+      return e.generic;
+  }
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -57,34 +108,18 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       },
     });
   } catch {
-    throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
+    throw new ApiError(0, "network");
   }
   if (!res.ok) {
-    let detail = GENERIC_ERROR;
-    let currentStatus: string | undefined;
-    let body: {
-      detail?: unknown;
-      current_status?: string;
-      limit?: unknown;
-      retry_after_s?: unknown;
-      code?: unknown;
-    } = {};
+    let body: { current_status?: string; code?: unknown } & ErrorParams = {};
     try {
       body = (await res.json()) as typeof body;
-      if (typeof body.detail === "string") detail = body.detail;
-      currentStatus = body.current_status;
     } catch {
-      /* non-JSON error body: keep the generic message */
+      /* non-JSON error body: the code comes from the status */
     }
-    if (res.status === 401) detail = MISSING_TOKEN_MESSAGE;
-    else if (res.status === 403) detail = FORBIDDEN_MESSAGE;
-    else if (res.status === 429) detail = rateLimitMessage(body.limit, body.retry_after_s);
-    throw new ApiError(
-      res.status,
-      detail,
-      currentStatus,
-      typeof body.code === "string" ? body.code : undefined,
-    );
+    const code = typeof body.code === "string" && body.code ? body.code : codeFromStatus(res.status);
+    const { limit, retry_after_s, max_chars } = body;
+    throw new ApiError(res.status, code, { limit, retry_after_s, max_chars }, body.current_status);
   }
   return (await res.json()) as T;
 }

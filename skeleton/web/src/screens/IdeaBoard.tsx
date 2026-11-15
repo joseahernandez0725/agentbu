@@ -7,7 +7,7 @@ import type { Idea, Network } from "../api/types";
 import { useAppSetup } from "../AppSetup";
 import { initialLanguages, LanguageChoice } from "../components/LanguageChoice";
 import { Empty, ErrorState, Loading } from "../components/States";
-import { useT } from "../i18n";
+import { useLocale, useT } from "../i18n";
 import { snippet } from "../format";
 import { provenanceLine } from "../provenance";
 
@@ -16,6 +16,7 @@ function IdeaCard({ idea, networks }: { idea: Idea; networks: Network[] | undefi
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const t = useT();
+  const { locale } = useLocale();
   const { languages, default_languages: defaults } = useAppSetup();
   const [chosen, setChosen] = useState<string | undefined>();
   // Only an industry with several languages asks; the choice starts at the business's default.
@@ -55,10 +56,10 @@ function IdeaCard({ idea, networks }: { idea: Idea; networks: Network[] | undefi
           loading="lazy"
         />
       )}
-      <p className="origin">{provenanceLine(idea.captures)}</p>
+      <p className="origin">{provenanceLine(idea.captures, new Date(), locale)}</p>
       <div className="row">
         <label>
-          <span className="visually-hidden">Network for “{snippet(idea.title, 30)}”</span>
+          <span className="visually-hidden">{t.ideas.networkFor(snippet(idea.title, 30))}</span>
           <select
             value={network ?? ""}
             onChange={(e) => setChosen(e.target.value)}
@@ -81,10 +82,10 @@ function IdeaCard({ idea, networks }: { idea: Idea; networks: Network[] | undefi
           />
         )}
         <button type="button" disabled={busy || !network} onClick={() => generate.mutate()}>
-          {generate.isPending ? "Generating…" : "Generate post"}
+          {generate.isPending ? t.ideas.generating : t.ideas.generate}
         </button>
         <button type="button" className="secondary" disabled={busy} onClick={() => reject.mutate()}>
-          Reject
+          {t.ideas.reject}
         </button>
       </div>
       {generate.isError && (
@@ -97,22 +98,25 @@ function IdeaCard({ idea, networks }: { idea: Idea; networks: Network[] | undefi
 
 export function IdeaBoard() {
   const api = useApi();
+  const t = useT();
   const ideas = useQuery({ queryKey: ["ideas", "new"], queryFn: () => api.listIdeas("new") });
   // Networks come from the business's style pack; one request shared by every card.
   const networks = useQuery({ queryKey: ["networks"], queryFn: () => api.listNetworks() });
 
   return (
     <section aria-labelledby="board-title">
-      <h2 id="board-title">Idea board</h2>
-      {ideas.isPending && <Loading label="Loading ideas…" />}
+      <h2 id="board-title">{t.ideas.title}</h2>
+      {ideas.isPending && <Loading label={t.ideas.loadingIdeas} />}
       {ideas.isError && <ErrorState error={ideas.error} onRetry={() => void ideas.refetch()} />}
-      {networks.isPending && <Loading label="Loading networks…" />}
+      {networks.isPending && <Loading label={t.ideas.loadingNetworks} />}
       {networks.isError && (
         <ErrorState error={networks.error} onRetry={() => void networks.refetch()} />
       )}
       {ideas.isSuccess && ideas.data.length === 0 && (
         <Empty>
-          No ideas yet. <Link to="/">Submit a capture</Link> to get started.
+          {t.ideas.emptyBefore}
+          <Link to="/">{t.ideas.emptyLink}</Link>
+          {t.ideas.emptyAfter}
         </Empty>
       )}
       {ideas.isSuccess && ideas.data.length > 0 && (
