@@ -9,14 +9,14 @@ from __future__ import annotations
 import re
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi import APIRouter, Depends, File, Form, Request, Response, UploadFile, status
 from fastapi.exceptions import RequestValidationError
 
 from contentbu.api.deps import PipelineDep, RepoDep, StylePackDep
 from contentbu.auth.deps import PWA_AUTH, PWA_CAPTURE_LIMIT, PWA_GENERATION_LIMIT
 from contentbu.origin import CaptureOrigin, SourceLink
 from contentbu.profile_rules import find_todo_markers, validate_default_languages, validate_rule_data
-from contentbu.repository import BusinessProfileInput
+from contentbu.repository import BusinessProfileInput, NotFoundError
 from contentbu.schemas import (
     AddSourcesIn,
     AppSetupOut,
@@ -39,6 +39,12 @@ from contentbu.schemas import (
     UpdateProfileIn,
 )
 from contentbu.style.capabilities import pack_capture_inputs, pack_languages, resolve_post_languages
+from contentbu.services.photo_capture import (
+    PhotoCaptureDeps,
+    PhotoNotAcceptedError,
+    ensure_accepts_photos,
+    submit_photo_capture,
+)
 from contentbu.services import (
     CaptureDeps,
     EditDeps,
@@ -54,6 +60,10 @@ from contentbu.services import (
 )
 
 router = APIRouter(prefix="/api/businesses/{business_id}")
+
+
+class PhotoTooLargeError(ValueError):
+    """The photo is above ``PHOTO_MAX_BYTES`` (maps to 413 ``photo_too_large``)."""
 
 # Routes that write data or spend Nebius calls need a ``pwa`` token of the business in the
 # path (capture spec, Requirement 7). Every GET stays open for the public demo.
@@ -187,6 +197,59 @@ async def post_capture(
 
 
 @router.post(
+    "/captures/photo",
+    response_model=CaptureSubmitOut,
+    response_model_exclude_none=True,
+    dependencies=_CAPTURE_LIMITED,
+)
+async def post_photo_capture(
+    business_id: UUID,
+    request: Request,
+    response: Response,
+    repo: RepoDep,
+    pipeline: PipelineDep,
+    photo: UploadFile = File(...),  # noqa: B008
+    note: str = Form(""),
+    owner_override: bool = Form(False),
+) -> CaptureSubmitOut:
+    """A photo with an optional note: described, filtered, classified, then kept or discarded.
+
+    ``UploadLimit`` has already refused an oversized body (413) before this runs; the read below is the
+    second guard. The client's file name and declared content type are never used.
+    """
+    limits = request.app.state.limits
+    ensure_accepts_photos(pipeline.style_pack)  # before reading the photo or calling Nebius
+    raw = await photo.read(limits.photo_max_bytes + 1)
+    if len(raw) > limits.photo_max_bytes:
+        raise PhotoTooLargeError()
+    c = pipeline.components
+    if c.photo_describer is None:
+        raise PhotoNotAcceptedError()
+    result = await submit_photo_capture(
+        PhotoCaptureDeps(
+            capture=CaptureDeps(
+                repo,
+                c.classifier,
+                c.idea_generator,
+                max_content_chars=limits.max_content_chars,
+                max_sources=limits.max_sources,
+            ),
+            describer=c.photo_describer,
+            style_pack=pipeline.style_pack,
+            max_note_chars=limits.photo_note_max_chars,
+            max_pixels=limits.photo_max_pixels,
+        ),
+        business_id,
+        raw,
+        note,
+        owner_override,
+    )
+    if result.idea is not None:
+        response.status_code = status.HTTP_201_CREATED
+    return result
+
+
+@router.post(
     "/captures/{capture_id}/sources", response_model=CaptureOut, dependencies=_AUTH
 )
 async def add_capture_sources(
@@ -209,6 +272,33 @@ async def add_capture_sources(
 @router.get("/captures", response_model=list[CaptureOut])
 async def list_captures(business_id: UUID, repo: RepoDep) -> list[CaptureOut]:
     return [CaptureOut.model_validate(c) for c in await repo.list_captures(business_id)]
+
+
+@router.get("/captures/{capture_id}/photo")
+async def get_capture_photo(
+    business_id: UUID, capture_id: UUID, repo: RepoDep, download: bool = False
+) -> Response:
+    """The stored photo of a photo capture. Open read: every stored photo is one the owner uploaded to publish.
+
+    The capture must belong to the business and be a photo; anything else is the same 404.
+    """
+    capture = await repo.get_capture(business_id, capture_id)  # NotFoundError: missing or another business's
+    if capture.media_type != "photo":
+        raise NotFoundError(f"capture {capture_id} has no photo")
+    try:
+        data = await repo.photo_store.get(capture_id)
+    except KeyError:
+        raise NotFoundError(f"capture {capture_id} has no photo") from None
+    return Response(
+        content=data,
+        media_type="image/jpeg",
+        headers={
+            # The bytes of a capture never change, so the answer can be cached for good.
+            "Cache-Control": "public, max-age=31536000, immutable",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": 'attachment; filename="photo.jpg"' if download else "inline",
+        },
+    )
 
 
 @router.get("/discarded-count", response_model=DiscardedCountOut)

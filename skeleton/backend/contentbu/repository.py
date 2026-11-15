@@ -27,6 +27,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from contentbu.media.store import DbPhotoStore, PhotoStore
 from contentbu.origin import is_search_query_origin
 from contentbu.timeutil import DEFAULT_TIMEZONE
 from contentbu.models import (
@@ -96,6 +97,12 @@ class CaptureInput:
     captured_at: dt.datetime | None = None  # None -> now
     sources: tuple[dict[str, str], ...] = ()
     verified: bool = True
+    # Media: "" or "photo", the owner's note and the filtered description.
+    media_type: str = ""
+    owner_note: str = ""
+    photo_description: str = ""
+    # The sanitized JPEG of a photo capture. Written to the photo store in the capture's transaction.
+    photo_jpeg: bytes | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)
@@ -148,6 +155,8 @@ class PostInput:
     texts: tuple[tuple[str, str], ...] = ()
     claims: tuple[ClaimInput, ...] = field(default_factory=tuple)
     advisory_flags: tuple[AdvisoryFlagInput, ...] = field(default_factory=tuple)
+    # The photo capture of the post (must belong to the business), or None.
+    photo_capture_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -168,8 +177,14 @@ class NebiusLogInput:
 class MemoryRepository:
     """Business-scoped persistence for captures, ideas, posts, edits and logs."""
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: AsyncSession, photo_store: PhotoStore | None = None) -> None:
         self._session = session
+        # The store joins this session's transaction, so a photo and its capture commit or roll back together.
+        self._photo_store = photo_store or DbPhotoStore(session)
+
+    @property
+    def photo_store(self) -> PhotoStore:
+        return self._photo_store
 
     # -- business + profile (seed) ------------------------------------------
 
@@ -286,6 +301,11 @@ class MemoryRepository:
             raise PersonalCaptureError(
                 "only business_relevant captures may be persisted"
             )
+        # Refuse an inconsistent photo capture before anything joins the session.
+        if capture.media_type == "photo" and not capture.photo_jpeg:
+            raise ValueError("a photo capture needs its photo bytes")
+        if capture.media_type != "photo" and capture.photo_jpeg is not None:
+            raise ValueError("photo bytes given for a capture that is not a photo")
         row = Capture(
             business_id=business_id,
             source_type=capture.source_type,
@@ -297,8 +317,19 @@ class MemoryRepository:
             captured_at=capture.captured_at or dt.datetime.now(dt.UTC),
             sources=[dict(link) for link in capture.sources],
             verified=capture.verified,
+            media_type=capture.media_type,
+            owner_note=capture.owner_note,
+            photo_description=capture.photo_description,
         )
         self._session.add(row)
+        if capture.media_type == "photo":
+            assert capture.photo_jpeg is not None
+            try:
+                await self._session.flush()  # the capture id exists; the photo row joins this transaction
+                await self._photo_store.put(row.id, capture.photo_jpeg)
+            except Exception:
+                await self._session.rollback()
+                raise
         await self._commit()
         return row
 
@@ -532,7 +563,9 @@ class MemoryRepository:
         try:
             idea = await self._get_idea(business_id, post.idea_id)
             await self._require_captures(
-                business_id, {c.source_capture_id for c in post.claims}
+                business_id,
+                {c.source_capture_id for c in post.claims}
+                | ({post.photo_capture_id} if post.photo_capture_id else set()),
             )
             row = ContentPost(
                 business_id=business_id,
@@ -543,6 +576,7 @@ class MemoryRepository:
                     for lang, text in (post.texts or (("en", post.post_text),))
                 ],
                 network=post.network,
+                photo_capture_id=post.photo_capture_id,
                 status="draft",
                 deterministic_compliant=post.deterministic_compliant,
                 non_compliance_reason=post.non_compliance_reason,

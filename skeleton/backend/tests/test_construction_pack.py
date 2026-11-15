@@ -210,6 +210,9 @@ _CAPTURE = {
     "captured_at": "2026-11-13",
     "verified": True,
     "kind": "research",
+    "media_type": "",
+    "owner_note": "",
+    "photo_description": "",
 }
 
 

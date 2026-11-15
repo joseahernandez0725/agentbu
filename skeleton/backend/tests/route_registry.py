@@ -10,6 +10,13 @@ from dataclasses import dataclass, field
 from typing import Any
 
 
+# A 1x1 PNG, written out so the registry needs no image library.
+TINY_PNG = bytes.fromhex(
+    "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de"
+    "0000000c4944415408d763f8cfc000000301010018dd8db00000000049454e44ae426082"
+)
+
+
 @dataclass(frozen=True)
 class RouteSpec:
     name: str
@@ -18,9 +25,18 @@ class RouteSpec:
     labels: tuple[str, ...]
     body: dict[str, Any] | None = None
     scoped_to_business: bool = True  # False: the token alone decides the business
+    # Multipart routes: form fields and files (``{"photo": (name, bytes, type)}``); ``body`` is then None.
+    form: dict[str, str] | None = None
+    files: dict[str, tuple[str, bytes, str]] | None = None
 
     def url(self, ids: dict[str, Any]) -> str:
         return self.path.format(**{k: str(v) for k, v in ids.items()})
+
+    def request_kwargs(self) -> dict[str, Any]:
+        """The body arguments for ``httpx``: JSON, or multipart for an upload route."""
+        if self.files is not None:
+            return {"data": dict(self.form or {}), "files": dict(self.files)}
+        return {"json": self.body}
 
 
 PROTECTED: list[RouteSpec] = [
@@ -35,6 +51,12 @@ PROTECTED: list[RouteSpec] = [
     RouteSpec("mark posted", "POST", "/api/businesses/{bid}/posts/{pid}/post", ("pwa",)),
     RouteSpec("reject idea", "POST", "/api/businesses/{bid}/ideas/{iid}/reject", ("pwa",)),
     RouteSpec("update profile", "PUT", "/api/businesses/{bid}/profile", ("pwa",), {"name": "Auth Co"}),
+    # Construction task 3.5. A tiny valid PNG; the registry's businesses are professional-services, so an
+    # accepted token gets 422 ``photo_not_accepted`` (the K9 regression), never a write or a Nebius call.
+    RouteSpec(
+        "submit photo", "POST", "/api/businesses/{bid}/captures/photo", ("pwa",),
+        form={"note": "a note"}, files={"photo": ("p.png", TINY_PNG, "image/png")},
+    ),
 ]
 
 OPEN_GETS: list[str] = [
@@ -49,6 +71,8 @@ OPEN_GETS: list[str] = [
     "/api/businesses/{bid}/app",
     "/api/businesses/{bid}/nebius-logs",
 ]
+# Open reads that answer 404 unless the capture is a photo (the registry's capture is text).
+OPEN_PHOTO_GETS: list[str] = ["/api/businesses/{bid}/captures/{cid}/photo"]
 
 ALL_LABELS = ("mcp", "extension", "pwa")
 

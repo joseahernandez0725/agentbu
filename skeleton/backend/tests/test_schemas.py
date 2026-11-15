@@ -115,7 +115,7 @@ def test_from_attributes_converts_orm_objects_without_db():
         id=cap_id, business_id=biz_id, source_type="manual", content="c",
         classification="business_relevant", created_at=NOW,
         source_url="", source_title="", origin_app="", captured_at=NOW, sources=[],
-        verified=True,
+        verified=True, media_type="", owner_note="", photo_description="",
     )
     idea = models.Idea(
         id=idea_id, business_id=biz_id, status="new", title="k", summary="",

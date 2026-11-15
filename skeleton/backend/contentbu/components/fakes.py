@@ -209,6 +209,29 @@ def canned_post(
     )
 
 
+class FakePhotoDescriber(_Scripted):
+    """PhotoDescriber returning scripted descriptions (strings), errors or callables.
+
+    Defaults to a plain description with no digit and no capitalized word, so the honest path completes
+    without a script. ``calls`` records ``(note, avoid_terms)`` per call; the photo bytes are never kept.
+    """
+
+    _label = "FakePhotoDescriber"
+
+    def __init__(
+        self,
+        script: Iterable[str | Exception | Callable[..., str]] = (),
+        *,
+        default: str | Callable[..., str] = "A copper pipe with a new valve under a kitchen sink.",
+    ) -> None:
+        super().__init__(script, default=default)
+        self.calls: list[tuple[str, tuple[str, ...]]] = []
+
+    async def describe(self, jpeg: bytes, note: str, *, avoid_terms: Sequence[str] = ()) -> str:
+        self.calls.append((note, tuple(avoid_terms)))
+        return self._next(jpeg, note, avoid_terms=tuple(avoid_terms))
+
+
 class FakeIdeaGenerator(_Scripted):
     """IdeaGenerator returning scripted ``IdeaConcept`` values.
 
@@ -409,6 +432,7 @@ __all__ = [
     "FakeIdeaGenerator",
     "FakeLLMReviewer",
     "FakeNebiusClient",
+    "FakePhotoDescriber",
     "FakeScriptExhaustedError",
     "GenerateCall",
     "canned_post",

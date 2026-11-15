@@ -15,6 +15,8 @@ Error contract:
 * every error body also carries a stable machine-readable ``code`` (``unauthorized``, ``forbidden``,
   ``not_found``, ``conflict``, ``rate_limited``, ``override_not_allowed``, ``ai_unavailable``,
   ``validation``) so a client can translate it instead of showing English backend text
+* photos: 413 ``photo_too_large``, 422 ``photo_not_accepted``, ``photo_invalid``, ``note_too_long``,
+  ``photo_needs_note``
 * invalid input -> 422 with ``loc`` and ``msg`` only: the submitted value is never echoed,
   so a capture's content cannot leak into an error body or a log
 """
@@ -33,7 +35,11 @@ from mcp.server.transport_security import TransportSecuritySettings
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from contentbu.api.deps import ComponentFactory, nebius_component_factory
-from contentbu.api.routes import router
+from contentbu.api.routes import PhotoTooLargeError, router
+from contentbu.api.uploads import MULTIPART_OVERHEAD, TOO_LARGE_BODY, UploadLimit
+from contentbu.media.images import InvalidPhotoError
+from contentbu.media.store import check_photo_store
+from contentbu.services.photo_capture import NoteTooLongError, PhotoNeedsNoteError, PhotoNotAcceptedError
 from contentbu.auth.errors import AuthenticationError, ForbiddenError, RateLimitExceeded
 from contentbu.components.nebius import NebiusError
 from contentbu.limits import AppLimits
@@ -86,6 +92,7 @@ def create_app(
 ) -> FastAPI:
     install_log_redaction()
     limits = limits or AppLimits()
+    check_photo_store(limits.photo_store)  # an unknown store fails at startup
     # Stateless + JSON: no session affinity needed on Cloud Run, and every request carries
     # its own authentication (the gateway below).
     mcp_server = build_server()
@@ -122,6 +129,8 @@ def create_app(
             allow_credentials=False,
         )
 
+    # Refuses an oversized photo upload before anything parses it or authenticates (413).
+    app.add_middleware(UploadLimit, max_bytes=limits.photo_max_bytes + MULTIPART_OVERHEAD)
     # Outermost: logs method, redacted path, status and duration, nothing else.
     app.add_middleware(AccessLog)
 
@@ -192,6 +201,26 @@ def create_app(
     @app.exception_handler(OverrideNotAllowedError)
     async def _no_override(_: Request, exc: OverrideNotAllowedError) -> JSONResponse:
         return _json(422, detail=str(exc), code="override_not_allowed")
+
+    @app.exception_handler(PhotoTooLargeError)
+    async def _photo_too_large(_: Request, exc: PhotoTooLargeError) -> JSONResponse:
+        return _json(413, **TOO_LARGE_BODY)
+
+    @app.exception_handler(PhotoNotAcceptedError)
+    async def _photo_not_accepted(_: Request, exc: PhotoNotAcceptedError) -> JSONResponse:
+        return _json(422, detail=str(exc), code="photo_not_accepted")
+
+    @app.exception_handler(InvalidPhotoError)
+    async def _photo_invalid(_: Request, exc: InvalidPhotoError) -> JSONResponse:
+        return _json(422, detail=str(exc), code="photo_invalid")
+
+    @app.exception_handler(NoteTooLongError)
+    async def _note_too_long(_: Request, exc: NoteTooLongError) -> JSONResponse:
+        return _json(422, detail=str(exc), code="note_too_long", max_chars=exc.max_chars)
+
+    @app.exception_handler(PhotoNeedsNoteError)
+    async def _photo_needs_note(_: Request, exc: PhotoNeedsNoteError) -> JSONResponse:
+        return _json(422, detail=str(exc), code="photo_needs_note")
 
     @app.exception_handler(UnknownStylePackError)
     async def _bad_pack(_: Request, exc: UnknownStylePackError) -> JSONResponse:

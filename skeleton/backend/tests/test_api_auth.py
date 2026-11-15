@@ -15,7 +15,7 @@ from api_env import Env
 from capture_support import FakeComponents, bearer, issue_token
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from route_registry import ALL_LABELS, OPEN_GETS, PROTECTED, RouteSpec
+from route_registry import ALL_LABELS, OPEN_GETS, OPEN_PHOTO_GETS, PROTECTED, RouteSpec
 from sqlalchemy import delete, func, select
 
 from contentbu.api.app import create_app
@@ -52,7 +52,7 @@ async def env(session_factory):
 
 
 def _request(client: httpx.AsyncClient, spec: RouteSpec, ids: dict, headers: dict | None = None):
-    return client.request(spec.method, spec.url(ids), json=spec.body, headers=headers)
+    return client.request(spec.method, spec.url(ids), headers=headers, **spec.request_kwargs())
 
 
 # -- property C2 -----------------------------------------------------------------------
@@ -158,6 +158,14 @@ async def test_c2_read_routes_need_no_token(env, path):
     assert "token_hash" not in text and "cbt_" not in text
 
 
+async def test_the_photo_read_route_is_open(env):
+    # The registry's capture is a text capture: an open read answers 404 (no photo), never 401.
+    async with env.client() as client:
+        for path in OPEN_PHOTO_GETS:
+            res = await client.get(path.format(**{k: str(v) for k, v in env.ids.items()}))
+            assert res.status_code == 404 and res.json()["code"] == "not_found"
+
+
 async def test_unknown_business_with_no_token_answers_401_not_404(env):
     async with env.client() as client:
         res = await client.post(f"/api/businesses/{uuid4()}/captures", json={"content": "x"})
@@ -182,6 +190,10 @@ async def test_the_pwa_token_is_accepted_on_every_protected_route(env, session_f
                     continue  # needs a generator script; covered in test_rate_limit
                 headers = bearer(e.tokens["pwa"])
                 res = await _request(client, spec, e.ids, headers)
+                if spec.name == "submit photo":
+                    # Accepted, then refused by the professional-services pack (no photo input).
+                    assert res.status_code == 422 and res.json()["code"] == "photo_not_accepted", res.text
+                    continue
                 assert res.status_code not in (401, 403, 404, 422), (spec.name, res.status_code, res.text)
     finally:
         await e.teardown()

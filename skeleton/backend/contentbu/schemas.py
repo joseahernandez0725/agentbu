@@ -194,6 +194,11 @@ class SourceLinkOut(ApiModel):
     title: str = ""
 
 
+def photo_path(business_id: UUID, capture_id: UUID) -> str:
+    """The photo's address, relative to the API base. The one definition."""
+    return f"/businesses/{business_id}/captures/{capture_id}/photo"
+
+
 class CaptureOut(ApiModel):
     id: UUID
     business_id: UUID
@@ -208,6 +213,16 @@ class CaptureOut(ApiModel):
     captured_at: dt.datetime | None = None
     sources: list[SourceLinkOut] = Field(default_factory=list)
     verified: bool = True
+    # Media. ``media_type`` is "" for text and "photo" for a photo capture.
+    media_type: str = ""
+    owner_note: str = ""
+    photo_description: str = ""
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def photo_url(self) -> str | None:
+        """Where the photo is read (relative to the API base); the bytes are never part of this schema."""
+        return photo_path(self.business_id, self.id) if self.media_type == "photo" else None
 
 
 class IdeaOut(ApiModel):
@@ -297,8 +312,19 @@ class ContentPostOut(ApiModel):
     failed_checks: list[FailedCheckOut] = Field(default_factory=list)
     claims: list[ClaimOut] = Field(default_factory=list)
     advisory_flags: list[AdvisoryFlagOut] = Field(default_factory=list)
+    # The photo capture of the post (fixed at generation), None for a text post.
+    photo_capture_id: UUID | None = None
     created_at: dt.datetime
     updated_at: dt.datetime
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def photo_url(self) -> str | None:
+        return (
+            photo_path(self.business_id, self.photo_capture_id)
+            if self.photo_capture_id is not None
+            else None
+        )
 
     @field_validator("texts", mode="before")
     @classmethod

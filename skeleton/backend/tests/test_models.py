@@ -23,6 +23,7 @@ EXPECTED_TABLES = {
     "nebius_call_logs",
     "api_tokens",
     "rate_events",
+    "capture_photos",
 }
 BUSINESS_SCOPED = {
     "business_profiles",
@@ -53,7 +54,7 @@ def test_metadata_contains_all_tables() -> None:
 
 
 def test_uuid_primary_keys_and_jsonb_columns() -> None:
-    for name in EXPECTED_TABLES - {"idea_captures", "rate_events"}:
+    for name in EXPECTED_TABLES - {"idea_captures", "rate_events", "capture_photos"}:
         pk = _table(name).c.id
         assert pk.primary_key and isinstance(pk.type, UUID)
     profile = _table("business_profiles")
@@ -109,3 +110,11 @@ def test_create_table_compiles_for_postgresql() -> None:
         assert f"CREATE TABLE {table.name}" in ddl
     captures = str(CreateTable(_table("captures")).compile(dialect=dialect))
     assert "CHECK (classification = 'business_relevant')" in captures
+
+
+def test_capture_photos_is_keyed_by_its_capture_and_removed_with_it() -> None:
+    table = _table("capture_photos")
+    (pk,) = table.primary_key.columns
+    assert pk.name == "capture_id"
+    (fk,) = pk.foreign_keys
+    assert fk.column.table.name == "captures" and fk.ondelete == "CASCADE"

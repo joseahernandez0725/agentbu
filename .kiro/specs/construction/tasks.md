@@ -149,7 +149,7 @@ Migrations: `0004` (task 2.2), `0005` (task 2.10: business facts and default lan
     - _Requirements: 2.1 to 2.3, 6.1 to 6.4, 8.1 to 8.9, 9.1, 9.2, 11.2, 11.4, 13.1 to 13.6_
 
 - [ ] 3. Photo path: upload, capture, idea, post, shown in the PWA
-  - [ ] 3.1 Media columns, `0006` and schemas
+  - [x] 3.1 Media columns, `0006` and schemas
     - `models.py`, `schemas.py` (`media_type`, `owner_note`, `photo_description`, computed `photo_url`, `ContentPostOut.photo_capture_id`
       and `photo_url`), `repository.py` (`CaptureInput` media fields, `PostInput.photo_capture_id`), `alembic/versions/0006_*.py`
       (media columns on `captures`, the `capture_photos` table with a BYTEA column, `content_posts.photo_capture_id`).
@@ -157,20 +157,20 @@ Migrations: `0004` (task 2.2), `0005` (task 2.10: business facts and default lan
       `capture_photos` row; the downgrade fails loudly with a photo capture.
     - _Requirements: 3.11_
 
-  - [ ] 3.2 Image sanitizing and the photo store
+  - [x] 3.2 Image sanitizing and the photo store
     - `media/images.py::sanitize_photo` and `media/store.py` (`PhotoStore`, `DbPhotoStore`, `build_photo_store`); settings
       `PHOTO_STORE` (`db`), `PHOTO_MAX_BYTES`, `PHOTO_MAX_PIXELS`, `PHOTO_NOTE_MAX_CHARS` in `Settings` and `.env.example`.
     - `GET /api/businesses/{id}/captures/{cid}/photo` (open, business-scoped, headers as designed, `?download=1`).
     - Tests: put/get round trip in the same transaction as a capture; a rollback leaves no photo row; a missing photo raises `KeyError`; another business's capture is `404`; non-photo capture is `404`.
     - _Requirements: 3.5, 3.7, 3.8, 3.10_
 
-  - [ ] 3.3 Required property test K6: image hygiene
+  - [x] 3.3 Required property test K6: image hygiene
     - **Property K6** as in the design, over generated JPEG, PNG and WebP images with EXIF and GPS, truncated and random bytes, and
       oversized dimensions.
     - Tag: `# Feature: construction, Property K6`
     - _Requirements: 3.5, 3.7, 11.6_
 
-  - [ ] 3.4 Vision component, description guard and K5
+  - [x] 3.4 Vision component, description guard and K5
     - `components/vision.py` (`PhotoDescriber`, `NebiusPhotoDescriber` using the response mode found in task 1, the prompt),
       `FakePhotoDescriber`; `services/photo_guard.py`; the `vision` purpose in the reasoning map and the model rates.
     - Tests: the Nebius describer sends one `image_url` data URL and logs only the call row (purpose `vision`); a fake client
@@ -179,7 +179,7 @@ Migrations: `0004` (task 2.2), `0005` (task 2.10: business facts and default lan
       Tag: `# Feature: construction, Property K5`
     - _Requirements: 4.1 to 4.8, 11.5_
 
-  - [ ] 3.5 Photo capture service and route
+  - [x] 3.5 Photo capture service and route
     - `services/capture.py`: optional `MediaAttachment`, the photo row written by `add_capture` in the capture's transaction after the keep decision (a failed
       commit leaves nothing); `IdeaGenerator` `kind="photo"`. `services/photo_capture.py`: pack check, note cap, sanitize,
       describe, guard, retry once, strip, needs-note, then `submit_capture`.
@@ -189,13 +189,13 @@ Migrations: `0004` (task 2.2), `0005` (task 2.10: business facts and default lan
       stores nothing and spends a rate slot; the override resubmission skips classification and re-describes.
     - _Requirements: 3.3, 3.4, 3.6, 3.9, 3.12, 4.5, 4.6, 5.1, 5.2, 5.3, 5.6_
 
-  - [ ] 3.6 Required property test K1: privacy boundary for photos
+  - [x] 3.6 Required property test K1: privacy boundary for photos
     - **Property K1** as in the design, with the database `PhotoStore` (`capture_photos`). Complete the K9 professional-services regression now that
       the photo route exists (refused for its businesses).
     - Tag: `# Feature: construction, Property K1`
     - _Requirements: 5.2, 11.1, 9.6_
 
-  - [ ] 3.7 Photo posts: generation uses the photo
+  - [x] 3.7 Photo posts: generation uses the photo
     - `generate_content` picks the idea's first photo capture (by `created_at`) and stores `photo_capture_id`; the generator receives
       `media_type`, `owner_note`, `photo_description` per capture; the construction prompts use them.
     - Tests: a post from a photo idea carries the photo id and URL; a claim citing the photo capture is kept; the existing text-only

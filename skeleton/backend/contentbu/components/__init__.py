@@ -12,6 +12,7 @@ from contentbu.components.fakes import (
     FakeIdeaGenerator,
     FakeLLMReviewer,
     FakeNebiusClient,
+    FakePhotoDescriber,
     FakeScriptExhaustedError,
     GenerateCall,
     canned_post,
@@ -26,6 +27,11 @@ from contentbu.components.protocols import (
     IdeaConcept,
     IdeaGenerator,
     LLMReviewer,
+)
+from contentbu.components.vision import (
+    VISION_PURPOSE,
+    NebiusPhotoDescriber,
+    PhotoDescriber,
 )
 from contentbu.components.reviewer import (
     GENERIC_REASON,
@@ -47,6 +53,9 @@ __all__ = [
     "FakeIdeaGenerator",
     "FakeLLMReviewer",
     "FakeNebiusClient",
+    "FakePhotoDescriber",
+    "NebiusPhotoDescriber",
+    "PhotoDescriber",
     "FakeScriptExhaustedError",
     "GenerateCall",
     "canned_post",

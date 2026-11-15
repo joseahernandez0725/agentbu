@@ -24,6 +24,11 @@ Idea honesty: whatever the channel, an idea may only contain numbers found in it
 (``idea_guard``). One retry names the invented numbers; after a second failure the idea is
 built from the capture's first line.
 
+Photos: ``media`` carries a sanitized photo, the owner's note and the filtered
+description. The order is unchanged up to the keep decision; a discarded photo is never stored. A kept photo
+is written by ``repo.add_capture`` in the capture's own transaction (a failed commit leaves neither), and the
+idea is drafted with ``kind="photo"``.
+
 Failure semantics: the owner's capture is never lost. The capture is committed
 before the idea is generated; if the idea generator raises (e.g. a Nebius
 error) the error propagates, the capture stays stored and no idea is created.
@@ -34,7 +39,7 @@ anything is persisted, so a classifier failure leaves no trace at all.
 from __future__ import annotations
 
 import datetime as dt
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from uuid import UUID
 
 from contentbu.components.protocols import (
@@ -72,6 +77,16 @@ def capture_was_stored(exc: BaseException) -> bool:
 
 
 @dataclass(frozen=True)
+class MediaAttachment:
+    """A photo that goes with a capture. ``jpeg`` is the sanitized image (no metadata)."""
+
+    jpeg: bytes = field(repr=False)
+    owner_note: str = ""
+    photo_description: str = ""
+    media_type: str = "photo"
+
+
+@dataclass(frozen=True)
 class CaptureDeps:
     """Explicit dependencies of :func:`submit_capture` (inject fakes in tests)."""
 
@@ -90,6 +105,7 @@ async def submit_capture(
     origin: CaptureOrigin = CaptureOrigin(),
     *,
     now: dt.datetime | None = None,
+    media: MediaAttachment | None = None,
 ) -> CaptureSubmitOut:
     # Cheap, deterministic refusals first: nothing below runs (no Nebius, no write).
     if owner_override and origin.source_type != "manual":
@@ -124,10 +140,16 @@ async def submit_capture(
             captured_at=origin.captured_at,
             sources=tuple({"url": s.url, "title": s.title} for s in origin.sources),
             verified=compute_verified(origin),
+            media_type=media.media_type if media else "",
+            owner_note=media.owner_note if media else "",
+            photo_description=media.photo_description if media else "",
+            photo_jpeg=media.jpeg if media else None,
         ),
     )
     try:
-        return await _create_idea(deps, business_id, content, origin, context, capture)
+        return await _create_idea(
+            deps, business_id, content, origin, context, capture, photo=media is not None
+        )
     except Exception as exc:
         # The owner's capture is kept (see the module docstring); tell callers it was stored.
         setattr(exc, CAPTURE_STORED_ATTR, True)
@@ -141,11 +163,13 @@ async def _create_idea(
     origin: CaptureOrigin,
     context: BusinessContext,
     capture,
+    *,
+    photo: bool = False,
 ) -> CaptureSubmitOut:
     repo = deps.repository
     capture_out = CaptureOut.model_validate(capture)
 
-    kind = "search_query" if is_search_query(origin) else "research"
+    kind = "photo" if photo else "search_query" if is_search_query(origin) else "research"
     # Numbers an idea may contain: those the owner (or the model that researched) wrote.
     allowed = [content, origin.source_title, *(s.title for s in origin.sources)]
     drafted = await deps.idea_generator.generate(capture_out, context, kind=kind)
@@ -169,4 +193,4 @@ async def _create_idea(
     return CaptureSubmitOut(idea=IdeaOut.model_validate(idea))
 
 
-__all__ = ["CAPTURE_STORED_ATTR", "CaptureDeps", "capture_was_stored", "submit_capture"]
+__all__ = ["CAPTURE_STORED_ATTR", "CaptureDeps", "MediaAttachment", "capture_was_stored", "submit_capture"]

@@ -33,6 +33,11 @@ CORS_ALLOWED_ORIGINS              no  Comma-separated origins allowed cross-orig
                                       ``chrome-extension://<id>`` and PWA origins). Empty: none.
 MCP_ALLOWED_HOSTS                 no  Comma-separated public host names of the MCP endpoint. Empty:
                                       localhost only. ``*`` disables the host check (quick tunnel only).
+PHOTO_STORE                       no  ``db``. Where photo bytes live: the ``capture_photos`` table (Cloud Run has no
+                                      persistent disk). Any other value fails at startup.
+PHOTO_MAX_BYTES                   no  ``10485760``. Largest photo upload accepted, in bytes (413 above).
+PHOTO_MAX_PIXELS                  no  ``40000000``. Largest decoded photo, in pixels (a decompression-bomb guard).
+PHOTO_NOTE_MAX_CHARS              no  ``2000``. Longest note that goes with a photo.
 NEBIUS_MODEL_RATES     no        JSON map ``model_id -> {input_per_1k, output_per_1k}`` in USD
                                  per 1K tokens, used for cost estimation. Default:
                                  super-120b: 0.0003 in / 0.0009 out ($0.30 / $0.90 per 1M);
@@ -48,6 +53,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -130,6 +136,11 @@ class Settings(DatabaseTestSettings):
     CAPTURE_MAX_SOURCES: int = Field(default=10, ge=1)
     CORS_ALLOWED_ORIGINS: str = ""
     MCP_ALLOWED_HOSTS: str = ""
+    # Photos.
+    PHOTO_STORE: Literal["db"] = "db"
+    PHOTO_MAX_BYTES: int = Field(default=10_485_760, ge=1)
+    PHOTO_MAX_PIXELS: int = Field(default=40_000_000, ge=1)
+    PHOTO_NOTE_MAX_CHARS: int = Field(default=2000, ge=1)
 
     @model_validator(mode="after")
     def _review_defaults_to_fast(self) -> Settings:

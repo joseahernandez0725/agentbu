@@ -67,8 +67,10 @@ class FakeComponents:
             FakeGenerator,
             FakeIdeaGenerator,
             FakeLLMReviewer,
+            FakePhotoDescriber,
         )
 
+        self.describer = FakePhotoDescriber()
         self.classifier = FakeClassifier(default=classification or Classification.BUSINESS_RELEVANT)
         self.ideas = FakeIdeaGenerator()
         self.generator = generator or FakeGenerator()
@@ -81,6 +83,7 @@ class FakeComponents:
             + self.ideas.call_count
             + self.generator.call_count
             + self.reviewer.call_count
+            + self.describer.call_count
         )
 
     async def factory(self, repo, business_id, style_pack):
@@ -91,4 +94,5 @@ class FakeComponents:
             idea_generator=self.ideas,
             generator=self.generator,
             llm_reviewer=self.reviewer,
+            photo_describer=self.describer,
         )

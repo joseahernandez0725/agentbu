@@ -183,7 +183,7 @@ async def test_c8_a_token_value_appears_nowhere(env, session_factory, caplog, ca
                     spec = PROTECTED[index]
                     # Keep the writes harmless: the profile and capture routes are idempotent enough.
                     url = spec.url(ids) + (f"?token={token}" if where == "query" else "")
-                    res = await client.request(spec.method, url, json=spec.body, headers=headers)
+                    res = await client.request(spec.method, url, headers=headers, **spec.request_kwargs())
                 outputs.append(res.text + "\n" + "\n".join(f"{k}: {v}" for k, v in res.headers.items()))
 
     logs = caplog.text + "\n".join(r.getMessage() + (r.exc_text or "") for r in caplog.records)

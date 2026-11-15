@@ -123,6 +123,10 @@ class NebiusGenerator:
                     "source_title": c.source_title,
                     "origin_app": c.origin_app,
                     "verified": c.verified,
+                    # Photo captures: the owner's note and the filtered description (empty for text).
+                    "media_type": c.media_type,
+                    "owner_note": c.owner_note,
+                    "photo_description": c.photo_description,
                     "kind": (
                         "search_query"
                         if is_search_query_origin(c.source_type, c.origin_app)

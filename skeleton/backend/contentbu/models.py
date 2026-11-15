@@ -16,6 +16,7 @@ from typing import Any
 
 from sqlalchemy import (
     BigInteger,
+    LargeBinary,
     Boolean,
     CheckConstraint,
     Index,
@@ -164,6 +165,7 @@ class Capture(Base):
             "classification = 'business_relevant'",
             name="classification_business_relevant",
         ),
+        CheckConstraint("media_type IN ('','photo')", name="media_type_valid"),
     )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
@@ -193,6 +195,23 @@ class Capture(Base):
     verified: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default="true"
     )
+    # Media: "" for a text capture, "photo" for a photo capture. The bytes live in
+    # ``capture_photos``; ``photo_description`` is the filtered description, ``owner_note`` the owner's words.
+    media_type: Mapped[str] = mapped_column(String, nullable=False, default="", server_default="")
+    owner_note: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    photo_description: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    created_at: Mapped[dt.datetime] = _created_at()
+
+
+class CapturePhoto(Base):
+    """The sanitized JPEG of a photo capture. Written in the capture's transaction; removed with it."""
+
+    __tablename__ = "capture_photos"
+
+    capture_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("captures.id", ondelete="CASCADE"), primary_key=True
+    )
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
     created_at: Mapped[dt.datetime] = _created_at()
 
 
@@ -260,6 +279,10 @@ class ContentPost(Base):
     # Structured form of the failed deterministic checks: [{"check", "reason", "data"}].
     failed_checks: Mapped[Any] = mapped_column(
         JSONB, nullable=False, default=list, server_default="[]"
+    )
+    # The photo capture of the post, fixed at generation (None for a text post).
+    photo_capture_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("captures.id"), nullable=True
     )
     created_at: Mapped[dt.datetime] = _created_at()
     updated_at: Mapped[dt.datetime] = _updated_at()

@@ -121,7 +121,9 @@ class IdeaGenerator(Protocol):
         """Propose one idea.
 
         ``kind`` is ``"search_query"`` for a capture that is only a query (a topic: say what
-        to research, state no facts) or ``"research"``. ``avoid_numbers`` lists numbers a
+        to research, state no facts), ``"photo"`` for a photo capture (its content holds the owner's
+        note and what the photo shows) or ``"research"``. A pack that does not handle ``"photo"`` just
+        sees a string. ``avoid_numbers`` lists numbers a
         previous attempt invented; the idea must not contain them.
         """
         ...

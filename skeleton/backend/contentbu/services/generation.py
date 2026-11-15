@@ -130,6 +130,9 @@ async def generate_content(
     # 2. Memory. Everything is converted to ORM-free schemas.
     idea_out = IdeaOut.model_validate(idea)
     captures = [CaptureOut.model_validate(c) for c in idea.captures]
+    # The post's photo: the idea's first photo capture, by creation time. Fixed here, for good.
+    photos = sorted((c for c in captures if c.media_type == "photo"), key=lambda c: (c.created_at, str(c.id)))
+    photo_capture_id = photos[0].id if photos else None
     profile = BusinessProfileOut.model_validate(await repo.get_profile(business_id))
     # The post's languages: the request's, else the business's default, else everything the pack supports.
     # An invalid request fails here, before any Nebius call.
@@ -189,6 +192,7 @@ async def generate_content(
             advisory_flags=tuple(
                 AdvisoryFlagInput(rule=f.rule, reason=f.reason) for f in flags
             ),
+            photo_capture_id=photo_capture_id,
         ),
         mark_idea_used=True,
     )

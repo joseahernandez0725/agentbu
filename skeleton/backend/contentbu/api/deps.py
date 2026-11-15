@@ -31,7 +31,9 @@ from contentbu.components.protocols import (
 from contentbu.components.classifier import NebiusClassifier
 from contentbu.components.generator import NebiusGenerator
 from contentbu.components.reviewer import NebiusLLMReviewer
+from contentbu.components.vision import NebiusPhotoDescriber, PhotoDescriber
 from contentbu.config import get_settings
+from contentbu.media.store import build_photo_store
 from contentbu.repository import MemoryRepository
 from contentbu.style.loader import load_style_pack
 from contentbu.style.types import StylePack
@@ -45,6 +47,8 @@ class Components:
     idea_generator: IdeaGenerator
     generator: Generator
     llm_reviewer: LLMReviewer
+    # Reads photos. None: this set of components cannot describe a photo.
+    photo_describer: PhotoDescriber | None = None
 
 
 ComponentFactory = Callable[[MemoryRepository, UUID, StylePack], Awaitable[Components]]
@@ -73,6 +77,7 @@ async def nebius_component_factory(
         ),
         generator=NebiusGenerator(client, settings, business_id=business_id),
         llm_reviewer=NebiusLLMReviewer(client, settings, business_id=business_id),
+        photo_describer=NebiusPhotoDescriber(client, settings, business_id=business_id),
     )
 
 
@@ -85,13 +90,13 @@ async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
 
-async def get_repo(business_id: UUID, session: SessionDep) -> MemoryRepository:
+async def get_repo(business_id: UUID, session: SessionDep, request: Request) -> MemoryRepository:
     """Repository for the business in the path.
 
     Verifies the business exists first, so every route returns 404 for an
     unknown business (including list routes, which would otherwise answer ``[]``).
     """
-    repo = MemoryRepository(session)
+    repo = MemoryRepository(session, build_photo_store(request.app.state.limits.photo_store, session))
     await repo.get_business(business_id)  # NotFoundError -> 404
     return repo
 
