@@ -1,0 +1,25 @@
+{
+  "name": "private-capture",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Private capture for ContentBu: filter personal text on the device, summarize, review, send.",
+  "license": "MPL-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "check": "vite",
+    "build": "tsc -p tsconfig.json && vite build",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest --run"
+  },
+  "dependencies": {
+    "firebase": "13.3.0"
+  },
+  "devDependencies": {
+    "fast-check": "4.10.2",
+    "jsdom": "31.0.0",
+    "typescript": "7.0.2",
+    "vite": "8.3.6",
+    "vitest": "5.1.0"
+  }
+}

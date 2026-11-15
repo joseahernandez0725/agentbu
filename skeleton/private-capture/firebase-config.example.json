@@ -1,0 +1,15 @@
+{
+  "firebase": {
+    "apiKey": "",
+    "authDomain": "",
+    "projectId": "",
+    "storageBucket": "",
+    "messagingSenderId": "",
+    "appId": ""
+  },
+  "appCheck": {
+    "provider": "debug",
+    "siteKey": ""
+  },
+  "backendUrl": ""
+}

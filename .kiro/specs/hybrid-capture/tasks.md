@@ -36,8 +36,8 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
 
 ## Tasks
 
-- [ ] 1. Real check (stop here for the owner)
-  - [ ] 1.1 Scaffold the check and pin the Firebase SDK
+- [~] 1. Real check (stop here for the owner; 1.1 to 1.5 done, the owner's run and the findings log are pending)
+  - [x] 1.1 Scaffold the check and pin the Firebase SDK
     - Create `skeleton/private-capture/` with `package.json` (own scripts: `dev`, `check`, `build`, `test`, `typecheck`), `tsconfig.json`,
       `vite.config.ts` (port **5191**, `strictPort`), `.gitignore` (`firebase-config.local.json`, `.firebase/`, `dist/`, `.local/`), and
       `firebase-config.example.json` (empty strings: `apiKey`, `authDomain`, `projectId`, `storageBucket`, `messagingSenderId`,
@@ -49,7 +49,7 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
       `ONLY_ON_DEVICE` failure is reported. Note any difference from `design.md` at the top of `check/README.md` and in the log.
     - _Requirements: 2.1, 2.7_
 
-  - [ ] 1.2 The check page (`check/`)
+  - [x] 1.2 The check page (`check/`)
     - A page the owner opens at `http://localhost:5191/check/` in desktop Chrome. It reads `firebase-config.local.json` at build time,
       sets `self.FIREBASE_APPCHECK_DEBUG_TOKEN = true` **only on localhost**, initializes Firebase on a button click, and shows the
       debug token message exactly as the SDK prints it in the developer console (the page tells the owner to look there; it does not
@@ -73,7 +73,7 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
       to paste into the chat.
     - _Requirements: 2.2, 2.3, 2.4, 2.5, 2.6, 2.7_
 
-  - [ ] 1.3 Backend route check
+  - [x] 1.3 Backend route check
     - With a throwaway script in `skeleton/backend/scripts/` (not imported by the app, not a test), using the in-process ASGI app and
       the test database (`TEST_DATABASE_URL`), a fictional business and tokens issued in that database: try a capture with an
       `extension` token and a source link against `POST /api/businesses/{id}/captures` and against `POST /api/extension/captures`.
@@ -83,7 +83,7 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
     - No server on 8001 is touched. If a live server is wanted, start one on **8101** and stop only that one.
     - _Requirements: 2.8_
 
-  - [ ] 1.4 Hand over the check to the owner
+  - [x] 1.4 Hand over the check to the owner
     - Write `skeleton/private-capture/check/README.md` with the exact steps for the owner:
       1. Create `firebase-config.local.json` from the example with the web app's values (from the Firebase console, project
          `contentbu-73210`) and `appCheck.provider = "debug"`.
@@ -99,7 +99,7 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
          machine has a dedicated GPU.
     - _Requirements: 2.1, 2.7, 2.9_
 
-  - [ ] 1.5 CHECKPOINT: stop and hand over to the owner
+  - [x] 1.5 CHECKPOINT: stop and hand over to the owner
     - Run `npm test` and `npm run typecheck` in the module (they must pass; the only tests are smoke tests of the scaffold) and the
       backend suite.
     - **Stop. Do not start task 2.** Tell the owner the check is ready and what to run in 1.4. Continue only after the owner reports.
@@ -189,6 +189,8 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
       "It's for my business", the `unsure` question with two buttons, the download button with progress, the ledger as a labelled list
       with an empty state. English only, 390 px wide first, keyboard-usable, `autocomplete="off"`, the phone and desktop layouts
       with the ghost theme variables copied into the module's CSS.
+    - Basic mode is the common case: build it as a finished screen (Requirement 4.9), including the "Copy note" action and the quiet line
+      about the on-device model.
     - After a business verdict this task stops at a "Ready for the summary" state with the text shown (the summary comes in task 6).
     - Tests in jsdom with the fakes for each state; Playwright (MCP) on **port 5191** in headless Chrome, where there is no
       `LanguageModel`: check the basic mode, the unsure question, the personal drop, the empty and error states, and screenshots at
@@ -224,11 +226,13 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
     - _Requirements: 5.6, 5.7, 5.8_
 
   - [ ] 6.2 Remote Config, defaults and the cloud switch
-    - `src/firebase/remoteConfig.ts` (parameters `model_name`, `summary_instructions`, defaults in code with the model id chosen in
-      task 1, validation of fetched values, never blocking), and the Cloud_Switch with its first-time panel (`pc.cloud`, `pc.cloudSeen`
-      in `StoragePort`; absent means off; the panel must be acknowledged before the switch can turn on).
-    - Tests: an invalid model id, an empty or very long instruction and a failed fetch all give the defaults; the switch cannot be turned on
-      before the panel is acknowledged; turning it off removes the key.
+    - `src/firebase/remoteConfig.ts` (parameters `model_name`, `summary_instructions` and `cloud_summary_allowed`, defaults in code with the
+      model id chosen in task 1 and `cloud_summary_allowed = false`, validation of fetched values, never blocking), and the consent: asked
+      once, at the moment a cloud summary would be needed, in plain words (Requirement 5.4); `pc.cloud` is `"on"`, `"off"` or absent in
+      `StoragePort`; settings has a switch; `cloudAllowed({regionAllowed, consent})` is the only input to the model choice.
+    - Document in the README how to create the Remote Config condition (Country/Region is in: the EEA countries, CH, GB) that serves `false`.
+    - Tests: an invalid model id, an empty or very long instruction and a failed fetch give the defaults; a failed fetch means no cloud
+      call; the question is asked once and either answer is kept; absent or off means no cloud; the region `false` disables the switch.
     - _Requirements: 5.2, 5.4, 8.3_
 
   - [ ] 6.3 Summarize
@@ -256,7 +260,7 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
     - _Requirements: 5.1, 5.5_
 
   - [ ] 6.7 Minimal_Page: summary and review
-    - Add the Cloud_Switch panel, the Summarizing state, and the Review state (editable Note and link, the Mode_Report with the Filter_Mode
+    - Add the consent panel and settings switch, the Summarizing state, and the Review state (editable Note and link, the Mode_Report with the Filter_Mode
       and the Summary_Source, "The summary is the original text because…" messages). Sending comes in task 7.
     - Playwright (MCP) on 5191: the review state with the fakes injected through a test-only query parameter that exists only in the test
       build; screenshots; error and fallback states.

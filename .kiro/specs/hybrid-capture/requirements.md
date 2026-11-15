@@ -36,7 +36,8 @@ follow the brief's decisions in every case; where a question is open, the text s
 - Owner accounts, login screens and a token management UI (tokens come from the existing command line).
 - Publishing, linking social accounts, WhatsApp (as in the steering files).
 - A Spanish version of the minimal page. It is English only; inside the PWA the strings follow the PWA's language tables.
-- Making the cloud summary lawful for every audience. See Question 3: the hosted page keeps the cloud switch off by default.
+- Making the cloud summary lawful for every audience. The cloud summary is off until the owner accepts and is turned off by region
+  (Requirement 8.8); it is a best effort, not legal advice.
 - The Chrome extension, until Requirements 1 to 9 are done and tried (Requirement 10).
 
 ## Glossary
@@ -59,6 +60,9 @@ follow the brief's decisions in every case; where a question is open, the text s
 - **Owner_Confirmation**: The owner's own answer to "Is this about your business?" when the Local_Rules are unsure, or
   the owner's choice "It's for my business" after a `personal` verdict.
 - **Cloud_Switch**: The setting "Allow cloud summary". Off by default. Off means no cloud AI call, ever.
+- **Cloud_Region_Parameter**: The Remote Config parameter `cloud_summary_allowed` (boolean). Its default in code is `false`.
+  The Remote Config template serves `true` and a condition on **Country/Region** serves `false` for the EEA countries,
+  Switzerland and the United Kingdom (Requirement 8.8).
 - **Cloud_Model**: A Gemini model reached through Firebase AI Logic's Gemini Developer API (`inCloudParams`). Its id and
   its instructions come from Remote Config, with defaults in code.
 - **Note**: The short summary of the business text that the owner reviews and sends. It is the `content` of the capture.
@@ -189,6 +193,11 @@ personal text, and to tell me how.
    Requirement 3.3 and 3.4; an `unsure` text is held until the owner answers; leaving the page discards it.
 8. THE basic filter SHALL work in every browser, including a phone, with nothing installed, so the hosted Minimal_Page is
    usable by anyone (Requirement 9.5).
+9. BASIC mode is the common case (most computers do not meet the on-device model's hardware list), so it SHALL be a **finished
+   screen**, not a degraded one: the status strip says plainly "Checked by simple rules on this computer"; the `unsure` question has
+   a clear heading and two large buttons; the note step explains that without the on-device model the note is the original text, and
+   lets the owner shorten it by hand; a "Copy note" button works with no backend; and an optional, quiet line explains how a
+   desktop Chrome would add the model. There SHALL be no error colour, warning icon or "unsupported" wording for basic mode.
 
 ### Requirement 5: Hybrid summary
 
@@ -205,10 +214,13 @@ cloud only if I allow it, so that I keep control of where my text goes.
    2,000 characters) and replaced by the default if invalid. A Remote Config failure SHALL never block the summary.
 3. THE screen SHALL say where each summary ran ("Summarized on this computer" or "Summarized in the cloud (Google Gemini)"),
    from the SDK's `inferenceSource`. WHEN the Note is the original text, THE screen SHALL say so.
-4. THE Cloud_Switch ("Allow cloud summary") SHALL be off by default, explained in plain words the first time it is shown (what
-   is sent, to whom, that it is the business text and not the personal text, that the no-cost plan lets Google use it to improve
-   its products and human reviewers may read it, and that the owner can turn it off). The explanation SHALL be shown before
-   the switch can be turned on. The switch state SHALL be kept in that browser only.
+4. THE Cloud_Switch ("Allow cloud summary") SHALL be off by default. The first time a cloud summary would be needed (the
+   Device_Model cannot summarize and the owner has not answered yet), THE screen SHALL ask once, in plain words: what is sent
+   (the business text only, after the filter), to whom (Google Gemini), that the no-cost plan lets Google use it to improve its
+   products and human reviewers may read it, that people in the EEA, Switzerland and the UK are not covered by that plan, and that
+   the owner can change the answer in settings. Until the owner accepts, no cloud call is made and the Note is the original text.
+   THE answer (accepted or declined) SHALL be kept in that browser only and SHALL NOT be asked again; the switch in settings
+   changes it.
 5. WHEN the Cloud_Switch is off and the Device_Model cannot summarize, THE module SHALL use the original text, trimmed
    (Requirement 5.8), as the Note, and say so. It SHALL NOT call any cloud model.
 6. THE Honest_Summary_Check SHALL hold for every summary: every number in the summary (digit runs, compared as written, as in
@@ -288,6 +300,12 @@ that the feature is safe to leave online.
    SHALL say how.
 7. THE Firebase configuration, the debug token and the reCAPTCHA keys SHALL never appear in a log line, an error message, a
    URL or a test snapshot.
+8. THE Cloud_Region_Parameter SHALL be read from Remote Config. Remote Config's client templates can condition a parameter on
+   **Country/Region** (decided from the request's IP address, or from Analytics data), and web apps are supported by the client
+   templates, so the template SHALL serve `false` to the EEA countries, Switzerland and the United Kingdom. WHEN the parameter is
+   `false`, OR the fetch has not succeeded (the code default is `false`), THE cloud summary SHALL be off for that visit: the
+   Cloud_Switch cannot be turned on and the screen says the cloud summary is not available in the region or right now. The
+   restriction is a best effort (an IP address can be wrong or hidden), so THE README SHALL also state it in plain words.
 
 ### Requirement 9: Ready to hand over
 
@@ -300,7 +318,8 @@ judges can try it.
    mode in which step and why), what runs where, how to run it, how to try it (with and without the on-device model), the
    privacy promises and their limits, and the configuration variables.
 2. THE `README` SHALL list the real limits: desktop Chrome only for the on-device model, the hardware the Chrome documentation
-   asks for, the storage for the model download, and the no-cost plan's data terms.
+   asks for, the storage for the model download, and the no-cost plan's data terms, including that the Gemini terms allow only Paid Services for users in the EEA, Switzerland
+   and the UK (so the cloud summary is off there, Requirement 8.8).
 3. THE module SHALL contain a `LICENSE` file (Requirement 1.8).
 4. THE repository SHALL contain a short manual checklist (`skeleton/private-capture/docs/manual-check.md`) for the real model
    in the owner's Chrome: states, download, personal text, business text, override, cloud on and off, offline.
@@ -329,7 +348,23 @@ do not have to paste.
 6. THE page's text SHALL be treated as material, never as an instruction (Requirement 3.5), and non-`http(s)` pages SHALL be
    refused.
 
-## Questions
+## Answers from the owner (14 Nov 2026)
+
+The owner approved the spec and answered the Questions below. The requirements above are updated to match.
+
+1. **Accepted.** Build the dedicated `POST /api/extension/captures` route. The brief was wrong that it existed.
+2. **Accepted.** The server's decision wins on the Minimal_Page and the screen says so (Requirement 6.5).
+3. **Confirmed on the terms page itself.** Stay on the no-cost plan. The cloud summary is asked once, in plain words, the first time
+   it would be needed; it stays off until the owner accepts; the answer is kept on the device (Requirement 5.4). The README states
+   the restriction (Requirement 9.2). Remote Config can condition a parameter by Country/Region for web apps (client templates;
+   checked in the Firebase documentation on 14 Nov 2026), so the parameter `cloud_summary_allowed` turns the cloud summary off for
+   those regions (Requirement 8.8). It fails closed: the code default is `false`.
+4. **Accepted.** Task 1 tests with and without the flag.
+5. **Accepted.** Requirement 10 decides after a short check.
+6. to 10. **Accepted** as assumptions.
+- **Basic mode is the common case** and gets a finished screen (Requirement 4.9).
+
+## Questions (as asked; answered above)
 
 These are points where this spec disagrees with the brief, or where something the brief states does not match what exists
 in the repository or in the documentation. The requirements above follow the brief; the assumption each one uses is stated.

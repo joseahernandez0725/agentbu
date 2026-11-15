@@ -34,7 +34,7 @@ Verified against the official pages named here. Items the brief marked "not chec
 | **New.** `LanguageModel.availability()` returns `available`, `downloadable`, `downloading` or `unavailable`; `create()` with a `monitor` reports `downloadprogress` | Chrome Prompt API page |
 | **New.** Languages accepted by the Prompt API: `en`, `ja`, `es`, `de`, `fr`; others can throw `NotSupportedError` | Chrome Prompt API page |
 | **New.** The Prompt API is not available in Web Workers; it works in top-level windows and same-origin iframes | Chrome Prompt API page |
-| `response.inferenceSource` is `ON_DEVICE` or `IN_CLOUD` (SDK 12.5.0+) | Firebase configuration options |
+| `response.inferenceSource` is `InferenceSource.ON_DEVICE` or `.IN_CLOUD` (SDK 12.5.0+); the runtime values are the strings `"on_device"` and `"in_cloud"` (read from the installed SDK 13.3.0) | Firebase configuration options |
 | **New.** The default cloud model is `gemini-3.5-flash-lite` from JS SDK 13.0.0; `inCloudParams.model` overrides it; `onDeviceParams.createOptions` sets `expectedInputs`, `expectedOutputs`, `initialPrompts` | Firebase configuration options |
 | **New.** `gemini-3.8-flash` (stable, released 2 Sep 2026) and `gemini-3.5-flash-lite` (stable, 21 Jul 2026) have no shutdown date; `gemini-3.6-flash` shuts down 19 Nov 2026 and `gemini-3.7-flash` on 28 Jan 2027 | [Firebase AI Logic: models](https://firebase.google.com/docs/ai-logic/models) |
 | **New.** Both candidates support structured output (JSON, `text/x.enum`) | [Firebase: structured output](https://firebase.google.com/docs/ai-logic/generate-structured-output) |
@@ -42,13 +42,14 @@ Verified against the official pages named here. Items the brief marked "not chec
 | App Check is enforced for AI Logic; local development uses the debug provider; from 2 Nov 2026 enforcement is required to use AI Logic | Firebase hybrid get started; [configuration options (localized banner)](https://firebase.google.com/docs/ai-logic/hybrid/web/configuration-options?hl=it) |
 | **New.** reCAPTCHA v3 provider: invisible, score threshold default 0.5, token TTL 30 min to 7 days (default 1 day); the site is registered in the reCAPTCHA console and the secret key in the App Check console | [Firebase App Check: reCAPTCHA v3 on the web](https://firebase.google.com/docs/app-check/web/recaptcha-provider) |
 | **New.** Terms: API clients made available to users in the EEA, Switzerland or the UK may use only Paid Services, and Paid Services data terms apply there. (Quoted by search results and the developer forum; the terms page is script-rendered and could not be read as text.) | [Gemini API Additional Terms](https://ai.google.dev/gemini-api/terms) (redirects to aistudio.google.com/docs/terms); [forum thread](https://discuss.ai.google.dev/t/clarification-on-only-paid-services-for-eea-ch-uk/107860) |
+| **New.** Remote Config client templates can condition a parameter on Country/Region (IP-based, or Analytics country when shared); web apps are supported, and a device-category rule exists for web only | [Remote Config: parameters and conditions in client templates](https://firebase.google.com/docs/remote-config/parameters/client) |
 | Unpaid Services: content may be used to improve Google products; human reviewers may read it | Brief, same terms page |
 
 Not verifiable from documentation, so **task 1 checks them for real**: the no-cost plan serving each candidate model id; App
 Check enforcement with a debug token against AI Logic; whether a request ever carries the text during on-device inference;
 `text/x.enum` on the device through the SDK; the flag or no flag in the owner's Chrome; the hybrid SDK inside an extension.
 
-Differences between the documentation and the brief: see **Questions** in `requirements.md` (1 to 10). The ones that change the
+Differences between the documentation and the brief, with the owner's answers: see **Questions** and **Answers** in `requirements.md` (1 to 10). The ones that change the
 design are 1 (a backend route is missing), 2 (server override), 3 (EEA terms), 4 (flag/version), 5 (extension limits).
 
 Facts about the existing code this design builds on (read from the repository):
@@ -195,13 +196,18 @@ uses the device model.
 ### Device verdict
 
 ```ts
-const model = deviceOnlyModel(ai, { onDeviceParams: { createOptions: {
-  expectedInputs:  [{ type: "text", languages: ["en", "es"] }],
-  expectedOutputs: [{ type: "text", languages: ["en"] }],
-  initialPrompts:  [{ role: "system", content: [{ type: "text", value: FILTER_INSTRUCTION }] }],
-}}});
-// generationConfig: { responseMimeType: "text/x.enum", responseSchema: Schema.enumString({ enum: ["business", "personal"] }) }
+const model = deviceOnlyModel(ai, { onDeviceParams: {
+  createOptions: {
+    expectedInputs:  [{ type: "text", languages: ["en", "es"] }],   // text only: the SDK default also asks for an image
+    expectedOutputs: [{ type: "text", languages: ["en"] }],
+    initialPrompts:  [{ role: "system", content: [{ type: "text", value: FILTER_INSTRUCTION }] }],
+  },
+  promptOptions: { responseConstraint: { enum: ["business", "personal"] } },   // the device's structured output
+}});
 ```
+
+(Found by reading the installed SDK, firebase 13.3.0: the on-device path ignores the cloud-style `responseSchema`; structured
+output on the device is `onDeviceParams.promptOptions.responseConstraint`. Task 1, section E, confirms it for real.)
 
 (Shape is indicative; task 1 fixes the exact SDK calls from the installed package.) The user turn is
 `"<text>\n" + pasted + "\n</text>"` with a per-call random delimiter so pasted text cannot close the block. The response is
@@ -270,13 +276,20 @@ flowchart TD
 - **Cloud prompt content:** only the business text. The Source_Link, the token, the business id and the ledger are never part of a
   Firebase call.
 
-### Cloud switch
+### Cloud consent and the region parameter
 
-Stored in `localStorage` under one key (`pc.cloud`, value `"on"`), absent means off. The first time the switch is shown, a short
-panel explains in plain words what is sent, to whom, and that the no-cost plan lets Google use it to improve its products and
-human reviewers may read it; the switch cannot be turned on until the panel's "I understand" button has been used once
-(`pc.cloudSeen`). Turning it off removes the key. The flow reads the switch at the start of each summary, so a change takes effect
-for the next summary.
+Three things must all be true before any cloud call: the region parameter allows it, the owner accepted, and the device cannot
+summarize. They are read at the start of each summary by one pure function, `cloudAllowed({regionAllowed, consent})`, which is the
+only input to the choice between `deviceOnlyModel` and `hybridModel`.
+
+- **Region parameter:** `cloud_summary_allowed` from Remote Config; code default `false` (fails closed). The template serves `true`,
+  with a condition "Country/Region is in" the EEA countries, Switzerland and the United Kingdom serving `false`. The decision is
+  IP-based, so it is a best effort; the README says so.
+- **Consent:** `pc.cloud` in `StoragePort` is `"on"`, `"off"` or absent (not asked). It is asked **once, at the moment a cloud
+  summary would be needed** (device cannot summarize and region allows it): a panel in plain words with "Allow" and "Not now". Either
+  answer is stored and the question is not asked again; settings has a switch to change it. Absent or `"off"` means no cloud call.
+- **Offline of the template:** a failed or slow Remote Config fetch leaves `regionAllowed = false`, so the Note is the trimmed
+  original for that visit and the screen says why in a plain sentence.
 
 ## Send
 
@@ -327,7 +340,7 @@ loading the page makes no Firebase request. Order is fixed: `initializeApp` → 
 
 ### Remote Config (`firebase/remoteConfig.ts`)
 
-Parameters `model_name` and `summary_instructions`, defaults in code (`DEFAULT_CLOUD_MODEL` chosen at task 1 from
+Parameters `model_name`, `summary_instructions` and `cloud_summary_allowed` (boolean, default `false`), defaults in code (`DEFAULT_CLOUD_MODEL` chosen at task 1 from
 `gemini-3.8-flash` and `gemini-3.5-flash-lite`; `DEFAULT_SUMMARY_INSTRUCTIONS`). `minimumFetchIntervalMillis` is 1 hour in
 production and 0 in development. A fetched value is used only after validation (Requirement 5.2); a failed fetch uses the
 defaults and sets no error on screen. The filter's instruction is **not** remote: the privacy decision does not depend on a value
@@ -449,7 +462,7 @@ wrapper tests with the PWA's i18n parity test.
 5. **In-memory ledger.** Nothing about discarded text is stored. (Question 9.)
 6. **Dedicated extension route** instead of a `pwa` token in the Minimal_Page. (Question 1.)
 7. **The server decision wins** after a device override in the Minimal_Page. (Question 2.)
-8. **Cloud off by default**, explained before it can be turned on. (Question 3.)
+8. **Cloud off by default, asked once at the moment it is needed**, answer kept on the device, and a Remote Config parameter with a Country/Region condition that fails closed. (Question 3, answered.)
 9. **Numbers module copied, not imported**, with a drift test. The module cannot import the PWA.
 10. **The extension decides at its own task** after a short check of the SDK inside Manifest V3. (Question 5.)
 

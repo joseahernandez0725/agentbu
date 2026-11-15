@@ -193,3 +193,25 @@ Date: 2026-11-14.
 - Noticed: stopping a background uvicorn from the tool left the server process running on the port, so a stale server answered and
   the first idea came out in English. Killed by PID and restarted.
 - Suites: backend 669 passed; web typecheck, build, 78 tests.
+
+
+## Hybrid capture: real check (task 1, prepared; the owner's run is pending)
+
+- **Spec approved with answers** (14 Nov): dedicated `POST /api/extension/captures`; the server's decision wins on the minimal page; stay on
+  the no-cost plan; the cloud summary is asked once, at the moment it is needed, and the answer is kept on the device; basic mode is a
+  finished screen. The EEA/CH/UK restriction was confirmed by the owner on the terms page.
+- **Remote Config can condition by country on the web.** Client templates have a Country/Region rule ("is in", decided from the request's IP
+  address or Analytics). So a parameter `cloud_summary_allowed` (code default `false`, template `true`, `false` for the EEA, Switzerland and the
+  UK) turns the cloud summary off there. It fails closed and is a best effort.
+- **SDK read (firebase 13.3.0, pinned exactly).** Differences from the documentation: structured output on the device is
+  `onDeviceParams.promptOptions.responseConstraint`, not `responseSchema`; with no `expectedInputs` the SDK asks for text and image, English
+  only (probably why the Firebase page mentions the multimodal flag); `inferenceSource` values are `"on_device"` / `"in_cloud"`; `ONLY_ON_DEVICE`
+  with a downloadable model waits for the download, so our code must call it only when the state is `available`; default cloud model
+  `gemini-3.5-flash-lite`.
+- **Chrome.** A new setting "On-device AI" (`chrome://settings/ai`). Headless Chrome 158 exposes `LanguageModel` but answers `unavailable`.
+- **Backend route check** (`skeleton/backend/scripts/extension_route_check.py`): an `extension` token gets 403 on
+  `POST /api/businesses/{id}/captures` and 404 on `POST /api/extension/captures` (not built); a CORS preflight from the hosted origin is
+  refused (405) with no setting and allowed (200, `Authorization` and `Content-Type` allowed) with `CORS_ALLOWED_ORIGINS` set. Zero Nebius calls.
+- **Check page** at `skeleton/private-capture/check/` (port 5191), loaded in headless Chrome to confirm it runs; the real runs need the owner's
+  Chrome, App Check debug token and Firebase configuration. Steps are in `check/README.md`.
+- **Pending:** the owner's results (modes, latency, model id, no-model behavior, flag, network watch). Task 2 does not start before.

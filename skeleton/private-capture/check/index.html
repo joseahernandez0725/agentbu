@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Private capture: real check</title>
+    <style>
+      body { font: 15px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 1.5rem auto; padding: 0 1rem; }
+      section { border: 1px solid #ccc; border-radius: 8px; padding: 0.75rem 1rem; margin: 1rem 0; }
+      h2 { margin: 0 0 0.5rem; font-size: 1.05rem; }
+      button { margin: 0.2rem 0.4rem 0.2rem 0; padding: 0.4rem 0.8rem; }
+      pre { background: #f5f5f5; padding: 0.5rem; overflow: auto; max-height: 18rem; white-space: pre-wrap; }
+      .note { color: #555; }
+    </style>
+  </head>
+  <body>
+    <h1>Private capture: real check</h1>
+    <p class="note">
+      Uses only a fictional test text. Nothing you type here is read. Open the browser developer console and the
+      Network panel while you run it. Results never include the test text, a token or a key.
+    </p>
+    <section id="start">
+      <h2>Start</h2>
+      <p id="config-status"></p>
+      <button id="btn-start">Start (initialize Firebase and App Check)</button>
+      <p class="note">
+        The first time, the console prints "AppCheck debug token". Register it in the Firebase console under
+        App Check &gt; Apps &gt; Manage debug tokens, then reload this page and click Start again.
+      </p>
+      <pre id="out-start"></pre>
+    </section>
+    <section id="a">
+      <h2>A. Device state</h2>
+      <button id="btn-a">Detect</button>
+      <button id="btn-a-download">Download the on-device model (with progress)</button>
+      <pre id="out-a"></pre>
+    </section>
+    <section id="b">
+      <h2>B. The four modes</h2>
+      <button id="btn-b">Run the four modes</button>
+      <pre id="out-b"></pre>
+    </section>
+    <section id="c">
+      <h2>C. Cloud model ids (ONLY_IN_CLOUD)</h2>
+      <button id="btn-c">Try the candidates</button>
+      <pre id="out-c"></pre>
+    </section>
+    <section id="d">
+      <h2>D. No on-device model</h2>
+      <p class="note">
+        Run this when the model is not downloaded, or in a window where the model is unavailable. D2 waits
+        10 seconds after you click, so the click no longer counts as fresh user activation.
+      </p>
+      <button id="btn-d">D1. Modes without a model</button>
+      <button id="btn-d2">D2. initializeDeviceModel() 10 s after the click</button>
+      <pre id="out-d"></pre>
+    </section>
+    <section id="e">
+      <h2>E. Structured output and languages on the device</h2>
+      <button id="btn-e">Run E</button>
+      <pre id="out-e"></pre>
+    </section>
+    <section id="f">
+      <h2>F. Network watch during on-device classification</h2>
+      <button id="btn-f">Run the on-device classification and list requests</button>
+      <pre id="out-f"></pre>
+    </section>
+    <section id="g">
+      <h2>G. Results</h2>
+      <button id="btn-g">Copy results</button>
+      <pre id="out-g"></pre>
+    </section>
+    <script type="module" src="./check.ts"></script>
+  </body>
+</html>

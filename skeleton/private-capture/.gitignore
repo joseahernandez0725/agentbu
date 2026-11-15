@@ -1,0 +1,6 @@
+# The owner's real Firebase web configuration and local output. Never committed.
+firebase-config.local.json
+.firebase/
+dist/
+.local/
+node_modules/
