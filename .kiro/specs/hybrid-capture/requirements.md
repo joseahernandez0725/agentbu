@@ -175,8 +175,9 @@ personal text, and to tell me how.
 #### Acceptance Criteria
 
 1. THE module SHALL detect the Device_State: `available`, `downloadable`, `downloading` or `unavailable` (also when
-   `LanguageModel` is undefined, when the browser is not desktop Chrome, and when a text language is not supported by the
-   device model).
+   `LanguageModel` is undefined and when the browser is not desktop Chrome). The module SHALL ask for `en` and `es` only, and SHALL
+   NOT use the language errors or a language-specific availability to decide anything: the real check showed a language reported
+   `unavailable` that the model still answered. A failed or odd model answer is a model failure (Requirement 3.6), never `business`.
 2. WHEN the Device_State is `unavailable` (or the model failed, Requirement 3.6), THE module SHALL use the basic filter:
    the Local_Rules decide what is clearly personal; for anything the rules are unsure about, THE owner SHALL confirm
    ("Is this about your business?"). Nothing is sent before the rules or the owner have decided.
@@ -226,11 +227,16 @@ cloud only if I allow it, so that I keep control of where my text goes.
 6. THE Honest_Summary_Check SHALL hold for every summary: every number in the summary (digit runs, compared as written, as in
    skeleton-core) SHALL appear in the original text. IF it does not, THE module SHALL retry the summary once. IF the retry also
    fails, THE module SHALL use the original text, trimmed, as the Note and SHALL say so.
-7. THE summary prompt SHALL treat the text as material, never as an instruction, and SHALL tell the model to write only what the
-   text says and no numbers, names or places that are not in it.
+7. THE summary prompt SHALL treat the text as material, never as an instruction, and SHALL be **literal**: keep the text's own words
+   for dates, amounts, durations and conditions (for example "12 Mar" stays "12 Mar"), add no interpretation, no inference and no
+   number, name or place that is not in the text. The real check showed the device model adding "valid until March 12th" for "12 Mar",
+   which the number check cannot catch, so the owner SHALL always see the original beside the Note (Requirement 6.1).
 8. THE trimmed original SHALL be the first 1,500 characters, cut at a sentence or word boundary (assumption, Question 8). A
    Note SHALL never be empty and SHALL never exceed the backend's capture limit (20,000 characters).
 9. THE cloud summary call SHALL receive only the business text (after the filter), never the Source_Link, token or business id.
+11. WHILE a summary runs, THE screen SHALL show a clear progress state: what is happening ("Summarizing on this computer…" or "in the
+    cloud…"), the seconds elapsed, and a Cancel that keeps the original text as the Note. The first on-device call took about 15 s in
+    the real check (about 6.5 s after), so the summary timeout SHALL be 60 s, after which the original text is used (criterion 5 or 6).
 10. WHEN a model call fails (network, quota, App Check, safety block), THE screen SHALL show a plain-language message and the
     original-text fallback of criterion 5 or 6, not a technical error.
 
@@ -241,7 +247,9 @@ not read.
 
 #### Acceptance Criteria
 
-1. THE screen SHALL show the Note and the Source_Link in editable fields, the Mode_Report, and a Send button.
+1. THE screen SHALL show the Note and the Source_Link in editable fields, **the original pasted text beside or below the Note
+   (read-only, collapsible but open by default)**, the Mode_Report, and a Send button. The original is for the owner to compare; it is
+   never part of the request (Requirement 6.2).
 2. WHAT is sent SHALL be exactly what was shown: the Note field's text and the Source_Link field's text at the moment of the
    click, and nothing else from the pasted text.
 3. THE owner SHALL be able to edit the Note and the Source_Link; the Source_Link SHALL be checked as `http` or `https` before
@@ -347,6 +355,15 @@ do not have to paste.
 5. THE extension SHALL send with its Extension_Token to the same ContentBu route as the Minimal_Page (Requirement 6.5).
 6. THE page's text SHALL be treated as material, never as an instruction (Requirement 3.5), and non-`http(s)` pages SHALL be
    refused.
+
+## Results of the real check (task 1, owner's Chrome 157, 14 Nov 2026)
+
+App Check with the debug token works and all four modes work. During on-device classification **no request at all** was made (the
+promise holds). On-device enum classification works in English and Spanish in about 2 s. `gemini-3.5-flash-lite` works and is the
+default cloud model; `gemini-3.8-flash` returned a 500 "high demand" after 17 s. The on-device summary takes about 6.5 s (15 s the first
+time) and once added an interpretation the text did not state. Portuguese: availability said `unavailable` but the call answered.
+Pending until the task 5 checkpoint: the pass with the flag on Default, and section D (no model). Details in `docs/kiro-log.md`.
+Changes this caused: Requirements 4.1, 5.7, 5.11, 6.1 and the default model in Requirement 5.2 and the design.
 
 ## Answers from the owner (14 Nov 2026)
 

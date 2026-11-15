@@ -214,4 +214,38 @@ Date: 2026-11-14.
   refused (405) with no setting and allowed (200, `Authorization` and `Content-Type` allowed) with `CORS_ALLOWED_ORIGINS` set. Zero Nebius calls.
 - **Check page** at `skeleton/private-capture/check/` (port 5191), loaded in headless Chrome to confirm it runs; the real runs need the owner's
   Chrome, App Check debug token and Firebase configuration. Steps are in `check/README.md`.
-- **Pending:** the owner's results (modes, latency, model id, no-model behavior, flag, network watch). Task 2 does not start before.
+
+### Hybrid capture: real check results (owner, 14 Nov 2026)
+
+Environment: Chrome 157.0.8103.78, Ubuntu 26.04, 403 GB free on the profile drive, integrated graphics (Intel Iris Xe, no dedicated GPU),
+16 GB RAM. Flag `prompt-api-for-gemini-nano-multimodal-input` Enabled. (The raw JSON block was not attached to the message; these are the
+owner's reading of it.)
+
+- App Check with the debug token works against AI Logic. All four modes work.
+- **Network watch (section F): no request at all during on-device classification.** The core promise holds with the real SDK and model.
+- On-device enum classification works in English and Spanish, about 2 s each. The cloud-style `responseSchema` is ignored on the device (as
+  read in the SDK); the device uses `promptOptions.responseConstraint`.
+- Cloud model: `gemini-3.5-flash-lite` works and is the default. `gemini-3.8-flash` returned a 500 "high demand" after 17 s.
+- On-device summary: 6.5 s (15 s on the first call): the screen needs a clear progress state.
+- The on-device summary once added an interpretation the text did not state ("valid until March 12th" for "12 Mar"). The number check cannot
+  catch that. Decisions: literal summary instructions (keep the text's own words, add nothing), and the original always shown beside the Note.
+- Portuguese: availability said `unavailable` but the call answered. The module does not rely on language errors; a model failure never counts
+  as `business`.
+- **Not yet run, moved to the task 5 checkpoint:** the pass with the flag on Default, and section D (no model). Not blocking.
+- Spec changes: default model, Requirements 4.1, 5.7, 5.11, 6.1, design (prompt, progress, review), tasks 3.2, 6.1, 6.3, 6.7.
+
+### Hybrid capture: tasks 2 to 5 (filter end to end, waiting for the owner)
+
+- **Built** in `skeleton/private-capture/`: types, ports, state machine with a transition table that `go()` enforces, device-state detection
+  (text only, `en`/`es`), device verdict with a per-call marker and strict enum parsing (accepts the bare word or its JSON string), local
+  rules (EN and ES), session ledger (numbers only), Firebase wiring (lazy, App Check debug on localhost only, two model factories in one
+  file, device port that refuses any answer not marked `on_device`), and the Minimal_Page filter screen (basic mode finished, with Copy note).
+- **Tests:** 236 (vitest + fast-check, fakes only). H1 and H2 are property tests at 150 and 200 runs; each was shown to fail when the code is
+  broken on purpose (clear step removed; classification allowed when the model is unavailable). Guards: no import outside the folder, no
+  token/key/debug-token value, `getGenerativeModel` only in `models.ts`, the classification path never touches the hybrid factory.
+- **Bug found by the existing backend suite:** K9 ("the skeleton names no industry") failed on trade words in the local rules. Fixed: generic
+  terms plus `extraTerms` from the business. Backend: 669 passed after the fix (one run 668 + 1 fixed, then the file re-run: 16 passed).
+- **Playwright (headless Chrome 158, port 5192, 390 px):** basic mode, the unsure question, the personal drop: the field empties, `localStorage` and
+  `sessionStorage` stay empty, the ledger counts 1, and no request leaves the origin. Screenshots in `.local/screenshots-hybrid/`.
+- **Left for the checkpoint (owner's Chrome):** real model through the page (states, download, personal and business text, Network panel),
+  the flag on Default, section D (no model), and whether the device answer arrives bare or as a JSON string.

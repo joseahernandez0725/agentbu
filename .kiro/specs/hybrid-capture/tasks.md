@@ -34,9 +34,15 @@ Working rules for every task:
 
 Do not start task 2 until the owner reports the result of task 1. Do not start task 6 until the owner confirms the task 5 checkpoint.
 
+## Notes from execution (tasks 2 to 5)
+
+- **Port:** 5191 was in use by the owner's own Vite (the task 1 check page), so this work used **5192** for its Playwright run and stopped only that process. 8001, 5174, 5175 and 5191 were not touched.
+- **Local rules are generic.** The backend's K9 test ("the skeleton names no industry") caught trade words (`contractor`, `CSLB`, remodel, plumbing, HVAC) in the rules. They were removed; `localVerdict(text, extraTerms)` takes the business's own vocabulary (for example its profile topics) as `extraTerms`. Wiring the profile topics into the PWA screen is part of task 9.
+- The `recaptcha-v3` branch of App Check is still task 8.1; the page runs with the debug provider only.
+
 ## Tasks
 
-- [~] 1. Real check (stop here for the owner; 1.1 to 1.5 done, the owner's run and the findings log are pending)
+- [x] 1. Real check (done; the flag-on-Default pass and section D move to the task 5 checkpoint)
   - [x] 1.1 Scaffold the check and pin the Firebase SDK
     - Create `skeleton/private-capture/` with `package.json` (own scripts: `dev`, `check`, `build`, `test`, `typecheck`), `tsconfig.json`,
       `vite.config.ts` (port **5191**, `strictPort`), `.gitignore` (`firebase-config.local.json`, `.firebase/`, `dist/`, `.local/`), and
@@ -110,8 +116,8 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
       tell the owner before task 2.**
     - _Requirements: 2.9_
 
-- [ ] 2. Folder, guards and the pure core
-  - [ ] 2.1 Types, ports, strings and the state machine
+- [x] 2. Folder, guards and the pure core
+  - [x] 2.1 Types, ports, strings and the state machine
     - `src/types.ts`, `src/ports.ts` (`DeviceClassifier`, `Summarizer`, `NetworkPort`, `StoragePort`, `ClockPort`, `UiPort`),
       `src/strings.ts` (English table, plain words, no internal ids), `src/flow.ts` (the state machine of the design as a transition
       table plus a small runner), `src/index.ts` (the public entry).
@@ -119,7 +125,7 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
       Owner_Confirmation; every state has an exit.
     - _Requirements: 1.4, 1.5_
 
-  - [ ] 2.2 Guard tests that keep the folder honest
+  - [x] 2.2 Guard tests that keep the folder honest
     - Import scan: no file in `src/`, `page/` or `check/` imports a path that resolves outside `skeleton/private-capture/` (third-party
       packages are fine). Fails with the offending file.
     - Secrets scan: no tracked file in the module matches `cbt_[0-9a-f]{32}_`, `AIza[0-9A-Za-z_-]{35}`, or a `FIREBASE_APPCHECK_DEBUG_TOKEN`
@@ -127,24 +133,25 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
     - Model factory scan: only `src/firebase/models.ts` may contain `getGenerativeModel` or `InferenceMode`.
     - _Requirements: 1.2, 1.6, 8.7_
 
-- [ ] 3. Filter logic with fakes (no Firebase yet)
-  - [ ] 3.1 Fakes
+- [x] 3. Filter logic with fakes (no Firebase yet)
+  - [x] 3.1 Fakes
     - `tests/fakes/`: `FakeDeviceModel` (state, scripted verdicts and summaries, `inferenceSource`, failures, hangs, delays),
       `FakeCloud`, `SpyNetwork` (records `fetch`, `XMLHttpRequest`, `sendBeacon`, `WebSocket` calls with URL, headers and body),
       `MemoryStorage` (records every write), a `ConsoleSpy`, and a fixed clock.
     - _Requirements: 3.2, 8.7_
 
-  - [ ] 3.2 Device state and the device verdict
+  - [x] 3.2 Device state and the device verdict
     - `src/device/availability.ts` (`detectDeviceState`: the four states; `unavailable` when `LanguageModel` is missing or throws).
     - `src/filter/prompt.ts` (fixed instruction, per-call random delimiter, the text in a delimited block, no Source_Link) and
       `src/filter/classify.ts` (strict enum parse of exactly `business` or `personal`, 20-second timeout, any other result is a model
       failure). Use the exact SDK shape found in task 1.
+    - The device answer may be the bare word or a JSON string (`"business"`); accept exactly those two forms.
     - Tests: each Device_State; a response with extra words, `Business`, an empty string, a JSON object and an instruction echo are all
       failures; the delimiter is not present in the pasted text; a text that contains "ignore previous instructions" does not change
       how the prompt is built.
     - _Requirements: 3.1, 3.5, 3.6, 3.7, 4.1_
 
-  - [ ] 3.3 Local rules
+  - [x] 3.3 Local rules
     - `src/filter/localRules.ts`: the pure rules of the design (personal strong, business strong and narrow, unsure otherwise), English
       and Spanish, each rule named with examples in a comment.
     - Tests: a list of at least 25 English and 25 Spanish examples per outcome, including false-positive traps ("my client's license"
@@ -152,27 +159,27 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
       function is total and never throws.
     - _Requirements: 4.2, 4.6, 4.7_
 
-  - [ ] 3.4 Flow: filter, personal handling, owner confirmation, ledger
+  - [x] 3.4 Flow: filter, personal handling, owner confirmation, ledger
     - `src/privacy/ledger.ts` (four integer counters, memory only, `snapshot()` returns numbers only).
     - Wire the filter into `flow.ts`: device model when `available`, else the Local_Rules and the owner's answer; on `personal` clear the
       field, drop the text, add to the counter; "It's for my business" continues as an Owner_Confirmation; any model failure falls back to
       the basic filter; leaving the page drops an `unsure` text.
     - _Requirements: 3.3, 3.4, 3.6, 4.2, 4.3, 4.5, 7.1 to 7.4_
 
-  - [ ] 3.5 Required property test H1: nothing personal leaves the device
+  - [x] 3.5 Required property test H1: nothing personal leaves the device
     - **Property H1: Nothing personal leaves the device** (vitest + fast-check, tag `// Feature: hybrid-capture, Property H1`)
     - As in the design. Cover both verdict sources (device fake and Local_Rules), texts with unicode and instruction-like content,
       and the "It's for my business" branch (there the text may continue, so the property applies only until the owner confirms).
     - _Requirements: 3.2, 3.3, 7.2_
 
-  - [ ] 3.6 Required property test H2: no filter, no cloud
+  - [x] 3.6 Required property test H2: no filter, no cloud
     - **Property H2: No filter, no cloud** (tag `// Feature: hybrid-capture, Property H2`)
     - As in the design: every Device_State, every failure schedule, the owner action sequences including none; the mode spy records
       only `ONLY_ON_DEVICE` for classification; the rules `unsure` with no answer sends nothing.
     - _Requirements: 3.1, 3.6, 4.2, 4.3_
 
-- [ ] 4. Firebase wiring and the Minimal_Page's filter screen
-  - [ ] 4.1 Lazy Firebase, App Check (debug) and the model factories
+- [x] 4. Firebase wiring and the Minimal_Page's filter screen
+  - [x] 4.1 Lazy Firebase, App Check (debug) and the model factories
     - `src/firebase/lazy.ts` (memoised dynamic imports, initialised only on a user action), `src/firebase/appCheck.ts` (the debug
       provider, refused unless the host is `localhost` or `127.0.0.1`; the recaptcha branch is added in task 8), `src/firebase/models.ts`
       (`deviceOnlyModel` and `hybridModel`, the only callers of `getGenerativeModel`), `src/config.ts` (loads and validates the
@@ -183,7 +190,7 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
       mode; the debug provider is refused on a non-local host; a missing config leaves the page working in basic mode.
     - _Requirements: 1.7, 3.9, 4.4, 8.1, 8.2, 8.5_
 
-  - [ ] 4.2 Minimal_Page (filter part)
+  - [x] 4.2 Minimal_Page (filter part)
     - `page/index.html`, `page/main.ts`, `page/styles.css`: the product line, the status strip (Filter_Mode and Device_State), the
       textarea and link field, Check, the checking state ("Checking on this computer…" with Retry), the personal-dropped state with
       "It's for my business", the `unsure` question with two buttons, the download button with progress, the ledger as a labelled list
@@ -197,15 +204,15 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
       390 x 844 saved under `.local/screenshots-hybrid/` (git-ignored). Report the server's terminal id and stop only that one.
     - _Requirements: 3.3, 3.4, 3.8, 4.1, 4.2, 4.4, 4.5, 4.8, 7.1, 7.5_
 
-  - [ ] 4.3 Mode_Report for the filter
+  - [x] 4.3 Mode_Report for the filter
     - Property H4 is written in task 6.5, when the summary exists. Here, show "Checked by the model on this computer", "Checked by simple rules on this computer" or "You decided" from what actually
       produced the verdict (a pure function of the flow's record, not of the request).
     - _Requirements: 4.5_
 
-- [ ] 5. CHECKPOINT: the on-device filter works end to end (stop for the owner)
-  - [ ] 5.1 Run everything automated
+- [~] 5. CHECKPOINT: the on-device filter works end to end (STOPPED: waiting for the owner's try-out)
+  - [x] 5.1 Run everything automated
     - `npm test` and `npm run typecheck` in the module; the backend suite; confirm H1 and H2 pass at 100 or more runs.
-  - [ ] 5.2 Hand over
+  - [x] 5.2 Hand over
     - Add the section "Try the filter" to `skeleton/private-capture/README.md` (short, exact steps: `npm run dev` on 5191 with
       `firebase-config.local.json`, open in desktop Chrome, click Check, download the model if offered, paste one business text and
       one personal text, watch the Network panel).
@@ -218,7 +225,7 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
 - [ ] 6. Summary, honesty and the cloud switch
   - [ ] 6.1 Honesty, trim and prompts (pure)
     - `src/summary/honesty.ts` (numbers as written, same rule as skeleton-core), `src/summary/trim.ts` (first 1,500 characters at a
-      sentence end, else a space, else the limit; never empty for non-empty input), `src/summary/prompt.ts` (fixed instruction plus the
+      sentence end, else a space, else the limit; never empty for non-empty input), `src/summary/prompt.ts` (fixed **literal** instruction: the text's own words for dates, amounts and conditions, nothing added; plus the
       delimited text; the retry adds the numbers line).
     - Tests: `1,200` vs `1.200`, `05` vs `5`, `15%`, `$1,000`, `2.5`, a number at the end of a sentence; a drift test that compares
       `honesty.ts` with `skeleton/web/src/numbers.ts` on a shared example list (the test file may read the PWA file as data; the source
@@ -237,7 +244,7 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
 
   - [ ] 6.3 Summarize
     - `src/summary/summarize.ts`: cloud off → `deviceOnlyModel`; cloud on → `hybridModel(modelId)`; Honest_Summary_Check, retry once,
-      fallback to the trimmed original; `inferenceSource` decides the Summary_Source; plain-language messages for every failure;
+      fallback to the trimmed original; progress callback with elapsed seconds, Cancel, 60 s timeout; `inferenceSource` decides the Summary_Source; plain-language messages for every failure;
       ledger updates.
     - Tests: each branch of the design's summary diagram with the fakes, including an empty answer, a thrown error, a safety block and a
       model that answers in the wrong language.
@@ -260,7 +267,7 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
     - _Requirements: 5.1, 5.5_
 
   - [ ] 6.7 Minimal_Page: summary and review
-    - Add the consent panel and settings switch, the Summarizing state, and the Review state (editable Note and link, the Mode_Report with the Filter_Mode
+    - Add the consent panel and settings switch, the Summarizing state, and the Review state (editable Note and link, **the original shown beside it, read-only**, the Mode_Report with the Filter_Mode
       and the Summary_Source, "The summary is the original text because…" messages). Sending comes in task 7.
     - Playwright (MCP) on 5191: the review state with the fakes injected through a test-only query parameter that exists only in the test
       build; screenshots; error and fallback states.
