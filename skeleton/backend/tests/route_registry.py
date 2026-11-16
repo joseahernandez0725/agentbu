@@ -49,6 +49,12 @@ PROTECTED: list[RouteSpec] = [
     RouteSpec("edit post", "PUT", "/api/businesses/{bid}/posts/{pid}", ("pwa",), {"post_text": "A new text."}),
     RouteSpec("approve post", "POST", "/api/businesses/{bid}/posts/{pid}/approve", ("pwa",)),
     RouteSpec("mark posted", "POST", "/api/businesses/{bid}/posts/{pid}/post", ("pwa",)),
+    # Construction task 4.1. The body names a capture that does not exist: an accepted token gets a plain 404 from the service,
+    # never a write. ``test_the_pwa_token_is_accepted_on_every_protected_route`` knows this route.
+    RouteSpec(
+        "attach research", "POST", "/api/businesses/{bid}/ideas/{iid}/captures", ("pwa",),
+        {"capture_id": "00000000-0000-4000-8000-000000000000"},
+    ),
     RouteSpec("reject idea", "POST", "/api/businesses/{bid}/ideas/{iid}/reject", ("pwa",)),
     RouteSpec("update profile", "PUT", "/api/businesses/{bid}/profile", ("pwa",), {"name": "Auth Co"}),
     # Construction task 3.5. A tiny valid PNG; the registry's businesses are professional-services, so an

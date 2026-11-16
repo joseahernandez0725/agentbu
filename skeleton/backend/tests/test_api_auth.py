@@ -194,6 +194,10 @@ async def test_the_pwa_token_is_accepted_on_every_protected_route(env, session_f
                     # Accepted, then refused by the professional-services pack (no photo input).
                     assert res.status_code == 422 and res.json()["code"] == "photo_not_accepted", res.text
                     continue
+                if spec.name == "attach research":
+                    # Accepted, then a plain 404 from the service: the registry's capture id does not exist.
+                    assert res.status_code == 404 and res.json()["code"] == "not_found", res.text
+                    continue
                 assert res.status_code not in (401, 403, 404, 422), (spec.name, res.status_code, res.text)
     finally:
         await e.teardown()

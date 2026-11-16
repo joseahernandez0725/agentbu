@@ -64,6 +64,10 @@ class PersonalCaptureError(ValueError):
     """Raised when asked to persist a capture that is not business-relevant."""
 
 
+class AlreadyAttachedError(ValueError):
+    """The capture is already one of the idea's captures."""
+
+
 # ---------------------------------------------------------------------------
 # Input types (internal; not API schemas)
 # ---------------------------------------------------------------------------
@@ -480,6 +484,40 @@ class MemoryRepository:
 
     async def get_idea(self, business_id: UUID, idea_id: UUID) -> Idea:
         """The idea with its captures; NotFoundError if missing or foreign."""
+        return await self._get_idea(business_id, idea_id)
+
+    async def attach_capture_to_idea(self, business_id: UUID, idea_id: UUID, capture_id: UUID) -> Idea:
+        """Link one more capture of the business to an idea that is still ``new``.
+
+        The idea row is locked for the check and the insert, so a generation that is marking the idea used cannot
+        interleave: the idea is ``new`` when the link is written, or this raises. NotFoundError: the idea or the capture
+        is missing or another business's. StatusConflictError: the idea is no longer ``new``. AlreadyAttachedError: the
+        link exists. Nothing else is checked here (the service decides which captures are research).
+        """
+        try:
+            idea = await self._session.scalar(
+                select(Idea)
+                .where(Idea.id == idea_id, Idea.business_id == business_id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+            if idea is None:
+                raise NotFoundError(f"idea {idea_id} not found")
+            await self._require_captures(business_id, {capture_id})
+            if idea.status != "new":
+                raise StatusConflictError(idea.status)
+            linked = await self._session.scalar(
+                select(IdeaCapture.capture_id).where(
+                    IdeaCapture.idea_id == idea_id, IdeaCapture.capture_id == capture_id
+                )
+            )
+            if linked is not None:
+                raise AlreadyAttachedError(str(capture_id))
+            self._session.add(IdeaCapture(idea_id=idea_id, capture_id=capture_id))
+            await self._session.commit()
+        except Exception:
+            await self._session.rollback()
+            raise
         return await self._get_idea(business_id, idea_id)
 
     async def list_ideas(

@@ -15,6 +15,8 @@ Error contract:
 * every error body also carries a stable machine-readable ``code`` (``unauthorized``, ``forbidden``,
   ``not_found``, ``conflict``, ``rate_limited``, ``override_not_allowed``, ``ai_unavailable``,
   ``validation``) so a client can translate it instead of showing English backend text
+* research added to an idea: 404 (idea or capture of another business), 409 (idea no longer new),
+  422 ``research_not_eligible`` with a ``reason`` (``photo``, ``search_query``, ``not_business``, ``already_attached``)
 * photos: 413 ``photo_too_large``, 422 ``photo_not_accepted``, ``photo_invalid``, ``note_too_long``,
   ``photo_needs_note``
 * invalid input -> 422 with ``loc`` and ``msg`` only: the submitted value is never echoed,
@@ -39,6 +41,7 @@ from contentbu.api.routes import PhotoTooLargeError, devices_router, extension_r
 from contentbu.api.uploads import MULTIPART_OVERHEAD, TOO_LARGE_BODY, UploadLimit
 from contentbu.media.images import InvalidPhotoError
 from contentbu.media.store import check_photo_store
+from contentbu.services.research import ResearchNotEligibleError
 from contentbu.services.photo_capture import NoteTooLongError, PhotoNeedsNoteError, PhotoNotAcceptedError
 from contentbu.auth.errors import AuthenticationError, ForbiddenError, RateLimitExceeded
 from contentbu.components.nebius import NebiusError
@@ -228,6 +231,10 @@ def create_app(
     @app.exception_handler(PhotoNeedsNoteError)
     async def _photo_needs_note(_: Request, exc: PhotoNeedsNoteError) -> JSONResponse:
         return _json(422, detail=str(exc), code="photo_needs_note")
+
+    @app.exception_handler(ResearchNotEligibleError)
+    async def _research_not_eligible(_: Request, exc: ResearchNotEligibleError) -> JSONResponse:
+        return _json(422, detail=str(exc), code="research_not_eligible", reason=exc.reason)
 
     @app.exception_handler(UnknownStylePackError)
     async def _bad_pack(_: Request, exc: UnknownStylePackError) -> JSONResponse:

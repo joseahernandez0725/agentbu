@@ -437,6 +437,14 @@ class GeneratePostIn(ApiModel):
     languages: list[str] | None = Field(default=None, max_length=8)
 
 
+class AttachResearchIn(ApiModel):
+    """Body of ``POST .../ideas/{id}/captures``: the capture to add to the idea as research."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    capture_id: UUID
+
+
 class MarkPostedIn(ApiModel):
     """Optional body of ``POST .../posts/{id}/post``: the public link of the published post (blank or absent: none)."""
 

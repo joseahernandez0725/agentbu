@@ -242,21 +242,21 @@ Migrations: `0004` (task 2.2), `0005` (task 2.10: business facts and default lan
       fill the profile TODO values, seed `construction`, upload a real photo, read both texts, try removing the license line.
       Continue only after the owner replies.
 
-- [ ] 4. Add research to a photo idea
-  - [ ] 4.1 Backend: attach a research capture
+- [x] 4. Add research to a photo idea
+  - [x] 4.1 Backend: attach a research capture
     - `services/research.py::attach_research` and `POST /api/businesses/{id}/ideas/{idea_id}/captures` (`pwa` token, no rate slot),
       with the rules of the design (idea `new`, same business, not a photo, not a search query, business relevant, not already
       attached). Add the route to the C2 route registry.
     - Tests: each refusal; another business's capture is `404`; the idea then lists both captures; generation receives both.
     - _Requirements: 7.3_
 
-  - [ ] 4.2 Combined photo and research post
+  - [x] 4.2 Combined photo and research post
     - Generation test with fakes: a photo capture plus a verified research capture with a rebate figure and a source link: the claim about
       the rebate cites the research capture, the claim about the work cites the photo, the figure is covered; with an unverified
       research capture the figure is uncovered and approval stays blocked. Extend **K4** with attached research.
     - _Requirements: 7.4, 7.5, 11.4_
 
-  - [ ] 4.3 PWA: "Add research"
+  - [x] 4.3 PWA: "Add research"
     - Idea cards with a photo show "Add research": a list of eligible captures from `GET /captures` (filtered in the client, validated by
       the server), attach one, refresh the idea; the card then shows the research with its provenance line. Strings in the English
       table.

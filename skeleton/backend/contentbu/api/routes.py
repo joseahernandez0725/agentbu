@@ -31,6 +31,7 @@ from contentbu.profile_rules import find_todo_markers, validate_default_language
 from contentbu.repository import BusinessProfileInput, MemoryRepository, NotFoundError
 from contentbu.schemas import (
     AddSourcesIn,
+    AttachResearchIn,
     AppSetupOut,
     BusinessOut,
     BusinessProfileOut,
@@ -61,6 +62,7 @@ from contentbu.services.photo_capture import (
     ensure_accepts_photos,
     submit_photo_capture,
 )
+from contentbu.services.research import attach_research
 from contentbu.services import (
     CaptureDeps,
     EditDeps,
@@ -341,6 +343,14 @@ async def list_ideas(
 @router.post("/ideas/{idea_id}/reject", response_model=IdeaOut, dependencies=_AUTH)
 async def reject(business_id: UUID, idea_id: UUID, repo: RepoDep) -> IdeaOut:
     return await reject_idea(repo, business_id, idea_id)
+
+
+@router.post("/ideas/{idea_id}/captures", response_model=IdeaOut, dependencies=_AUTH)
+async def attach_idea_research(
+    business_id: UUID, idea_id: UUID, body: AttachResearchIn, repo: RepoDep
+) -> IdeaOut:
+    """Add one of the owner's research captures to a ``new`` idea. No Nebius call, so no rate slot."""
+    return await attach_research(repo, business_id, idea_id, body.capture_id)
 
 
 @router.post(

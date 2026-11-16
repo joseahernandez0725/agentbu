@@ -5,12 +5,14 @@ import { useApi } from "../api/ApiContext";
 import { photoSrc } from "../api/client";
 import type { ContentPost, Idea, Network } from "../api/types";
 import { useAppSetup } from "../AppSetup";
+import { AddResearch } from "../components/AddResearch";
 import { initialLanguages, LanguageChoice } from "../components/LanguageChoice";
 import { PostedInfo } from "../components/PublishPanel";
 import { Empty, ErrorState, Loading } from "../components/States";
 import { useLocale, useT } from "../i18n";
 import { snippet } from "../format";
 import { provenanceLine } from "../provenance";
+import { ideaPhoto, ideaResearch } from "../research";
 
 function IdeaCard({ idea, networks }: { idea: Idea; networks: Network[] | undefined }) {
   const api = useApi();
@@ -22,7 +24,9 @@ function IdeaCard({ idea, networks }: { idea: Idea; networks: Network[] | undefi
   const [chosen, setChosen] = useState<string | undefined>();
   // Only an industry with several languages asks; the choice starts at the business's default.
   const [postLanguages, setPostLanguages] = useState<string[]>(() => initialLanguages(languages, defaults));
-  const photo = idea.captures.find((c) => c.media_type === "photo" && c.photo_url);
+  const photo = ideaPhoto(idea);
+  // What the owner added next to the photo (research); an idea with no photo shows its provenance line as before.
+  const research = photo ? ideaResearch(idea, photo) : [];
   // The first network of the style pack until the owner picks another.
   const network = chosen ?? networks?.[0]?.slug;
 
@@ -57,7 +61,22 @@ function IdeaCard({ idea, networks }: { idea: Idea; networks: Network[] | undefi
           loading="lazy"
         />
       )}
-      <p className="origin">{provenanceLine(idea.captures, new Date(), locale)}</p>
+      {photo && research.length > 0 ? (
+        <>
+          <p className="origin">{provenanceLine([photo], new Date(), locale)}</p>
+          <p className="origin">{t.ideas.researchAdded}</p>
+          <ul className="research-added">
+            {research.map((c) => (
+              <li key={c.id} className="origin">
+                {provenanceLine([c], new Date(), locale)}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p className="origin">{provenanceLine(idea.captures, new Date(), locale)}</p>
+      )}
+      {photo && <AddResearch idea={idea} disabled={busy} />}
       <div className="row">
         <label>
           <span className="visually-hidden">{t.ideas.networkFor(snippet(idea.title, 30))}</span>

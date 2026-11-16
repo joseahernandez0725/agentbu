@@ -19,6 +19,8 @@ export interface ErrorParams {
   limit?: unknown;
   retry_after_s?: unknown;
   max_chars?: unknown;
+  /** Why a capture cannot be added as research (`research_not_eligible`). */
+  reason?: unknown;
 }
 /**
  * An HTTP error from the API: the status, a stable `code` and its params. It carries no text for the owner;
@@ -84,6 +86,19 @@ export function describeError(t: Strings, error: unknown): string {
       return e.photoNeedsNote;
     case "note_too_long":
       return typeof error.params.max_chars === "number" ? e.noteTooLong(error.params.max_chars) : e.validation;
+    case "research_not_eligible":
+      switch (error.params.reason) {
+        case "photo":
+          return e.researchPhoto;
+        case "search_query":
+          return e.researchSearchQuery;
+        case "not_business":
+          return e.researchNotBusiness;
+        case "already_attached":
+          return e.researchAlreadyAttached;
+        default:
+          return e.researchNotEligible;
+      }
     case "ai_unavailable":
       return e.aiUnavailable;
     case "style_pack_unavailable":
@@ -123,8 +138,8 @@ async function request<T>(path: string, init?: RequestInit, token = ""): Promise
       /* non-JSON error body: the code comes from the status */
     }
     const code = typeof body.code === "string" && body.code ? body.code : codeFromStatus(res.status);
-    const { limit, retry_after_s, max_chars } = body;
-    throw new ApiError(res.status, code, { limit, retry_after_s, max_chars }, body.current_status);
+    const { limit, retry_after_s, max_chars, reason } = body;
+    throw new ApiError(res.status, code, { limit, retry_after_s, max_chars, reason }, body.current_status);
   }
   return (await res.json()) as T;
 }
@@ -177,6 +192,9 @@ export function createApi(businessId: string = BUSINESS_ID, tokenOf: (businessId
     listIdeas: (status?: string) =>
       request<Idea[]>(`${base}/ideas${status ? `?status=${encodeURIComponent(status)}` : ""}`),
     rejectIdea: (ideaId: string) => post<Idea>(`${base}/ideas/${ideaId}/reject`),
+    /** Adds one of the owner's research captures to a `new` idea; answers the idea with all its captures. */
+    attachResearch: (ideaId: string, captureId: string) =>
+      post<Idea>(`${base}/ideas/${ideaId}/captures`, { capture_id: captureId }),
     /** `languages` is sent only when the owner chose them (an industry with one language sends none). */
     generatePost: (ideaId: string, network: string, languages?: string[]) =>
       post<GeneratedPost>(
