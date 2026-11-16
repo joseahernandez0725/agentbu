@@ -5,8 +5,16 @@ import { useApi } from "../api/ApiContext";
 import { CaptureSwitch } from "../components/CaptureSwitch";
 import { ErrorState } from "../components/States";
 import { useT } from "../i18n";
+import { usePrivateCaptureConfig } from "../privateCapture/setup";
+import { PrivateCapture } from "./PrivateCapture";
 
+/** Private capture when the module is configured; otherwise the plain form below, with a line saying so. */
 export function SubmitCapture() {
+  const config = usePrivateCaptureConfig();
+  return config ? <PrivateCapture config={config} /> : <PlainCapture />;
+}
+
+function PlainCapture() {
   const api = useApi();
   const t = useT();
   const navigate = useNavigate();
@@ -34,6 +42,7 @@ export function SubmitCapture() {
     <section aria-labelledby="capture-title">
       <h2 id="capture-title">{t.textCapture.title}</h2>
       <CaptureSwitch current="text" />
+      <p className="muted">{t.privateCapture.off}</p>
       <form onSubmit={onSubmit}>
         <label htmlFor="capture-content">{t.textCapture.label}</label>
         <textarea

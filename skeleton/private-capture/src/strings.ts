@@ -5,7 +5,7 @@ import type { OriginalReason } from "./summary/summarize";
  * Every owner-facing string of the module, in English. The PWA supplies its own tables (English and Spanish) that satisfy the
  * same `Strings` type, so the module has no Spanish of its own. Plain words; no internal ids or status codes.
  */
-export interface Strings {
+export interface CoreStrings {
   title: string;
   tagline: string;
   pasteLabel: string;
@@ -70,17 +70,20 @@ export interface Strings {
   originalLabel: string;
   summarizedDevice: string;
   summarizedCloud: string;
-  noteIsOriginal: (reason: OriginalReason) => string;
+  noteIsOriginal: Record<OriginalReason, string>;
   send: string;
   sending: string;
   sentTitle: (ideaTitle: string) => string;
   sentDiscarded: string;
-  sendError: (reason: SendFailure | DraftProblem) => string;
+  sendError: Record<SendFailure | DraftProblem, string>;
   // -- settings
   settingsTitle: string;
   cloudSwitch: string;
   cloudSwitchHelp: string;
   cloudUnavailable: string;
+}
+/** Only the Minimal_Page has these: inside the PWA the token and the address come from the PWA's own settings. */
+export interface PageStrings {
   backendLabel: string;
   tokenLabel: string;
   tokenNote: string;
@@ -91,6 +94,7 @@ export interface Strings {
   settingsCleared: string;
   backendInvalid: string;
 }
+export type Strings = CoreStrings & PageStrings;
 
 export const en: Strings = {
   title: "Private capture",
@@ -154,51 +158,31 @@ export const en: Strings = {
   originalLabel: "Your original text (read only)",
   summarizedDevice: "Summarized on this computer",
   summarizedCloud: "Summarized in the cloud (Google Gemini)",
-  noteIsOriginal: (reason) => {
-    switch (reason) {
-      case "no-model":
-        return "The summary is the original text because this computer cannot run the on-device model. Shorten it by hand if you like.";
-      case "model-not-ready":
-        return "The summary is the original text because the on-device model is not ready yet. Shorten it by hand if you like.";
-      case "region":
-        return "The summary is the original text because the cloud summary is not available where you are, or right now.";
-      case "cancelled":
-        return "The summary is the original text because you cancelled.";
-      case "timeout":
-        return "The summary is the original text because the summary took too long.";
-      case "empty":
-        return "The summary is the original text because the model gave no answer.";
-      case "not-honest":
-        return "The summary is the original text because the model's summary had a number that your text does not have.";
-      default:
-        return "The summary is the original text because the model could not summarize it.";
-    }
+  noteIsOriginal: {
+    "no-model": "The summary is the original text because this computer cannot run the on-device model. Shorten it by hand if you like.",
+    "model-not-ready": "The summary is the original text because the on-device model is not ready yet. Shorten it by hand if you like.",
+    region: "The summary is the original text because the cloud summary is not available where you are, or right now.",
+    cancelled: "The summary is the original text because you cancelled.",
+    timeout: "The summary is the original text because the summary took too long.",
+    empty: "The summary is the original text because the model gave no answer.",
+    "not-honest": "The summary is the original text because the model's summary had a number that your text does not have.",
+    "model-error": "The summary is the original text because the model could not summarize it.",
   },
   send: "Send to ContentBu",
   sending: "Sending…",
   sentTitle: (title) => `Saved. It became an idea: ${title}`,
   sentDiscarded: "ContentBu also judged it personal, so it was not saved.",
-  sendError: (reason) => {
-    switch (reason) {
-      case "unauthorized":
-        return "The token is wrong or was revoked. Check it in Settings. Your note is still here.";
-      case "forbidden":
-        return "This token cannot be used here. Check it in Settings. Your note is still here.";
-      case "rate-limited":
-        return "Too many captures for now. Try again later. Your note is still here.";
-      case "invalid":
-        return "The text is too long or the link is not valid. Your note is still here.";
-      case "not-configured":
-        return "Add the ContentBu address and your token in Settings first. Your note is still here.";
-      case "empty-note":
-        return "The note is empty. Write something or start over.";
-      case "note-too-long":
-        return "The note is too long to save. Shorten it. Your note is still here.";
-      case "bad-link":
-        return "The link must start with http:// or https://. Your note is still here.";
-      default:
-        return "Could not reach ContentBu. Nothing was lost. Try again.";
-    }
+  sendError: {
+    unauthorized: "The token is wrong or was revoked. Check it in Settings. Your note is still here.",
+    forbidden: "This token cannot be used here. Check it in Settings. Your note is still here.",
+    "rate-limited": "Too many captures for now. Try again later. Your note is still here.",
+    invalid: "The text is too long or the link is not valid. Your note is still here.",
+    "not-configured": "Add the ContentBu address and your token in Settings first. Your note is still here.",
+    unexpected: "Could not reach ContentBu. Nothing was lost. Try again.",
+    unreachable: "Could not reach ContentBu. Nothing was lost. Try again.",
+    "empty-note": "The note is empty. Write something or start over.",
+    "note-too-long": "The note is too long to save. Shorten it. Your note is still here.",
+    "bad-link": "The link must start with http:// or https://. Your note is still here.",
   },
   settingsTitle: "Settings",
   cloudSwitch: "Allow cloud summary",

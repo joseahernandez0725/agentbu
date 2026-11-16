@@ -74,7 +74,7 @@ describe("H6: what is sent is what was seen", () => {
     h.type(h.$("#note"), "first draft");
     h.byText(en.send).click();
     await settle(h.flow);
-    expect(h.$(".problem").textContent).toBe(en.sendError("unreachable"));
+    expect(h.$(".problem").textContent).toBe(en.sendError["unreachable"]);
     expect(field(h.$("#note")).value).toBe("first draft");
     h.type(h.$("#note"), "second draft");
     status = 201;

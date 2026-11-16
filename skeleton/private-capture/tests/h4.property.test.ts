@@ -4,7 +4,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { CaptureFlow } from "../src/flow";
-import { modeLine } from "../page/view";
+import { modeLine } from "../src/modeLine";
 import { en } from "../src/strings";
 import type { DeviceState } from "../src/types";
 import { FakeDeviceModel, FakeRemote, FakeSummaryModel, FakeUi, ManualClock, MemoryStorage, type Behaviour, type SummaryScript } from "./fakes";

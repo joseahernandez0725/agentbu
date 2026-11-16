@@ -341,15 +341,15 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
     - Ask the owner to deploy and report the public URL. If the owner cannot yet, record it as pending and continue; task 10.5 needs it.
     - _Requirements: 8.1, 8.4, 8.6_
 
-- [ ] 9. PWA screen with Spanish
-  - [ ] 9.1 Strings
+- [x] 9. PWA screen with Spanish
+  - [x] 9.1 Strings
     - Add a `privateCapture` section to `skeleton/web/src/i18n/en.ts` and `es.ts` with every owner-facing string of the module's strings
       type, in plain Spanish written for the owner (Andrés, Spanish first), no word-for-word translation. Joined language names keep
       the "e" before words that start with "i" (see `languageChoice.both`).
     - Run `node scripts/i18n-review.mjs` and commit `docs/es-review.md`; run the parity test (`src/i18n.test.tsx`).
     - _Requirements: 1.5_
 
-  - [ ] 9.2 The screen
+  - [x] 9.2 The screen
     - Add `skeleton/private-capture` as a dependency of `skeleton/web` (exact version style, `file:` link) and replace the body of
       `SubmitCapture.tsx` with a wrapper around `flow.ts` that uses the PWA's API client and PWA_Token through the `NetworkPort`; keep the
       server owner-override button for server discards; when the module's configuration is missing show the current form and "Private

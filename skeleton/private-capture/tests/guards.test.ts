@@ -85,4 +85,13 @@ describe("folder guards", () => {
   it("the debug provider never loads the reCAPTCHA script", () => {
     expect(read(join(ROOT, "src/firebase/appCheck.ts"))).not.toMatch(/new ReCaptchaV3Provider/);
   });
+  it("the Firebase SDK is statically imported only by models.ts (so it loads only when the owner acts)", () => {
+    const offenders = codeFiles("src")
+      .filter((f) => !f.endsWith(`${sep}firebase${sep}models.ts`))
+      .filter((f) => /^\s*import\s+(?!type\b)[^;]*from\s+["']firebase\//m.test(read(f)) || /^\s*export\s+[^;]*from\s+["']firebase\//m.test(read(f)))
+      .map((f) => relative(ROOT, f));
+    expect(offenders).toEqual([]);
+    const index = read(join(ROOT, "src/index.ts"));
+    expect(index).not.toMatch(/firebase\/models|from\s+["']firebase\//);
+  });
 });

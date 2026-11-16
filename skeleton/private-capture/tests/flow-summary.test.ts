@@ -149,6 +149,13 @@ describe("the cloud question", () => {
   });
 });
 
+async function reviewedWith(result: SendResult) {
+  const m = make({ script: [{ kind: "answer", text: "Quote for 3 rooms on 12 Mar." }], send: result });
+  await m.flow.check(TEXT);
+  await m.flow.settled();
+  await m.flow.send("A note", "");
+  return m;
+}
 describe("review and send", () => {
   async function reviewed(o: Opts = {}) {
     const m = make({ script: [{ kind: "answer", text: "Quote for 3 rooms on 12 Mar." }], ...o });
@@ -168,7 +175,7 @@ describe("review and send", () => {
   it("a server discard is shown as discarded and does not count as sent", async () => {
     const { flow } = await reviewed({ send: { kind: "discarded" } });
     await flow.send("A note", "");
-    expect(flow.state).toEqual({ kind: "sent", outcome: "discarded" });
+    expect(flow.state).toEqual({ kind: "sent", outcome: "discarded", overrideAvailable: false, working: false, error: null });
     expect(flow.ledger.snapshot().sent).toBe(0);
   });
   it("an error keeps the Note and the edits, and the owner can try again", async () => {
@@ -229,5 +236,30 @@ describe("review and send", () => {
     await sending;
     expect(flow.state.kind).toBe("idle");
     expect(flow.ledger.snapshot().sent).toBe(0);
+  });
+  describe("owner override after a server discard (the PWA's channel)", () => {
+    it("keeps the Note for the one choice, sends it again with the override, and counts it", async () => {
+      const calls: (boolean | undefined)[] = [];
+      let first = true;
+      const port = { send: async (_p: unknown, o?: { ownerOverride?: boolean }) => { calls.push(o?.ownerOverride); const r: SendResult = first ? { kind: "discarded", overrideAvailable: true } : { kind: "saved", title: "Kept" }; first = false; return r; } };
+      const m = make({ send: undefined });
+      const flow = new CaptureFlow({ device: new FakeDeviceModel("unavailable"), ui: new FakeUi(), send: port as never, summary: { model: m.model, remote: null, storage: m.storage, clock: m.clock } });
+      await flow.check(TEXT);
+      await flow.settled();
+      await flow.send("My note", "https://example.com/x");
+      expect(flow.state).toMatchObject({ kind: "sent", outcome: "discarded", overrideAvailable: true });
+      expect(flow.ledger.snapshot().sent).toBe(0);
+      expect(flow.originalText()).toBe("");
+      await flow.sendOverride();
+      expect(calls).toEqual([undefined, true]);
+      expect(flow.state).toEqual({ kind: "sent", outcome: "saved", title: "Kept" });
+      expect(flow.ledger.snapshot().sent).toBe(1);
+      expect(flow.draft()).toEqual({ note: "", link: "" });
+    });
+    it("does nothing where no override is offered, and keeps the choice after a failure", async () => {
+      const { flow } = await reviewedWith({ kind: "discarded" });
+      await flow.sendOverride();
+      expect(flow.state).toMatchObject({ outcome: "discarded", overrideAvailable: false });
+    });
   });
 });

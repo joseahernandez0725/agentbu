@@ -135,8 +135,13 @@ function post<T>(path: string, body?: unknown): Promise<T> {
 export function createApi(businessId: string = BUSINESS_ID) {
   const base = `/businesses/${encodeURIComponent(businessId)}`;
   return {
-    submitCapture: (content: string, ownerOverride = false) =>
-      post<CaptureSubmitResult>(`${base}/captures`, { content, owner_override: ownerOverride }),
+    submitCapture: (content: string, ownerOverride = false, origin?: { source_url: string; source_title: string }) =>
+      post<CaptureSubmitResult>(`${base}/captures`, {
+        content,
+        owner_override: ownerOverride,
+        // The link of private capture; without one the body is exactly what it always was.
+        ...(origin?.source_url ? { source_url: origin.source_url, source_title: origin.source_title } : {}),
+      }),
     submitPhoto: (photo: Blob, note: string, ownerOverride = false) => {
       const form = new FormData();
       form.append("photo", photo, "photo.jpg");

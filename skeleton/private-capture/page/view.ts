@@ -7,6 +7,7 @@ import { readConsent, writeConsent } from "../src/privacy/cloud";
 import type { StoragePort } from "../src/ports";
 import { BACKEND_KEY, hasToken, isValidBackend, TOKEN_KEY } from "../src/settings";
 import type { Strings } from "../src/strings";
+import { modeLine } from "../src/modeLine";
 import type { ModeReport } from "../src/types";
 
 type Child = Node | string | null | false;
@@ -36,15 +37,6 @@ export interface ViewDeps {
   storage?: StoragePort;
   /** The address used when the owner has not saved one. */
   defaultBackend?: string;
-}
-
-export function modeLine(strings: Strings, report: ModeReport): string {
-  const parts = [report.filter === "device-model" ? strings.modeDevice : strings.modeRules];
-  if (report.ownerDecided) parts.push(strings.modeOwner);
-  if (report.summary === "device") parts.push(strings.summarizedDevice);
-  if (report.summary === "cloud") parts.push(strings.summarizedCloud);
-  const line = parts.join(". ") + ".";
-  return report.fellBack ? `${line} ${strings.modeFellBack}` : line;
 }
 
 const percent = (fraction: number) => Math.round(fraction * 100);
@@ -268,13 +260,13 @@ export function mountApp(root: HTMLElement, deps: ViewDeps): { text: HTMLTextAre
             h("h2", {}, t.reviewTitle),
             h("p", { class: "muted" }, t.reviewHelp),
             mode,
-            source === "original" && review ? h("p", {}, t.noteIsOriginal(review.reason ?? "model-error")) : false,
+            source === "original" && review ? h("p", {}, t.noteIsOriginal[review.reason ?? "model-error"]) : false,
             h("label", { for: "note" }, t.noteLabel),
             note,
             h("label", { for: "review-link" }, t.linkLabel),
             reviewLink,
             h("details", { open: true }, h("summary", {}, t.originalLabel), original),
-            review?.sendError ? h("p", { class: "problem", role: "alert" }, t.sendError(review.sendError)) : false,
+            review?.sendError ? h("p", { class: "problem", role: "alert" }, t.sendError[review.sendError]) : false,
             h("div", { class: "row" },
               h("button", { type: "button", id: "send", disabled: sending, onclick: () => {
                 reviewLink.value = reviewLink.value.trim(); // what is sent is what is shown, so the field shows it too

@@ -24,7 +24,8 @@ export type FlowState =
   | { kind: "review"; source: SummarySource; reason: OriginalReason | null; sendError: SendFailure | DraftProblem | null }
   | { kind: "sending" }
   | { kind: "sent"; outcome: "saved"; title: string }
-  | { kind: "sent"; outcome: "discarded" };
+  /** `overrideAvailable`: the owner may insist (the Note is still held for that). `error`: the last override failed. */
+  | { kind: "sent"; outcome: "discarded"; overrideAvailable: boolean; working: boolean; error: SendFailure | null };
 
 export type FlowKind = FlowState["kind"];
 
@@ -57,6 +58,8 @@ export interface FlowDeps {
   ledger?: Ledger;
   /** Timeout for the device verdict (default 20 s). */
   classifyTimeoutMs?: number;
+  /** The business's own vocabulary (for example its profile topics), read at each check; each one found counts as a business term. */
+  extraTerms?: () => readonly string[];
   /** With it, a business verdict goes on to the summary by itself. */
   summary?: SummarySetup;
   /** Where the Note is sent. Without it a send reports `not-configured`. */
@@ -210,7 +213,7 @@ export class CaptureFlow {
       }
     }
     if (stale()) return;
-    this.apply(localVerdict(text), "basic-rules", fellBack);
+    this.apply(localVerdict(text, this.deps.extraTerms?.() ?? []), "basic-rules", fellBack);
   }
 
   private apply(verdict: "business" | "personal" | "unsure", mode: FilterMode, fellBack: boolean): void {
@@ -361,6 +364,12 @@ export class CaptureFlow {
       this.go({ kind: "review", source: review.source, reason: review.reason, sendError: result.reason });
       return;
     }
+    if (result.kind === "discarded" && result.overrideAvailable) {
+      // The owner may insist: keep the Note (and only the Note) for that one choice.
+      this.held = "";
+      this.go({ kind: "sent", outcome: "discarded", overrideAvailable: true, working: false, error: null });
+      return;
+    }
     // Delivered: nothing of the text is kept.
     this.held = "";
     this.heldLink = "";
@@ -370,8 +379,32 @@ export class CaptureFlow {
       this.ledger.sent();
       this.go({ kind: "sent", outcome: "saved", title: result.title });
     } else {
-      this.go({ kind: "sent", outcome: "discarded" });
+      this.go({ kind: "sent", outcome: "discarded", overrideAvailable: false, working: false, error: null });
     }
+  }
+
+  /** "It's for my business" after the server discarded the Note (the PWA's channel). One more request, with the owner's override. */
+  async sendOverride(): Promise<void> {
+    const s = this.state;
+    if (s.kind !== "sent" || s.outcome !== "discarded" || !s.overrideAvailable || s.working || !this.deps.send) return;
+    this.state = { ...s, working: true, error: null };
+    this.emit();
+    let result: Awaited<ReturnType<SendPort["send"]>>;
+    try {
+      result = await this.deps.send.send(buildPayload(this.note, this.link), { ownerOverride: true });
+    } catch {
+      result = { kind: "error", reason: "unexpected" };
+    }
+    if (this.kind() !== "sent") return; // reset meanwhile
+    if (result.kind === "saved") {
+      this.note = "";
+      this.link = "";
+      this.ledger.sent();
+      this.state = { kind: "sent", outcome: "saved", title: result.title };
+    } else {
+      this.state = { ...s, working: false, error: result.kind === "error" ? result.reason : "unexpected" };
+    }
+    this.emit();
   }
 
   /** Drop everything held and go back to the start. Also used when the owner leaves the page. */

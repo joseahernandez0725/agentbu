@@ -92,6 +92,6 @@ describe("H5: the token does not leak", () => {
     (h.root.querySelector("#send") as HTMLButtonElement).click();
     await settle(h.flow);
     expect(net.calls).toHaveLength(0);
-    expect(h.$(".problem").textContent).toBe(en.sendError("not-configured"));
+    expect(h.$(".problem").textContent).toBe(en.sendError["not-configured"]);
   });
 });

@@ -48,9 +48,9 @@ export function createSendClient(options: SendClientOptions): SendPort {
       if (response.status === 200 || response.status === 201) {
         try {
           const body: unknown = await response.json();
-          const record = (body ?? {}) as { idea?: { title?: unknown }; discarded_count?: unknown };
+          const record = (body ?? {}) as { idea?: { title?: unknown }; discarded_count?: unknown; override_available?: unknown };
           if (record.idea && typeof record.idea.title === "string") return { kind: "saved", title: record.idea.title };
-          if (typeof record.discarded_count === "number") return { kind: "discarded" };
+          if (typeof record.discarded_count === "number") return { kind: "discarded", overrideAvailable: record.override_available === true };
         } catch {
           /* falls through */
         }

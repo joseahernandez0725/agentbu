@@ -304,3 +304,24 @@ Environment: Chrome 157.0.8103.78, Ubuntu 26.04, 403 GB free on the profile driv
 - **Not done:** the live send against a backend on 8101 (no Nebius key in this shell and `.env` is not read). Everything else is covered by the
   fake-Nebius route tests.
 - **Results:** private-capture 403 tests, backend 682 passed, web 78 passed.
+
+### Hybrid capture: task 9 (private capture inside the PWA)
+
+- **Module changes:** `Strings` split into `CoreStrings` (what the PWA must supply) and `PageStrings` (backend address and token, Minimal_Page only);
+  `noteIsOriginal` and `sendError` became records so the PWA's parity test can check them; `modeLine` moved to `src/modeLine.ts`; `package.json` has
+  `main`/`exports`; `index.ts` exports the Firebase ports, none of which imports the SDK statically. `FlowDeps.extraTerms` carries the profile topics
+  to the simple rules. A server discard on the PWA route can be overridden: `SendResult.discarded.overrideAvailable`, `SendPort.send(payload, {ownerOverride})`
+  and `flow.sendOverride()` (the Note is kept for that one choice; the transition table is unchanged).
+- **PWA:** `privateCapture` section in `en.ts` and `es.ts` (plain Spanish, tú); `api.submitCapture(content, override, origin?)` adds the link only when there is one;
+  `screens/PrivateCapture.tsx` draws the flow with the PWA's strings and sends through `api.submitCapture` with the PWA_Token (the text is in no query or
+  mutation cache; the mutation cache stays empty). `SubmitCapture` shows it when the module's `firebase-config.local.json` exists, else the old form with "Private capture is off".
+  Tests always run with no configuration unless they provide one (`MODE === "test"`), so no web test can reach Firebase.
+- **K9:** the strings name no industry or network. The backend suite (including the K9 scan of the whole skeleton) passes.
+- **Bundle:** `bundle.test.ts` builds the app and checks that the SDK chunks are not loaded from the entry chunk; a real build shows the entry has no SDK code
+  and the HTML preloads nothing from it.
+- **Checks (headless Chrome, 390 px, web on 5194 with the API mocked in the browser; no 8101 backend was needed):** the screen in English and Spanish in
+  basic mode: review, send (one POST with the note and link, `owner_override: false`), confirmation with a link to the ideas. Screenshots in
+  `.local/screenshots-hybrid/pwa-*`. One observation: with a Firebase setup and no on-device model, the first capture asks Remote Config for the region
+  (a neutral request to Google, no text) before the cloud question; without a setup nothing is requested. I blocked it in the check.
+- **Results:** private-capture 406 tests, web 100, backend 682 passed.
+

@@ -48,7 +48,7 @@ describe("the send client", () => {
     expect(calls[0].init.body).not.toContain(TOKEN);
   });
   it("a 200 with a discard is a discard, not a save", async () => {
-    expect(await client(() => json(200, { discarded_count: 4, override_available: false })).port.send(PAYLOAD)).toEqual({ kind: "discarded" });
+    expect(await client(() => json(200, { discarded_count: 4, override_available: false })).port.send(PAYLOAD)).toEqual({ kind: "discarded", overrideAvailable: false });
   });
   it.each([
     [401, "unauthorized"], [403, "forbidden"], [429, "rate-limited"], [422, "invalid"], [413, "invalid"],

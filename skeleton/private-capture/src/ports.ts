@@ -51,7 +51,8 @@ export interface RemotePort {
 export type SendFailure = "unauthorized" | "forbidden" | "rate-limited" | "invalid" | "unreachable" | "not-configured" | "unexpected";
 export type SendResult =
   | { kind: "saved"; title: string }
-  | { kind: "discarded" }
+  /** The server judged it personal. `overrideAvailable`: the owner may insist (the PWA's channel only). */
+  | { kind: "discarded"; overrideAvailable?: boolean }
   | { kind: "error"; reason: SendFailure };
 /** The body of a send. Built only from the two editable fields (design: "What is sent is what was shown"). */
 export interface SendPayload {
@@ -61,7 +62,7 @@ export interface SendPayload {
 }
 /** Where the Note goes. The Minimal_Page sends to ContentBu with an Extension_Token; the PWA uses its own client. One call, one request. */
 export interface SendPort {
-  send(payload: SendPayload): Promise<SendResult>;
+  send(payload: SendPayload, options?: { ownerOverride?: boolean }): Promise<SendResult>;
 }
 /** Timers, so progress and timeouts are testable. */
 export interface ClockPort {

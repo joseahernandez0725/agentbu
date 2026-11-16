@@ -20,7 +20,7 @@ nav { position: fixed; bottom: 0; left: 0; right: 0; display: flex; justify-cont
 nav a { color: var(--muted); text-decoration: none; padding: 0.5rem 1rem; min-height: 44px; display: inline-flex; align-items: center; }
 nav a.active { color: var(--accent); font-weight: 600; }
 label { display: block; margin: 0.75rem 0 0.25rem; }
-textarea, select { width: 100%; font: inherit; color: inherit; background: var(--surface);
+textarea, select, input[type="url"] { width: 100%; font: inherit; color: inherit; background: var(--surface);
   border: 1px solid var(--muted); border-radius: 0.5rem; padding: 0.75rem; }
 select { width: auto; }
 button { font: inherit; min-height: 44px; padding: 0.5rem 1rem; border-radius: 0.5rem; border: 0;
@@ -50,3 +50,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .capture-switch a { color: var(--accent); min-height: 44px; display: inline-flex; align-items: center; }
 .language-title { margin: 1rem 0 0.25rem; font-size: 1rem; }
 input[type="file"] { width: 100%; font: inherit; color: inherit; }
+.mode { color: var(--accent); margin: 0.25rem 0; }
+.problem { color: #ffb4a8; margin: 0.5rem 0; }
+.ledger { list-style: none; padding: 0; display: grid; gap: 0.4rem; }
+.ledger li { display: flex; justify-content: space-between; }
+progress { width: 100%; }

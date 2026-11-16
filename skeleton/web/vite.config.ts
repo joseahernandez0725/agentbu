@@ -4,7 +4,8 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [react()],
   // Ports 8001/5174 so ContentBu runs beside ContaBu (8000/5173).
-  server: { port: 5174, strictPort: true, proxy: { "/api": "http://localhost:8001" } },
+  // `..`: the private-capture module (linked, outside this folder) and its configuration file are served in development.
+  server: { port: 5174, strictPort: true, fs: { allow: [".."] }, proxy: { "/api": "http://localhost:8001" } },
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test-setup.ts"],

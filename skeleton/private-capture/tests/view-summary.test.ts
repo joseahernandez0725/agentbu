@@ -22,13 +22,13 @@ describe("review screen", () => {
     expect((h.$("details") as HTMLDetailsElement).open).toBe(true);
     expect(h.$(".mode").textContent).toBe("Checked by the model on this computer. Summarized on this computer.");
     expect(h.byText(en.send)).toBeTruthy();
-    expect(h.root.textContent).not.toContain(en.noteIsOriginal("no-model"));
+    expect(h.root.textContent).not.toContain(en.noteIsOriginal["no-model"]);
   });
   it("without the model the Note is the original and says why", async () => {
     const h = harness({ device: new FakeDeviceModel("unavailable"), remote: null });
     await h.check(TEXT + " Quote and invoice.");
     expect(field(h.$("#note")).value).toBe(TEXT + " Quote and invoice.");
-    expect(h.root.textContent).toContain(en.noteIsOriginal("no-model"));
+    expect(h.root.textContent).toContain(en.noteIsOriginal["no-model"]);
     expect(h.$(".mode").textContent).toBe("Checked by simple rules on this computer.");
     expect(h.byText(en.copyNote)).toBeTruthy(); // Copy note still works with no backend
     expect(h.root.querySelector(".problem")).toBeNull(); // basic mode is a finished screen, not an error
@@ -55,7 +55,7 @@ describe("summarizing", () => {
     h.byText(en.cancelSummary).click();
     await settle(h.flow);
     expect(field(h.$("#note")).value).toBe(TEXT);
-    expect(h.root.textContent).toContain(en.noteIsOriginal("cancelled"));
+    expect(h.root.textContent).toContain(en.noteIsOriginal["cancelled"]);
   });
 });
 
@@ -110,7 +110,7 @@ describe("send", () => {
       h.type(h.$("#note"), "My edited note");
       h.byText(en.send).click();
       await settle(h.flow);
-      expect(h.$(".problem").textContent).toBe(en.sendError(reason));
+      expect(h.$(".problem").textContent).toBe(en.sendError[reason]);
       expect(field(h.$("#note")).value).toBe("My edited note");
       expect(field(h.$("#original")).value).toBe(TEXT);
       expect(h.byText(en.send).disabled).toBe(false); // the owner can try again
@@ -122,12 +122,12 @@ describe("send", () => {
     h.type(h.$("#note"), "  ");
     h.byText(en.send).click();
     await settle(h.flow);
-    expect(h.$(".problem").textContent).toBe(en.sendError("empty-note"));
+    expect(h.$(".problem").textContent).toBe(en.sendError["empty-note"]);
     h.type(h.$("#note"), "A note");
     h.type(h.$("#review-link"), "ftp://example.com");
     h.byText(en.send).click();
     await settle(h.flow);
-    expect(h.$(".problem").textContent).toBe(en.sendError("bad-link"));
+    expect(h.$(".problem").textContent).toBe(en.sendError["bad-link"]);
     expect(requests).toBe(0);
   });
   it("the Send button is disabled while a send is in progress", async () => {

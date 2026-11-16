@@ -18,3 +18,13 @@ export type {
   ClockPort, RemotePort, RemoteSettings, SendFailure, SendPayload, SendPort, SendResult, SummaryMode, SummaryModelPort,
 } from "./ports";
 export type { SummarySetup } from "./flow";
+// The Firebase ports and the configuration. None of them imports the Firebase SDK statically: it loads on the owner's first action.
+export { parseConfig } from "./config";
+export type { ConfigResult, PrivateCaptureConfig } from "./config";
+export { createFirebaseDevice } from "./firebase/device";
+export { createFirebaseSummarizer } from "./firebase/summarizer";
+export { createFirebaseRemote } from "./firebase/remoteConfig";
+export { modeLine } from "./modeLine";
+export type { CoreStrings } from "./strings";
+export { en as privateCaptureEnglish } from "./strings";
+export type { Strings } from "./strings";
