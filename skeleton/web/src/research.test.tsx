@@ -7,6 +7,7 @@ import { ApiProvider } from "./api/ApiContext";
 import { ApiError, createApi, describeError, type Api } from "./api/client";
 import type { AppSetup, Capture, Idea, Network } from "./api/types";
 import { StaticAppSetup } from "./AppSetup";
+import { describeFailedChecks } from "./failedChecks";
 import { addBusiness, EMPTY_DEVICE, saveDevice } from "./devices";
 import { en, es, LocaleProvider } from "./i18n";
 import { eligibleResearch, ideaPhoto, ideaResearch, isResearch, RESEARCH_LIST_MAX } from "./research";
@@ -302,5 +303,20 @@ describe("Add research on the Idea Board", () => {
     renderBoard({ listIdeas: vi.fn().mockResolvedValue([idea()]) });
     expect(await screen.findByText(/From a photo you uploaded .* about “Installed a heat pump”/)).toBeInTheDocument();
     expect(screen.queryByText(en.ideas.researchAdded)).not.toBeInTheDocument();
+  });
+});
+
+describe("the own-voice failure in plain words", () => {
+  const sentence = "We used a gravel backfill and a drain pipe.";
+  const check = { check: "own_voice", reason: "x", data: { claims: [{ text: sentence, source_capture_id: "c" }] } };
+  it("names the sentence in both languages and never shows the check slug", () => {
+    const [english] = describeFailedChecks([check], en);
+    const [spanish] = describeFailedChecks([check], es);
+    expect(english).toBe(en.checks.ownVoice(`\u201c${sentence}\u201d`));
+    expect(spanish).toBe(es.checks.ownVoice(`\u201c${sentence}\u201d`));
+    expect(english + spanish).not.toContain("own_voice");
+  });
+  it("falls back to the generic sentence when the data has no sentence", () => {
+    expect(describeFailedChecks([{ check: "own_voice", reason: "x", data: {} }], en)).toEqual([en.checks.generic]);
   });
 });

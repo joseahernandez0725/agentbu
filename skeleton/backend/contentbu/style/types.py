@@ -118,6 +118,8 @@ class CheckContext:
     rule_data_error: str | None = None  # field name when required_lines could not be derived
     # The business's public contact facts, exactly as stored. ``number_coverage`` ignores an exact occurrence.
     business_facts: tuple[str, ...] = ()
+    # language -> words that make a sentence first person, from the pack (``own_voice`` check). Empty: not checked.
+    first_person_words: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 @runtime_checkable

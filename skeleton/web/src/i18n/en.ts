@@ -310,6 +310,8 @@ export const en = {
       `This post is ${length} characters and ${network} allows ${max}. Shorten it by ${over}.`,
     requiredLineMissing: (language: string, line: string) =>
       `The ${language} text is missing this line: “${line}”. Add it exactly as written.`,
+    ownVoice: (sentences: string) =>
+      `This sentence says you did something, but it comes from research, not from something you captured about your work: ${sentences} Write it as general advice, or add your own photo or note.`,
     ruleDataError: (field: string) =>
       `A required line can't be built because the business data “${field}” is missing or invalid. Fix it in the business profile.`,
   },

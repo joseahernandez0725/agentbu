@@ -20,6 +20,7 @@ from contentbu.origin import (
     DEFAULT_MAX_SOURCES,
     CaptureOrigin,
     SourceLink,
+    is_own_material,
     normalize_origin,
     verified_for,
 )
@@ -70,7 +71,12 @@ async def add_sources(
 
     # Re-run the deterministic checks with the capture's new trust.
     trust = await repo.get_capture_trust(business_id)
-    trust[capture_id] = CaptureTrust(verified=verified, search_query=trust[capture_id].search_query)
+    # A manual note that gains a link is research from now on; a photo stays the owner's own.
+    trust[capture_id] = CaptureTrust(
+        verified=verified,
+        search_query=trust[capture_id].search_query,
+        own=is_own_material(capture.media_type, capture.source_type, bool(merged.sources)),
+    )
     updates: list[PostComplianceUpdate] = []
     profile = await repo.get_profile(business_id)
     rule_data = dict(profile.rule_data)
@@ -85,6 +91,7 @@ async def add_sources(
                 text=c.text,
                 source_capture_id=c.source_capture_id,
                 verified=trust[c.source_capture_id].verified if c.source_capture_id in trust else False,
+                own_material=trust[c.source_capture_id].own if c.source_capture_id in trust else False,
             )
             for c in post.claims
         ]

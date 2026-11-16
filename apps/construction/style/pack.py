@@ -67,7 +67,21 @@ TRADE_TERMS: frozenset[str] = frozenset(
 )
 
 # Declared by slug; resolved lazily through the check registry.
-CHECK_SLUGS: tuple[str, ...] = ("length_limit", "number_coverage", "required_lines")
+CHECK_SLUGS: tuple[str, ...] = ("length_limit", "number_coverage", "required_lines", "own_voice")
+
+# Words that make a sentence speak as the owner, per language (the generic ``own_voice`` check reads them). A claim
+# with one of these words must cite the owner's own capture (a photo, a note, a manual capture with no link), never
+# research. Whole words, case-insensitive. Spanish lists the verb forms the owner's work is told in.
+FIRST_PERSON_WORDS: dict[str, tuple[str, ...]] = {
+    "en": ("we", "we're", "we've", "we'll", "our", "ours", "ourselves", "us", "i", "i'm", "i've", "my", "mine", "me"),
+    "es": (
+        "nosotros", "nosotras", "nuestro", "nuestra", "nuestros", "nuestras", "nos", "yo", "mi", "mis", "mío", "mía",
+        "hicimos", "hemos", "usamos", "instalamos", "construimos", "colamos", "vaciamos", "terminamos", "reparamos",
+        "cambiamos", "pusimos", "colocamos", "levantamos", "remodelamos", "trabajamos", "reemplazamos", "sellamos",
+        "pintamos", "armamos", "diseñamos", "excavamos", "demolimos", "agregamos", "añadimos", "dejamos", "revisamos",
+        "hice", "usé", "instalé", "construí", "terminé", "reparé", "cambié", "puse", "coloqué",
+    ),
+}
 
 # The only state with a license line template today: the CSLB is a California agency.
 LICENSE_LINE_TEMPLATES: dict[str, str] = {"CA": "CSLB Lic. #{number}"}
@@ -142,17 +156,34 @@ ADVISORY_RULES: tuple[AdvisoryRule, ...] = (
     ),
 )
 
+ADVISORY_RULES = (
+    *ADVISORY_RULES,
+    AdvisoryRule(
+        slug="research_not_presented_as_own_work",
+        description="General research must not be presented as work the owner did.",
+        prompt_instruction=(
+            "Flag the post if any sentence says or suggests that the owner did, built, installed or used something "
+            "(in any wording, with or without words like we, our, nosotros) when that fact appears only in research "
+            "material and not in the owner's photo, note or own text. General advice such as \"a wall on a slope "
+            "needs drainage\" is fine."
+        ),
+    ),
+)
 # Hard rules of the industry (the business supplies any data they need).
 LICENSE_HARD_RULE = "Every post shows the contractor license line exactly as given, in every language of the post."
+RESEARCH_AS_ADVICE_HARD_RULE = (
+    "Facts from research are general advice, never work the owner did. Only the owner's own photo, note or "
+    "unsourced text can support a sentence about the owner's work."
+)
 REAL_PROJECTS_HARD_RULE = (
     "Describe only real projects the owner captured: no invented projects, clients, prices or numbers."
 )
-HARD_RULES: tuple[str, ...] = (LICENSE_HARD_RULE, REAL_PROJECTS_HARD_RULE)
+HARD_RULES: tuple[str, ...] = (LICENSE_HARD_RULE, REAL_PROJECTS_HARD_RULE, RESEARCH_AS_ADVICE_HARD_RULE)
 
 
 def hard_rules_for(rule_data: Mapping[str, str]) -> tuple[str, ...]:
     """The hard rules that apply to this business. With the license line off, its rule is not mentioned."""
-    return HARD_RULES if license_line_required(rule_data) else (REAL_PROJECTS_HARD_RULE,)
+    return HARD_RULES if license_line_required(rule_data) else (REAL_PROJECTS_HARD_RULE, RESEARCH_AS_ADVICE_HARD_RULE)
 
 
 def required_license_lines(rule_data: Mapping[str, str]) -> tuple[str, ...]:
@@ -181,6 +212,7 @@ class ConstructionPack:
     slug = SLUG
     hard_rules = HARD_RULES
     languages = LANGUAGES
+    first_person_words = FIRST_PERSON_WORDS
     capture_inputs = CAPTURE_INPUTS
     trade_terms = TRADE_TERMS
     rule_data_fields = RULE_DATA_FIELDS

@@ -41,6 +41,14 @@ function describeOne(check: FailedCheck, t: Strings): string {
     });
     if (messages.length > 0) return messages.join(" ");
   }
+  if (check.check === "own_voice") {
+    const claims = Array.isArray(data.claims) ? data.claims : [];
+    const sentences = claims.flatMap((entry: unknown) => {
+      const { text } = (entry ?? {}) as { text?: unknown };
+      return typeof text === "string" && text.length > 0 && text.length <= 500 ? [`“${text.trim()}”`] : [];
+    });
+    if (sentences.length > 0) return t.checks.ownVoice(sentences.join(" "));
+  }
   return t.checks.generic;
 }
 

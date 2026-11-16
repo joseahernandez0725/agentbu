@@ -85,3 +85,9 @@ def resolve_post_languages(
     supported = pack_languages(pack)
     usable = tuple(dict.fromkeys(l for l in default if l in supported))
     return usable or supported
+
+
+def pack_first_person_words(pack: Any) -> dict[str, tuple[str, ...]]:
+    """Per language, the words that make a sentence speak as the owner. Default none (the ``own_voice`` check passes)."""
+    declared = getattr(pack, "first_person_words", None) or {}
+    return {lang: tuple(words) for lang, words in dict(declared).items()}

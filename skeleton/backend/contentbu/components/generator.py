@@ -29,7 +29,7 @@ from contentbu.schemas import (
     IdeaOut,
     RawPost,
 )
-from contentbu.origin import is_search_query_origin
+from contentbu.origin import is_own_material, is_search_query_origin
 from contentbu.style.capabilities import pack_hard_rules, pack_required_lines, resolve_post_languages
 from contentbu.style.types import Network, RuleDataError, StylePack
 from contentbu.timeutil import today_in
@@ -123,6 +123,8 @@ class NebiusGenerator:
                     "source_title": c.source_title,
                     "origin_app": c.origin_app,
                     "verified": c.verified,
+                    # The owner's own material (a photo, or a note with no link): the only source for what the owner did.
+                    "own": is_own_material(c.media_type, c.source_type, bool(c.source_url) or bool(c.sources)),
                     # Photo captures: the owner's note and the filtered description (empty for text).
                     "media_type": c.media_type,
                     "owner_note": c.owner_note,

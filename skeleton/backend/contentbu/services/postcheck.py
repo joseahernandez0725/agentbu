@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 from contentbu.captions import compose_caption
 from contentbu.checks import DeterministicReport, RuleChecker
 from contentbu.schemas import RetainedClaim
-from contentbu.style.capabilities import pack_required_lines
+from contentbu.style.capabilities import pack_first_person_words, pack_required_lines
 from contentbu.style.types import CheckContext, Network, RuleDataError, StylePack
 
 
@@ -35,7 +35,9 @@ def run_post_checks(
         lines = pack_required_lines(pack, rule_data)
     except RuleDataError as exc:
         error = exc.field
-    context = CheckContext(dict(texts), languages, lines, error, tuple(business_facts))
+    context = CheckContext(
+        dict(texts), languages, lines, error, tuple(business_facts), pack_first_person_words(pack)
+    )
     return RuleChecker(pack.deterministic_checks).check(
         compose_caption(texts, languages), claims, network, context
     )

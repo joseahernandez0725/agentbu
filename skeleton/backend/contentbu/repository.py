@@ -28,7 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from contentbu.media.store import DbPhotoStore, PhotoStore
-from contentbu.origin import is_search_query_origin
+from contentbu.origin import is_own_material, is_search_query_origin
 from contentbu.timeutil import DEFAULT_TIMEZONE
 from contentbu.models import (
     AdvisoryFlag,
@@ -125,6 +125,8 @@ class CaptureTrust:
 
     verified: bool
     search_query: bool
+    # The owner's own material (a photo, or a manual capture with no source link): see ``is_own_material``.
+    own: bool = True
 
 
 @dataclass(frozen=True)
@@ -419,16 +421,23 @@ class MemoryRepository:
     async def get_capture_trust(self, business_id: UUID) -> dict[UUID, CaptureTrust]:
         """Verified / search-query status of every capture of the business, by id."""
         rows = await self._session.execute(
-            select(Capture.id, Capture.verified, Capture.source_type, Capture.origin_app).where(
-                Capture.business_id == business_id
-            )
+            select(
+                Capture.id,
+                Capture.verified,
+                Capture.source_type,
+                Capture.origin_app,
+                Capture.media_type,
+                Capture.source_url,
+                Capture.sources,
+            ).where(Capture.business_id == business_id)
         )
         return {
             cid: CaptureTrust(
                 verified=verified,
                 search_query=is_search_query_origin(source_type, origin_app),
+                own=is_own_material(media_type, source_type, bool(source_url) or bool(sources)),
             )
-            for cid, verified, source_type, origin_app in rows
+            for cid, verified, source_type, origin_app, media_type, source_url, sources in rows
         }
 
     async def get_discarded_count(self, business_id: UUID) -> int:

@@ -161,6 +161,7 @@ async def generate_content(
         set(trust),
         unverified_ids={cid for cid, t in trust.items() if not t.verified},
         query_ids={cid for cid, t in trust.items() if t.search_query},
+        own_ids={cid for cid, t in trust.items() if t.own},
     )
 
     # 5. Deterministic rules (blocking-by-flag, not by refusal to save).

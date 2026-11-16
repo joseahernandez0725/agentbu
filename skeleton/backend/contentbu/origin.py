@@ -151,6 +151,15 @@ def is_search_query_origin(source_type: str, origin_app: str) -> bool:
     return source_type == "extension" and origin_app.strip().casefold() in SEARCH_ENGINES
 
 
+def is_own_material(media_type: str, source_type: str, has_sources: bool) -> bool:
+    """The owner's own material: a photo (with its note), or a manual capture with no source link.
+
+    Everything else (a chat answer, a page, a note that carries a link) is research: general knowledge the owner
+    gathered, which cannot show that the owner did something.
+    """
+    return media_type == "photo" or (source_type == "manual" and not has_sources)
+
+
 def is_search_query(origin: CaptureOrigin) -> bool:
     return is_search_query_origin(origin.source_type, origin.origin_app)
 

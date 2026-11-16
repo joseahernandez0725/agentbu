@@ -96,6 +96,7 @@ async def edit_post(
             source_capture_id=c.source_capture_id,
             # An unknown capture cannot vouch for anything.
             verified=trust[c.source_capture_id].verified if c.source_capture_id in trust else False,
+            own_material=trust[c.source_capture_id].own if c.source_capture_id in trust else False,
         )
         for c in post.claims
     ]

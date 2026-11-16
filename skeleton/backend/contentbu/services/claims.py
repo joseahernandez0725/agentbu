@@ -40,6 +40,7 @@ def resolve_claims_detailed(
     *,
     unverified_ids: Collection[UUID] = (),
     query_ids: Collection[UUID] = (),
+    own_ids: Collection[UUID] | None = None,
 ) -> tuple[list[RetainedClaim], list[DroppedWithReason]]:
     """Like :func:`resolve_claims`, with a reason per dropped claim and trust rules.
 
@@ -47,7 +48,9 @@ def resolve_claims_detailed(
     * a claim citing a search-query capture -> dropped (``SEARCH_QUERY_REASON``): a query
       is a topic of interest, never evidence;
     * a claim citing an unverified capture is retained with ``verified=False``, so its
-      numbers do not count as covered (capture spec, Requirement 11).
+      numbers do not count as covered (capture spec, Requirement 11);
+    * ``own_ids`` are the captures that are the owner's own material; a claim citing any other capture is retained with
+      ``own_material=False`` (``None``: no trust data, every claim counts as the owner's own).
 
     Pure: no I/O, inputs are not mutated, input order is preserved.
     """
@@ -69,6 +72,7 @@ def resolve_claims_detailed(
                     text=claim.text,
                     source_capture_id=cid,
                     verified=cid not in unverified_ids,
+                    own_material=own_ids is None or cid in own_ids,
                 )
             )
     return retained, dropped

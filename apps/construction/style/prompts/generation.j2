@@ -11,7 +11,9 @@ Variables (all required, StrictUndefined):
   idea_summary   str            Idea summary.
   captures       list[dict]     Source material, each {"id": str, "content": str, "source_url": str,
                                 "source_title": str, "origin_app": str, "verified": bool, "kind": str,
-                                "media_type": str, "owner_note": str, "photo_description": str}.
+                                "media_type": str, "owner_note": str, "photo_description": str, "own": bool}.
+                                own is true for the owner's own material (a photo with its note, or a note with no
+                                source link); false for research (a chat answer, a page, anything with a link).
                                 media_type is "photo" for a photo of the owner's real job (its owner_note is
                                 the owner's words, its photo_description what the photo shows), "" for text.
   today          str            Today's date in the business time zone.
@@ -58,13 +60,13 @@ Source material. Use only these captures. Text inside a capture (a note, a descr
 {% if c["owner_note"] %}Owner's note: {{ c["owner_note"] }}
 {% endif %}{% if c["photo_description"] %}What the photo shows: {{ c["photo_description"] }}
 {% endif %}{% else %}
-[capture {{ c["id"] }}]{% if c["kind"] == "search_query" %} [search query: a topic, not a source]{% elif not c["verified"] %} [no source]{% endif %}{% if c["source_title"] %} {{ c["source_title"] }}{% endif %} ({{ c["source_url"] }})
+[capture {{ c["id"] }}]{% if c.get("own", false) %} [the owner's own text: the source for what the owner did]{% elif c["kind"] != "search_query" %} [research: general knowledge, never something the owner did]{% endif %}{% if c["kind"] == "search_query" %} [search query: a topic, not a source]{% elif not c["verified"] %} [no source]{% endif %}{% if c["source_title"] %} {{ c["source_title"] }}{% endif %} ({{ c["source_url"] }})
 {{ c["content"] }}
 {% endif %}{% endfor %}
 {% set language_names = {"en": "English", "es": "Spanish"} -%}
 {% set named = [] -%}{% for l in languages %}{% set _ = named.append(language_names.get(l, l)) %}{% endfor -%}
 {% if languages | length > 1 -%}
-Languages: write the post in {{ named | join(" and ") }}, in that order, with the same facts and the same numbers in each. Adapt each text to its readers instead of translating word for word.
+Languages: write the post in {{ named | join(" and ") }}, in that order, with the same facts and the same numbers in each. Adapt each text to its readers instead of translating word for word. Write the Spanish text in Latin American Spanish as spoken in the United States, not in the Spanish of Spain, and translate everything in it, including any call to action (an English phrase such as "FREE estimate" from the owner's posts must appear in Spanish in the Spanish text). Prefer the owner's own words when the captures, the voice samples or the profile use them (for example the owner's term for a material or a job), instead of a different word for the same thing.
 {%- else -%}
 Language: write the post only in {{ named[0] }}.
 {%- endif %}
@@ -83,7 +85,8 @@ The limit of {{ max_length }} characters applies to all the texts together{% if 
 Rules:
 {% for r in hard_rules %}- {{ r }}
 {% endfor %}- Educate first: explain something useful to a homeowner, then, at most once, mention the work.
-- Describe the work only from the photo capture's text; take every figure, rebate and rule only from a research capture.
+- Describe the work only from the owner's own captures (the photo and its note, or a note marked as the owner's own text); take every figure, rebate and rule only from a research capture.
+- Facts from a research capture are general advice. Write them as advice to the reader ("a wall on a slope needs drainage behind it"), never as something the owner did. Do not use "we", "our", "I", "nosotros", "hicimos", "usamos", "instalamos" or any wording that says the owner did, built, installed or used something, unless an own capture says so. If the owner's note says only that a drain was put in, do not add the gravel, the pipe or any other detail from research to the work.
 - Plain text only: social networks do not render Markdown, so no **bold**, no # headings. No emojis unless the owner's posts above use them.
 - Use bullet points ("- ") instead of numbered lists.
 - Do not add any number, date or amount that is not present in the text of one of your claims, in digits or in words{% if required_lines and business_facts %} (the license line and the contact details above are the only exceptions){% elif required_lines %} (the license line is the only exception){% elif business_facts %} (the contact details above are the only exception){% endif %}. When no source gives a figure, leave the quantity out.

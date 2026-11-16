@@ -512,6 +512,9 @@ class RetainedClaim(ApiModel):
     source_capture_id: UUID
     # False when the cited capture has no source: its numbers do not count as covered.
     verified: bool = True
+    # True when the cited capture is the owner's own material (a photo, or a note with no source link): only such a
+    # capture can support a sentence that speaks as the owner. Legacy callers with no trust data keep True.
+    own_material: bool = True
 
 
 class OwnerEditMemory(ApiModel):

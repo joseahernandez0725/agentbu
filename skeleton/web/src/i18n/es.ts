@@ -316,6 +316,8 @@ export const es: Strings = {
       `Esta publicación tiene ${length} caracteres y ${network} permite ${max}. Acórtala por ${over}.`,
     requiredLineMissing: (language, line) =>
       `Al texto en ${language} le falta esta línea: «${line}». Agrégala exactamente como está escrita.`,
+    ownVoice: (sentences) =>
+      `Esta frase dice que tú hiciste algo, pero viene de una investigación, no de algo que capturaste sobre tu trabajo: ${sentences} Escríbela como un consejo general, o agrega tu propia foto o nota.`,
     ruleDataError: (field) =>
       `No se puede armar una línea obligatoria porque el dato del negocio «${field}» falta o no es válido. Corrígelo en el perfil del negocio.`,
   },
