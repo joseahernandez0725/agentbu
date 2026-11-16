@@ -7,16 +7,26 @@ are mapped to HTTP statuses centrally in :mod:`contentbu.api.app`.
 from __future__ import annotations
 
 import re
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, Request, Response, UploadFile, status
 from fastapi.exceptions import RequestValidationError
 
-from contentbu.api.deps import PipelineDep, RepoDep, StylePackDep
-from contentbu.auth.deps import PWA_AUTH, PWA_CAPTURE_LIMIT, PWA_GENERATION_LIMIT
+from contentbu.api.deps import PipelineDep, RepoDep, SessionDep, StylePackDep
+from contentbu.auth.deps import (
+    EXTENSION_AUTH,
+    EXTENSION_CAPTURE_LIMIT,
+    PWA_AUTH,
+    PWA_CAPTURE_LIMIT,
+    PWA_GENERATION_LIMIT,
+)
+from contentbu.auth.tokens import AuthContext
+from contentbu.media.store import build_photo_store
+from contentbu.style.loader import load_style_pack
 from contentbu.origin import CaptureOrigin, SourceLink
 from contentbu.profile_rules import find_todo_markers, validate_default_languages, validate_rule_data
-from contentbu.repository import BusinessProfileInput, NotFoundError
+from contentbu.repository import BusinessProfileInput, MemoryRepository, NotFoundError
 from contentbu.schemas import (
     AddSourcesIn,
     AppSetupOut,
@@ -29,6 +39,7 @@ from contentbu.schemas import (
     DiscardedCountOut,
     DroppedClaimOut,
     EditPostIn,
+    ExtensionCaptureIn,
     GeneratedPostOut,
     GeneratePostIn,
     IdeaOut,
@@ -404,3 +415,52 @@ async def post_it(business_id: UUID, post_id: UUID, repo: RepoDep) -> ContentPos
 @router.get("/nebius-logs", response_model=list[NebiusCallLogOut])
 async def nebius_logs(business_id: UUID, repo: RepoDep) -> list[NebiusCallLogOut]:
     return [NebiusCallLogOut.model_validate(r) for r in await repo.list_nebius_logs(business_id)]
+
+
+# -- extension channel (hybrid-capture task 7.1) ---------------------------------
+# No business in the path: the ``extension`` token alone decides it. Same pipeline and result shape as the PWA route.
+extension_router = APIRouter(prefix="/api/extension")
+ExtensionAuthDep = Annotated[AuthContext, Depends(EXTENSION_AUTH)]
+
+
+@extension_router.post(
+    "/captures",
+    response_model=CaptureSubmitOut,
+    response_model_exclude_none=True,
+    dependencies=[Depends(EXTENSION_CAPTURE_LIMIT)],
+)
+async def post_extension_capture(
+    body: ExtensionCaptureIn,
+    request: Request,
+    response: Response,
+    session: SessionDep,
+    auth: ExtensionAuthDep,
+) -> CaptureSubmitOut:
+    limits = request.app.state.limits
+    repo = MemoryRepository(session, build_photo_store(limits.photo_store, session))
+    await repo.get_business(auth.business_id)  # NotFoundError -> 404
+    style_pack = load_style_pack(await repo.get_style_pack_slug(auth.business_id), request.app.state.apps_dir)
+    c = await request.app.state.component_factory(repo, auth.business_id, style_pack)
+    result = await submit_capture(
+        CaptureDeps(
+            repo,
+            c.classifier,
+            c.idea_generator,
+            max_content_chars=limits.max_content_chars,
+            max_sources=limits.max_sources,
+        ),
+        auth.business_id,
+        body.content,
+        False,  # no owner override on this channel
+        # The token's label, not the client, decides the channel.
+        CaptureOrigin(
+            source_type="extension",
+            source_url=body.source_url,
+            source_title=body.source_title,
+            origin_app=body.origin_app.strip(),
+            sources=tuple(SourceLink(s.url, s.title) for s in body.sources),
+        ),
+    )
+    if result.idea is not None:
+        response.status_code = status.HTTP_201_CREATED
+    return result

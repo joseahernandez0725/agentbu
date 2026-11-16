@@ -209,7 +209,7 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
       produced the verdict (a pure function of the flow's record, not of the request).
     - _Requirements: 4.5_
 
-- [~] 5. CHECKPOINT: the on-device filter works end to end (STOPPED: waiting for the owner's try-out)
+- [x] 5. CHECKPOINT: the on-device filter works end to end (passed in the owner's Chrome 157; App Check finding fixed)
   - [x] 5.1 Run everything automated
     - `npm test` and `npm run typecheck` in the module; the backend suite; confirm H1 and H2 pass at 100 or more runs.
   - [x] 5.2 Hand over
@@ -222,8 +222,8 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
       the basic mode asks when unsure; the mode shown matches what ran. Continue only after the owner confirms or reports problems.
     - _Requirements: 3, 4, 7_
 
-- [ ] 6. Summary, honesty and the cloud switch
-  - [ ] 6.1 Honesty, trim and prompts (pure)
+- [x] 6. Summary, honesty and the cloud switch
+  - [x] 6.1 Honesty, trim and prompts (pure)
     - `src/summary/honesty.ts` (numbers as written, same rule as skeleton-core), `src/summary/trim.ts` (first 1,500 characters at a
       sentence end, else a space, else the limit; never empty for non-empty input), `src/summary/prompt.ts` (fixed **literal** instruction: the text's own words for dates, amounts and conditions, nothing added; plus the
       delimited text; the retry adds the numbers line).
@@ -232,7 +232,7 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
       of the module must not import it).
     - _Requirements: 5.6, 5.7, 5.8_
 
-  - [ ] 6.2 Remote Config, defaults and the cloud switch
+  - [x] 6.2 Remote Config, defaults and the cloud switch
     - `src/firebase/remoteConfig.ts` (parameters `model_name`, `summary_instructions` and `cloud_summary_allowed`, defaults in code with the
       model id chosen in task 1 and `cloud_summary_allowed = false`, validation of fetched values, never blocking), and the consent: asked
       once, at the moment a cloud summary would be needed, in plain words (Requirement 5.4); `pc.cloud` is `"on"`, `"off"` or absent in
@@ -242,7 +242,7 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
       call; the question is asked once and either answer is kept; absent or off means no cloud; the region `false` disables the switch.
     - _Requirements: 5.2, 5.4, 8.3_
 
-  - [ ] 6.3 Summarize
+  - [x] 6.3 Summarize
     - `src/summary/summarize.ts`: cloud off → `deviceOnlyModel`; cloud on → `hybridModel(modelId)`; Honest_Summary_Check, retry once,
       fallback to the trimmed original; progress callback with elapsed seconds, Cancel, 60 s timeout; `inferenceSource` decides the Summary_Source; plain-language messages for every failure;
       ledger updates.
@@ -250,31 +250,31 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
       model that answers in the wrong language.
     - _Requirements: 5.1, 5.3, 5.5, 5.6, 5.9, 5.10, 7.4_
 
-  - [ ] 6.4 Required property test H3: honest summary
+  - [x] 6.4 Required property test H3: honest summary
     - **Property H3: Honest summary** (tag `// Feature: hybrid-capture, Property H3`)
     - As in the design, with an oracle written from the rule; at most two summary calls per capture.
     - _Requirements: 5.6, 5.8_
 
-  - [ ] 6.5 Required property test H4: the mode shown is the mode used
+  - [x] 6.5 Required property test H4: the mode shown is the mode used
     - **Property H4: The mode shown is the mode used** (tag `// Feature: hybrid-capture, Property H4`)
     - As in the design, covering the filter (`device-model` / `basic-rules` / owner) and the summary source, including failure then fallback.
     - _Requirements: 3.6, 4.5, 5.3_
 
-  - [ ] 6.6 Required property test H7: cloud off means cloud off
+  - [x] 6.6 Required property test H7: cloud off means cloud off
     - **Property H7: Cloud off means cloud off** (tag `// Feature: hybrid-capture, Property H7`)
     - As in the design: switch histories, Device_States, failures, texts; `hybridModel` is never constructed and the cloud fake never
       called while the switch is off.
     - _Requirements: 5.1, 5.5_
 
-  - [ ] 6.7 Minimal_Page: summary and review
+  - [x] 6.7 Minimal_Page: summary and review
     - Add the consent panel and settings switch, the Summarizing state, and the Review state (editable Note and link, **the original shown beside it, read-only**, the Mode_Report with the Filter_Mode
       and the Summary_Source, "The summary is the original text because…" messages). Sending comes in task 7.
     - Playwright (MCP) on 5191: the review state with the fakes injected through a test-only query parameter that exists only in the test
       build; screenshots; error and fallback states.
     - _Requirements: 5.3, 5.4, 5.10, 6.1, 6.3_
 
-- [ ] 7. Review, send and the backend route
-  - [ ] 7.1 Backend: `POST /api/extension/captures`
+- [x] 7. Review, send and the backend route
+  - [x] 7.1 Backend: `POST /api/extension/captures`
     - Add the route of capture task 10.1, reduced: schema `ExtensionCaptureIn` (`content`, `source_url`, `source_title`, `sources`,
       `origin_app`; `extra="forbid"` so an `owner_override` field is a 422), token label `extension`, business from the token, `source_type
       = extension`, rate kind `capture`, the same `submit_capture` and the same result shape as the PWA route. No change to the PWA route,
@@ -288,7 +288,7 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
       committed file.**
     - _Requirements: 6.4, 6.5, 8.6_
 
-  - [ ] 7.2 Payload and client
+  - [x] 7.2 Payload and client
     - `src/send/payload.ts` (`buildPayload(note, link)`, pure, nothing else read), `src/send/client.ts` (fetch with
       `Authorization: Bearer`, no header logging, status-to-sentence mapping of Requirement 6.6, never shows a raw response body, one
       request per click), link validation (`http`/`https` only).
@@ -296,17 +296,17 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
       token is not in the URL, the error text or any log.
     - _Requirements: 6.2, 6.3, 6.4, 6.6, 6.8_
 
-  - [ ] 7.3 Required property test H5: the token does not leak
+  - [x] 7.3 Required property test H5: the token does not leak
     - **Property H5: The token does not leak** (tag `// Feature: hybrid-capture, Property H5`)
     - As in the design, with failures at each step and every captured channel searched.
     - _Requirements: 6.4, 8.7_
 
-  - [ ] 7.4 Required property test H6: what is sent is what was seen
+  - [x] 7.4 Required property test H6: what is sent is what was seen
     - **Property H6: What is sent is what was seen** (tag `// Feature: hybrid-capture, Property H6`)
     - As in the design, with edit sequences between review and click.
     - _Requirements: 6.2, 6.8_
 
-  - [ ] 7.5 Minimal_Page: settings, send, confirmation
+  - [x] 7.5 Minimal_Page: settings, send, confirmation (the live send on 8101 was not run: no Nebius key in the shell)
     - Settings disclosure (backend URL, Extension_Token as a password field, "saved in this browser only", a Clear button), the Send
       button, the success state with the idea's title, the "ContentBu also judged it personal" state for a server discard, and plain
       errors with Retry. Clear the fields and add to the sent counter after a real send.

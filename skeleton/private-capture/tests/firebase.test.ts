@@ -16,7 +16,7 @@ vi.mock("../src/firebase/appCheck", () => ({ activateAppCheck: vi.fn(async () =>
 import { parseConfig } from "../src/config";
 import { assertAppCheckAllowed, ConfigError } from "../src/firebase/appCheckGuard";
 import { createFirebaseDevice } from "../src/firebase/device";
-import { getFirebase, resetFirebaseForTests } from "../src/firebase/lazy";
+import { getCloudFirebase, getFirebase, resetFirebaseForTests } from "../src/firebase/lazy";
 import { deviceOnlyModel, hybridModel } from "../src/firebase/models";
 import { CaptureFlow } from "../src/index";
 import { FakeDeviceModel, FakeUi } from "./fakes";
@@ -86,13 +86,18 @@ describe("lazy Firebase", () => {
     expect(order).toEqual([]);
   });
 
-  it("starts in a fixed order: app, App Check, then AI; and only once", async () => {
+  it("the device-only service starts with no App Check, and only once", async () => {
     const cfg = parseConfig(FULL);
     if (!cfg.ok) throw new Error("config");
     await Promise.all([getFirebase(cfg.config), getFirebase(cfg.config)]);
+    expect(order).toEqual(["initializeApp", "getAI"]);
+  });
+  it("the cloud service starts in a fixed order: app, App Check, then AI; and only once", async () => {
+    const cfg = parseConfig(FULL);
+    if (!cfg.ok) throw new Error("config");
+    await Promise.all([getCloudFirebase(cfg.config), getCloudFirebase(cfg.config)]);
     expect(order).toEqual(["initializeApp", "appCheck", "getAI"]);
   });
-
   it("the device port builds the device-only model and refuses an answer that is not from the device", async () => {
     const cfg = parseConfig(FULL);
     if (!cfg.ok) throw new Error("config");

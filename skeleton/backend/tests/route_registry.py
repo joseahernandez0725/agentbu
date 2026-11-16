@@ -59,6 +59,13 @@ PROTECTED: list[RouteSpec] = [
     ),
 ]
 
+# Routes where the token alone decides the business (no ``{bid}`` in the path). Hybrid-capture task 7.1.
+TOKEN_SCOPED: list[RouteSpec] = [
+    RouteSpec(
+        "extension capture", "POST", "/api/extension/captures", ("extension",),
+        {"content": "tax note", "source_url": "https://www.irs.gov/x"}, scoped_to_business=False,
+    ),
+]
 OPEN_GETS: list[str] = [
     "/api/businesses/{bid}",
     "/api/businesses/{bid}/profile",

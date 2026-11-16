@@ -65,4 +65,24 @@ describe("folder guards", () => {
     const exported = [...models.matchAll(/export (?:async )?function (\w+)/g)].map((m) => m[1]).sort();
     expect(exported).toEqual(["deviceOnlyModel", "hybridModel"]);
   });
+  it("App Check starts only in getCloudFirebase, and the device-only path never reaches it", () => {
+    const lazy = read(join(ROOT, "src/firebase/lazy.ts"));
+    const beforeCloud = lazy.slice(0, lazy.indexOf("export function getCloudFirebase"));
+    expect(beforeCloud).not.toMatch(/firebase\/app-check|\.\/appCheck/);
+    const importers = codeFiles("src", "page")
+      .filter((f) => /["']firebase\/app-check["']|\.\/appCheck["']/.test(read(f)))
+      .map((f) => relative(ROOT, f))
+      .sort();
+    expect(importers).toEqual([`src${sep}firebase${sep}appCheck.ts`, `src${sep}firebase${sep}lazy.ts`]);
+    for (const f of ["device.ts", "remoteConfig.ts"]) expect(read(join(ROOT, "src/firebase", f))).not.toMatch(/getCloudFirebase|activateAppCheck/);
+  });
+  it("the Remote Config SDK is imported only by remoteConfig.ts, and hybridModel is built only by the summary port", () => {
+    const rc = codeFiles("src", "page").filter((f) => /["']firebase\/remote-config["']/.test(read(f))).map((f) => relative(ROOT, f));
+    expect(rc).toEqual([`src${sep}firebase${sep}remoteConfig.ts`]);
+    const hybrid = codeFiles("src", "page").filter((f) => /hybridModel/.test(read(f))).map((f) => relative(ROOT, f)).sort();
+    expect(hybrid).toEqual([`src${sep}firebase${sep}models.ts`, `src${sep}firebase${sep}summarizer.ts`]);
+  });
+  it("the debug provider never loads the reCAPTCHA script", () => {
+    expect(read(join(ROOT, "src/firebase/appCheck.ts"))).not.toMatch(/new ReCaptchaV3Provider/);
+  });
 });

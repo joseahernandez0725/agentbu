@@ -183,6 +183,23 @@ class CaptureSubmitIn(ApiModel):
     sources: list[SourceLinkIn] = Field(default_factory=list, max_length=100)
 
 
+class ExtensionCaptureIn(ApiModel):
+    """Body of ``POST /api/extension/captures`` (the ``extension`` token's channel).
+
+    Like :class:`CaptureSubmitIn`, but there is no ``owner_override``: an unknown field is a 422
+    (never echoed), because only the manual channel may override a discard (hybrid-capture, Question 2).
+    ``source_type`` is fixed by the token's label, never by the client.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    content: str = Field(min_length=1)
+    source_url: str = Field(default="", max_length=2048)
+    source_title: str = Field(default="", max_length=300)
+    sources: list[SourceLinkIn] = Field(default_factory=list, max_length=100)
+    origin_app: str = Field(default="", max_length=100)
+
+
 class AddSourcesIn(ApiModel):
     """Body of ``POST /businesses/{id}/captures/{capture_id}/sources``."""
 

@@ -218,8 +218,8 @@ Date: 2026-11-14.
 ### Hybrid capture: real check results (owner, 14 Nov 2026)
 
 Environment: Chrome 157.0.8103.78, Ubuntu 26.04, 403 GB free on the profile drive, integrated graphics (Intel Iris Xe, no dedicated GPU),
-16 GB RAM. Flag `prompt-api-for-gemini-nano-multimodal-input` Enabled. (The raw JSON block was not attached to the message; these are the
-owner's reading of it.)
+16 GB RAM. Flag `prompt-api-for-gemini-nano-multimodal-input` Enabled. The raw results block arrived later (saved git-ignored in
+`skeleton/private-capture/.local/check-results-2026-11-15.json`); the numbers below are from it.
 
 - App Check with the debug token works against AI Logic. All four modes work.
 - **Network watch (section F): no request at all during on-device classification.** The core promise holds with the real SDK and model.
@@ -231,6 +231,17 @@ owner's reading of it.)
   catch that. Decisions: literal summary instructions (keep the text's own words, add nothing), and the original always shown beside the Note.
 - Portuguese: availability said `unavailable` but the call answered. The module does not rely on language errors; a model failure never counts
   as `business`.
+- **Real numbers (section A to F).** Device: 12 CPU cores, 16 GB RAM, Intel Iris Xe (integrated), browser storage quota 11 GB.
+  `LanguageModel.availability()` says `available` for text en/es and for text plus image, and `unavailable` when Portuguese is requested.
+  The four modes (same short text): `PREFER_ON_DEVICE` 15,409 ms (`on_device`), `ONLY_ON_DEVICE` 6,526 ms (`on_device`), `PREFER_IN_CLOUD`
+  1,246 ms (`in_cloud`), `ONLY_IN_CLOUD` 1,224 ms (`in_cloud`). Cloud model ids: `gemini-3.8-flash` failed with 500 "high demand" after 17,536 ms;
+  `gemini-3.5-flash-lite` 2,910 ms; the SDK default 5,482 ms. Enum on the device (`responseConstraint`): English business 2,890 ms, Spanish
+  business 2,188 ms, English personal 2,208 ms, German 2,145 ms (`business`), Portuguese 2,137 ms (answered `personal`, so the language
+  error is not relied on); every enum answer arrives as a JSON string (`"business"`), which confirms the parser. JSON object output on the
+  device 2,694 ms. The cloud-style `responseSchema` is ignored on the device (answer came back unconstrained, `business\n`, 1,675 ms).
+  Section F: one on-device classification, 1,885 ms, `on_device`, zero requests, no request carried the text. Over the whole session the
+  only non-cloud-mode request was one App Check debug-token exchange; the cloud modes (B, C) carry the text by design.
+  Correction: the owner's first message said 403 GB free; the browser's own storage quota figure is 11 GB.
 - **Not yet run, moved to the task 5 checkpoint:** the pass with the flag on Default, and section D (no model). Not blocking.
 - Spec changes: default model, Requirements 4.1, 5.7, 5.11, 6.1, design (prompt, progress, review), tasks 3.2, 6.1, 6.3, 6.7.
 
@@ -249,3 +260,47 @@ owner's reading of it.)
   `sessionStorage` stay empty, the ledger counts 1, and no request leaves the origin. Screenshots in `.local/screenshots-hybrid/`.
 - **Left for the checkpoint (owner's Chrome):** real model through the page (states, download, personal and business text, Network panel),
   the flag on Default, section D (no model), and whether the device answer arrives bare or as a JSON string.
+
+### Hybrid capture: task 5 checkpoint result and the App Check fix
+
+- **Checkpoint passed** in the owner's Chrome 157 (model available): business text Ready in a few seconds, "Checked by the model on this
+  computer"; personal text dropped with "Nothing was sent". Basic mode in a browser without the model: personal text dropped with no request and
+  empty storage; a business text with no extra terms asked the owner.
+- **Finding (owner's Network panel):** the first Check loaded Firebase and App Check, and App Check loaded reCAPTCHA from www.google.com
+  (`api.js`, `recaptcha__en.js`, an `anchor` document, a stylesheet). No request carried the text, but the screen says "It does not go online".
+  Cause, read in the installed SDK: `ReCaptchaV3Provider.initialize()` loads the script even in debug mode, and `initializeAppCheck` also
+  starts the debug token exchange. The AI service reads App Check when it is created, so App Check cannot simply be started later on the same service.
+- **Fix:** `getFirebase` now builds the app and the AI service with **no App Check** (the on-device model needs none; the SDK was not asked to
+  attest anything). `getCloudFirebase` creates a second app named `cloud`, activates App Check on it, and only then creates its AI service; it is
+  called only by a cloud summary. The debug provider is a no-op `CustomProvider` (in debug mode the SDK never asks it for a token), so no
+  reCAPTCHA script loads. The SDK can create an `ONLY_ON_DEVICE` model without App Check; no alternative was needed.
+- **Tests:** `appcheck-debug.test.ts` runs the real App Check SDK in jsdom (it reproduced the `www.google.com/recaptcha/api.js` script with the old
+  provider and passes with the new one); `no-network.property.test.ts` (H8, 100 runs) drives the real wiring over a faked SDK: no request, no DOM
+  element injected, no App Check module loaded or started, no `cloud` app; a mutation that routes the device path through the cloud service fails it.
+  In headless Chrome (port 5193, a stand-in `LanguageModel` injected, the **real** Firebase SDK and the owner's config) a full Check and
+  on-device summary made 4 same-origin module loads and no other request. The real model in the owner's Chrome is still to be confirmed by the
+  owner's Network panel.
+
+### Hybrid capture: tasks 6 and 7
+
+- **Summary (6):** `honesty.ts`, `trim.ts`, `prompt.ts`, `privacy/cloud.ts` (`cloudAllowed`, `chooseSummaryMode`), `firebase/remoteConfig.ts`,
+  `firebase/summarizer.ts`, `summary/summarize.ts`. Decisions: (1) the device model summarizes whenever it is `available`, whatever the cloud switch
+  says; the cloud (`hybridModel`, App Check, Remote Config) is used only when the device cannot, so nothing reaches the network for a device
+  summary; (2) with the switch off no Remote Config request is made at all; (3) the number check compares numbers **as written** (`1,200` is not
+  `1.200`, `200` is not `1,200`, `05` is not `5`), stricter than the server's digit-run check, because a summary has no reason to rewrite a number;
+  its fallback is the original, which is always safe; (4) Remote Config uses the default app, so it needs no App Check (if the owner enforces App
+  Check on Remote Config, move it to the `cloud` app); (5) there is no language rule: an answer in another language is the owner's to review.
+- **Send (7):** `send/payload.ts`, `send/client.ts`, `settings.ts`; the Minimal_Page has Settings (cloud switch, address, token as a password
+  field, never shown again), the review screen with the original beside the Note, and sent/discarded/error states. The screen trims the link field
+  at the click so the field shows what is sent.
+- **Backend:** `POST /api/extension/captures` (`ExtensionCaptureIn`, `extra="forbid"`, `extension` token, business from the token,
+  `source_type = extension`, shared capture rate budget, same result shape; a discard answers `override_available: false`). 14 tests in
+  `test_extension_capture.py`, registry entry `TOKEN_SCOPED`. Documented in the backend README.
+- **Properties:** H3, H4, H5, H6, H7 (plus H8) pass at 60 to 300 runs; each was shown to fail when the code is broken on purpose (honesty always
+  true, a third call, wrong source, token logged or put in the URL, note altered before sending, consent ignored).
+- **Playwright (fakes build on port 5192, 390 px):** review with the original read-only beside the Note, basic mode as a finished screen, the
+  cloud question, progress with Cancel, fallback for an invented number, send error keeping the edits, settings. Screenshots in
+  `.local/screenshots-task-6.7/`. Fakes load only with `vite --mode fakes` and `?fakes=`.
+- **Not done:** the live send against a backend on 8101 (no Nebius key in this shell and `.env` is not read). Everything else is covered by the
+  fake-Nebius route tests.
+- **Results:** private-capture 403 tests, backend 682 passed, web 78 passed.

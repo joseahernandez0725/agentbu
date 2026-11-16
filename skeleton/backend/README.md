@@ -75,7 +75,7 @@ limits what they can do:
 | Label | May call |
 |---|---|
 | `pwa` | every protected REST route (captures, add a source, generate, edit, approve, mark posted, reject, profile update) |
-| `extension` | the extension endpoints (added with the extension) |
+| `extension` | `POST /api/extension/captures` (private capture and, later, the browser extension) |
 | `mcp` | the MCP endpoint only |
 
 A missing, malformed, unknown or revoked token is `401` (always the same body), a token used outside its label is
@@ -104,6 +104,24 @@ Caveat that code cannot fix: on Cloud Run, Google's own request log records the 
 `/mcp/<token>`. That log lives in your Google Cloud project, not in this repository. The `mcp` token can only save
 captures for one business, is rate limited, and can be revoked alone, so a leak is contained. The fix, if it ever
 matters, is OAuth for the connector.
+
+## Extension capture route (hybrid-capture)
+
+`POST /api/extension/captures` takes a note from private capture (`skeleton/private-capture/`). No business in the path: the
+`extension` token decides it, and the token's label fixes `source_type = extension`. Body (JSON, unknown fields are `422`, so
+`owner_override` is refused):
+
+```
+{"content": "...", "source_url": "https://...", "source_title": "...", "sources": [], "origin_app": ""}
+```
+
+The answer has the same shape as the PWA route (`201` with the idea, or `200` with `discarded_count`; there is no owner override on
+this channel). Captures share the token's hourly capture budget.
+
+- **Issue a token** (run from `skeleton/backend/`; it is printed once, keep it out of the repository):
+  `python -m contentbu.token issue --business <uuid> --label extension`
+- **Allow the hosted page's origin** with the setting `CORS_ALLOWED_ORIGINS` (comma-separated origins, for example the page's
+  `https://<project>.web.app` address) in the service's environment. Empty means no cross-origin access.
 
 ## Manual check: Claude custom connector (capture spec)
 

@@ -1,5 +1,7 @@
 /** Test doubles for the private-capture module. Headless browsers have no on-device model, so tests use these. */
-import type { DeviceModelPort, StoragePort, UiPort } from "../../src/ports";
+import type {
+  ClockPort, DeviceModelPort, RemotePort, RemoteSettings, SendPayload, SendPort, SendResult, StoragePort, SummaryMode, SummaryModelPort, UiPort,
+} from "../../src/ports";
 import type { DeviceState } from "../../src/types";
 
 /** How the fake device model answers a classification. */
@@ -65,6 +67,8 @@ export interface NetCall { kind: string; url: string; body: string; headers: str
  */
 export class SpyNetwork {
   calls: NetCall[] = [];
+  /** What `fetch` answers. Return an Error to make the request fail like a network error. Default: 200 with `{}`. */
+  respond: ((call: NetCall) => Response | Error) | null = null;
   private restore: (() => void)[] = [];
 
   private static str(x: unknown): string {
@@ -77,8 +81,11 @@ export class SpyNetwork {
     const g = globalThis as Record<string, any>;
     const origFetch = g.fetch;
     g.fetch = async (input: any, init?: any) => {
-      this.calls.push({ kind: "fetch", url: String(input?.url ?? input), body: SpyNetwork.str(init?.body), headers: SpyNetwork.str(init?.headers) });
-      return new Response("{}", { status: 200 });
+      const call = { kind: "fetch", url: String(input?.url ?? input), body: SpyNetwork.str(init?.body), headers: SpyNetwork.str(init?.headers) };
+      this.calls.push(call);
+      const answer = this.respond?.(call) ?? new Response("{}", { status: 200 });
+      if (answer instanceof Error) throw answer;
+      return answer;
     };
     this.restore.push(() => { g.fetch = origFetch; });
 
@@ -141,3 +148,68 @@ export function windows(text: string, size = 12, max = 25): string[] {
 }
 
 export const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+/** How the fake summary model answers one attempt. `ranOn` defaults to the mode that was asked for. */
+export type SummaryScript =
+  | { kind: "answer"; text: string; ranOn?: "device" | "cloud" }
+  | { kind: "throw" }
+  | { kind: "hang" };
+export class FakeSummaryModel implements SummaryModelPort {
+  /** Every attempt: the mode asked for and the instruction. The turn (it holds the text) is kept only as its length. */
+  calls: { request: SummaryMode; instruction: string; turnLength: number }[] = [];
+  /** What each attempt answered (null when it threw or hung), so a test can tell which answer became the Note. */
+  answers: ({ text: string; ranOn: "device" | "cloud" } | null)[] = [];
+  /** Scripts in order; the last one repeats. */
+  constructor(public script: SummaryScript[] = [{ kind: "answer", text: "A short note." }]) {}
+  get cloudCalls(): number { return this.calls.filter((c) => c.request.mode === "cloud").length; }
+  async summarize(request: SummaryMode, turn: string, instruction: string) {
+    const step = this.script[Math.min(this.calls.length, this.script.length - 1)];
+    this.calls.push({ request, instruction, turnLength: turn.length });
+    if (step.kind === "throw") { this.answers.push(null); throw new Error("summary failed"); }
+    if (step.kind === "hang") { this.answers.push(null); return new Promise<{ text: string; ranOn: "device" | "cloud" }>(() => {}); }
+    const answer = { text: step.text, ranOn: step.ranOn ?? (request.mode === "device" ? "device" : "cloud") };
+    this.answers.push(answer);
+    return answer;
+  }
+}
+export class FakeRemote implements RemotePort {
+  loads = 0;
+  constructor(public settings: Partial<RemoteSettings> = { regionAllowed: true }) {}
+  async load(): Promise<RemoteSettings> {
+    this.loads += 1;
+    return { modelId: "gemini-test", instructions: "Remote instructions.", regionAllowed: false, ...this.settings };
+  }
+}
+/** A clock the test moves by hand. */
+export class ManualClock implements ClockPort {
+  private t = 0;
+  private next = 1;
+  private timers = new Map<number, { at: number; fn: () => void; every?: number }>();
+  now(): number { return this.t; }
+  setTimeout(fn: () => void, ms: number): number { const id = this.next++; this.timers.set(id, { at: this.t + ms, fn }); return id; }
+  setInterval(fn: () => void, ms: number): number { const id = this.next++; this.timers.set(id, { at: this.t + ms, fn, every: ms }); return id; }
+  clearTimeout(h: unknown): void { this.timers.delete(h as number); }
+  clearInterval(h: unknown): void { this.timers.delete(h as number); }
+  get pending(): number { return this.timers.size; }
+  advance(ms: number): void {
+    const end = this.t + ms;
+    for (;;) {
+      const due = [...this.timers.entries()].filter(([, v]) => v.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
+      if (!due) break;
+      const [id, timer] = due;
+      this.t = timer.at;
+      if (timer.every) timer.at += timer.every; else this.timers.delete(id);
+      timer.fn();
+    }
+    this.t = end;
+  }
+}
+/** Records the payloads it is given and answers with a script. Never holds a token. */
+export class FakeSend implements SendPort {
+  payloads: SendPayload[] = [];
+  constructor(public result: SendResult | (() => Promise<SendResult>) = { kind: "saved", title: "An idea" }) {}
+  async send(payload: SendPayload): Promise<SendResult> {
+    this.payloads.push(payload);
+    return typeof this.result === "function" ? this.result() : this.result;
+  }
+}

@@ -3,6 +3,9 @@
  * owner's edits are not lost. Text is always set with textContent, never as HTML.
  */
 import { CaptureFlow } from "../src/flow";
+import { readConsent, writeConsent } from "../src/privacy/cloud";
+import type { StoragePort } from "../src/ports";
+import { BACKEND_KEY, hasToken, isValidBackend, TOKEN_KEY } from "../src/settings";
 import type { Strings } from "../src/strings";
 import type { ModeReport } from "../src/types";
 
@@ -29,11 +32,17 @@ export interface ViewDeps {
   /** A plain sentence when the module has no Firebase setup, else null. */
   setupNote: string | null;
   copy?: (text: string) => Promise<void>;
+  /** Settings kept in this browser (cloud switch, backend address, token). Absent: no settings section. */
+  storage?: StoragePort;
+  /** The address used when the owner has not saved one. */
+  defaultBackend?: string;
 }
 
 export function modeLine(strings: Strings, report: ModeReport): string {
   const parts = [report.filter === "device-model" ? strings.modeDevice : strings.modeRules];
   if (report.ownerDecided) parts.push(strings.modeOwner);
+  if (report.summary === "device") parts.push(strings.summarizedDevice);
+  if (report.summary === "cloud") parts.push(strings.summarizedCloud);
   const line = parts.join(". ") + ".";
   return report.fellBack ? `${line} ${strings.modeFellBack}` : line;
 }
@@ -57,7 +66,7 @@ export function mountApp(root: HTMLElement, deps: ViewDeps): { text: HTMLTextAre
     {
       onsubmit: (e) => {
         e.preventDefault();
-        void flow.check(text.value);
+        void flow.check(text.value, link.value);
       },
     },
     h("label", { for: "text" }, t.pasteLabel),
@@ -67,15 +76,89 @@ export function mountApp(root: HTMLElement, deps: ViewDeps): { text: HTMLTextAre
     h("div", { class: "row" }, checkButton),
   );
 
+  const settings = deps.storage ? buildSettings(deps.storage) : null;
   root.replaceChildren(
     h("header", {}, h("h1", {}, t.title), h("p", { class: "tagline" }, t.tagline)),
     h("section", { "aria-label": "Status" }, status, download),
     form,
     result,
     ledger,
+    ...(settings ? [settings.node] : []),
     h("footer", {}, h("p", { class: "muted" }, t.about)),
   );
 
+  function buildSettings(storage: StoragePort) {
+    const cloud = h("input", { id: "cloud-switch", type: "checkbox" });
+    cloud.checked = readConsent(storage) === "on";
+    cloud.addEventListener("change", () => writeConsent(storage, cloud.checked));
+    const cloudNote = h("p", { class: "muted", id: "cloud-note" });
+    const backend = h("input", { id: "backend", type: "url", autocomplete: "off", inputmode: "url" });
+    backend.value = storage.get(BACKEND_KEY) ?? deps.defaultBackend ?? "";
+    const token = h("input", { id: "token", type: "password", autocomplete: "off", spellcheck: "false" });
+    const tokenState = h("p", { class: "muted", id: "token-state" });
+    const feedback = h("p", { class: "muted", role: "status", id: "settings-feedback" });
+    const showToken = () => { tokenState.textContent = hasToken(storage) ? t.tokenSaved : ""; };
+    showToken();
+    const node = h(
+      "details",
+      { id: "settings" },
+      h("summary", {}, t.settingsTitle),
+      h("div", { class: "state" },
+        h("label", { class: "check", for: "cloud-switch" }, cloud, " ", t.cloudSwitch),
+        h("p", { class: "muted" }, t.cloudSwitchHelp),
+        cloudNote,
+        h("label", { for: "backend" }, t.backendLabel),
+        backend,
+        h("label", { for: "token" }, t.tokenLabel),
+        token,
+        h("p", { class: "muted" }, t.tokenNote),
+        tokenState,
+        h("div", { class: "row" },
+          h("button", { type: "button", onclick: () => {
+            const address = backend.value.trim();
+            if (address && !isValidBackend(address)) { feedback.textContent = t.backendInvalid; return; }
+            if (address) storage.set(BACKEND_KEY, address.replace(/\/+$/, "")); else storage.remove(BACKEND_KEY);
+            if (token.value.trim()) storage.set(TOKEN_KEY, token.value.trim());
+            token.value = ""; // never shown again
+            showToken();
+            feedback.textContent = t.settingsSaved;
+          } }, t.settingsSave),
+          h("button", { type: "button", class: "secondary", onclick: () => {
+            storage.remove(BACKEND_KEY); storage.remove(TOKEN_KEY);
+            backend.value = deps.defaultBackend ?? ""; token.value = "";
+            showToken();
+            feedback.textContent = t.settingsCleared;
+          } }, t.settingsClear),
+        ),
+        feedback,
+      ),
+    );
+    return {
+      node,
+      refresh() {
+        const blocked = flow.regionBlocked;
+        cloud.disabled = blocked;
+        cloudNote.textContent = blocked ? t.cloudUnavailable : "";
+        cloud.checked = readConsent(storage) === "on";
+      },
+    };
+  }
+  let elapsedEl: HTMLElement | null = null;
+  let summaryLineEl: HTMLElement | null = null;
+  const summaryLine = () =>
+    flow.summaryMode === "device" ? t.summarizingDevice : flow.summaryMode === "cloud" ? t.summarizingCloud : t.summarizingWaiting;
+  function reviewFields(sending: boolean) {
+    const draft = flow.draft();
+    const note = h("textarea", { id: "note", rows: "6", autocomplete: "off" });
+    note.value = draft.note;
+    note.disabled = sending;
+    const reviewLink = h("input", { id: "review-link", type: "url", autocomplete: "off", inputmode: "url" });
+    reviewLink.value = draft.link;
+    reviewLink.disabled = sending;
+    const original = h("textarea", { id: "original", rows: "5", readOnly: true, "aria-label": t.originalLabel });
+    original.value = flow.originalText();
+    return { note, reviewLink, original };
+  }
   function startOver() {
     flow.reset();
     text.value = "";
@@ -138,16 +221,92 @@ export function mountApp(root: HTMLElement, deps: ViewDeps): { text: HTMLTextAre
     const mode = report ? h("p", { class: "mode" }, modeLine(t, report)) : false;
     switch (state.kind) {
       case "idle":
-      case "summarizing":
-      case "review":
-      case "sending":
-      case "sent":
+        elapsedEl = null;
+        summaryLineEl = null;
         result.replaceChildren();
+        break;
+      case "summarizing": {
+        elapsedEl = null;
+        summaryLineEl = null;
+        if (state.asking) {
+          result.replaceChildren(
+            h("div", { class: "state", role: "group", "aria-labelledby": "consent-title" },
+              h("h2", { id: "consent-title" }, t.consentTitle),
+              h("p", {}, t.consentWhat),
+              h("p", {}, t.consentTo),
+              h("p", { class: "muted" }, t.consentTerms),
+              h("p", { class: "muted" }, t.consentRegion),
+              h("p", { class: "muted" }, t.consentChange),
+              h("div", { class: "row choices" },
+                h("button", { type: "button", onclick: () => flow.answerConsent(true) }, t.consentAllow),
+                h("button", { type: "button", class: "secondary", onclick: () => flow.answerConsent(false) }, t.consentDecline),
+              ),
+            ),
+          );
+          break;
+        }
+        summaryLineEl = h("p", { role: "status" }, summaryLine());
+        elapsedEl = h("span", { class: "muted" }, t.summaryElapsed(flow.summaryElapsed));
+        result.replaceChildren(
+          h("div", { class: "state" }, summaryLineEl, elapsedEl, mode,
+            h("div", { class: "row" }, h("button", { type: "button", class: "secondary", onclick: () => flow.cancelSummary() }, t.cancelSummary)),
+          ),
+        );
+        break;
+      }
+      case "review":
+      case "sending": {
+        elapsedEl = null;
+        summaryLineEl = null;
+        const sending = state.kind === "sending";
+        const { note, reviewLink, original } = reviewFields(sending);
+        const feedback = h("span", { class: "muted", role: "status" });
+        const review = state.kind === "review" ? state : null;
+        const source = review?.source ?? report?.summary ?? "original";
+        result.replaceChildren(
+          h("div", { class: "state" },
+            h("h2", {}, t.reviewTitle),
+            h("p", { class: "muted" }, t.reviewHelp),
+            mode,
+            source === "original" && review ? h("p", {}, t.noteIsOriginal(review.reason ?? "model-error")) : false,
+            h("label", { for: "note" }, t.noteLabel),
+            note,
+            h("label", { for: "review-link" }, t.linkLabel),
+            reviewLink,
+            h("details", { open: true }, h("summary", {}, t.originalLabel), original),
+            review?.sendError ? h("p", { class: "problem", role: "alert" }, t.sendError(review.sendError)) : false,
+            h("div", { class: "row" },
+              h("button", { type: "button", id: "send", disabled: sending, onclick: () => {
+                reviewLink.value = reviewLink.value.trim(); // what is sent is what is shown, so the field shows it too
+                void flow.send(note.value, reviewLink.value);
+              } }, sending ? t.sending : t.send),
+              h("button", { type: "button", class: "secondary", disabled: sending, onclick: () => {
+                copy(note.value).then(() => { feedback.textContent = t.copied; }, () => { feedback.textContent = t.copyFailed; });
+              } }, t.copyNote),
+              h("button", { type: "button", class: "secondary", disabled: sending, onclick: startOver }, t.startOver),
+              feedback,
+            ),
+          ),
+        );
+        break;
+      }
+      case "sent":
+        elapsedEl = null;
+        summaryLineEl = null;
+        text.value = "";
+        link.value = "";
+        result.replaceChildren(
+          h("div", { class: "state", role: "status" },
+            h("p", {}, h("strong", {}, state.outcome === "saved" ? t.sentTitle(state.title) : t.sentDiscarded)),
+            h("div", { class: "row" }, h("button", { type: "button", onclick: startOver }, t.startOver)),
+          ),
+        );
         break;
       case "filtering":
         result.replaceChildren(h("p", { class: "state", role: "status" }, t.checking));
         break;
       case "personal":
+        link.value = ""; // the link of a text judged personal goes with it
         result.replaceChildren(
           h(
             "div",
@@ -230,6 +389,9 @@ export function mountApp(root: HTMLElement, deps: ViewDeps): { text: HTMLTextAre
   function render() {
     renderStatus();
     renderLedger();
+    if (elapsedEl) elapsedEl.textContent = t.summaryElapsed(flow.summaryElapsed);
+    if (summaryLineEl) summaryLineEl.textContent = summaryLine();
+    settings?.refresh();
     const key = JSON.stringify(flow.state);
     if (key !== lastKey) {
       lastKey = key;

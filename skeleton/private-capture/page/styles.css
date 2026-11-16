@@ -34,3 +34,9 @@ progress { width: 100%; height: 0.9rem; }
 .ledger li { display: flex; justify-content: space-between; background: var(--surface); border-radius: 0.5rem; padding: 0.5rem 0.75rem; }
 #ledger { margin-top: 1.5rem; }
 footer { margin-top: 2rem; }
+.problem { color: #ffb4a8; margin: 0.5rem 0; }
+label.check { display: flex; gap: 0.5rem; align-items: center; margin: 0.5rem 0; }
+label.check input { width: auto; }
+details { margin: 1rem 0; }
+summary { cursor: pointer; padding: 0.5rem 0; }
+#original { opacity: 0.85; }

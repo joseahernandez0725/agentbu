@@ -27,4 +27,6 @@ export interface ModeReport {
   ownerDecided: boolean;
   /** The model was tried and failed, so the simple rules were used. */
   fellBack: boolean;
+  /** Where the Note came from. Present once a summary step has run. */
+  summary?: SummarySource;
 }

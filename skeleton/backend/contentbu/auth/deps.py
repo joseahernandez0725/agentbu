@@ -100,11 +100,16 @@ def rate_limit(kind: str, auth: AuthDependency) -> Callable[..., Awaitable[None]
 PWA_AUTH = require_business_token("pwa")
 PWA_CAPTURE_LIMIT = rate_limit("capture", PWA_AUTH)
 PWA_GENERATION_LIMIT = rate_limit("generation", PWA_AUTH)
+# The extension channel (hybrid-capture): the token alone decides the business; captures share the "capture" budget.
+EXTENSION_AUTH = require_token("extension")
+EXTENSION_CAPTURE_LIMIT = rate_limit("capture", EXTENSION_AUTH)
 
 
 __all__ = [
     "AuthContext",
     "AuthDependency",
+    "EXTENSION_AUTH",
+    "EXTENSION_CAPTURE_LIMIT",
     "PWA_AUTH",
     "PWA_CAPTURE_LIMIT",
     "PWA_GENERATION_LIMIT",

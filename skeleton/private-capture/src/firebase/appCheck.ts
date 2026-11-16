@@ -1,10 +1,15 @@
 import type { FirebaseApp } from "firebase/app";
 import type { PrivateCaptureConfig } from "../config";
 import { assertAppCheckAllowed, ConfigError } from "./appCheckGuard";
-
 /**
- * Activate App Check before any other Firebase service is used. The debug provider is for localhost only: the SDK prints a
- * debug token in the developer console, which the owner registers in the Firebase console. The module never reads, stores or logs it.
+ * Activate App Check on an app. Called only by `getCloudFirebase`, right before the first cloud call (a cloud summary), never for
+ * an on-device operation: initializing App Check makes network requests (the debug token exchange, and with the reCAPTCHA provider
+ * a script from google.com).
+ *
+ * The debug provider is for localhost only. In debug mode the SDK never asks the provider for a token (it exchanges the debug token
+ * instead), so the provider is a `CustomProvider` that does nothing: `ReCaptchaV3Provider` would load the reCAPTCHA script at
+ * initialization even in debug mode (seen in the owner's Network panel), and the debug path has no use for it.
+ * The SDK prints the debug token in the developer console for the owner to register. The module never reads, stores or logs it.
  * The reCAPTCHA v3 branch is added with the hosting task.
  */
 export async function activateAppCheck(
@@ -15,10 +20,13 @@ export async function activateAppCheck(
   assertAppCheckAllowed(appCheck.provider, hostname, appCheck.siteKey);
   if (appCheck.provider !== "debug") throw new ConfigError("reCAPTCHA is not set up in this build yet.");
   (globalThis as { FIREBASE_APPCHECK_DEBUG_TOKEN?: boolean | string }).FIREBASE_APPCHECK_DEBUG_TOKEN = true;
-  const { initializeAppCheck, ReCaptchaV3Provider } = await import("firebase/app-check");
+  const { initializeAppCheck, CustomProvider } = await import("firebase/app-check");
   initializeAppCheck(app, {
-    // With the debug flag set, the SDK uses the debug exchange; the site key is not used.
-    provider: new ReCaptchaV3Provider(appCheck.siteKey || "debug-placeholder"),
+    provider: new CustomProvider({
+      getToken: async () => {
+        throw new ConfigError("The debug provider does not issue tokens itself.");
+      },
+    }),
     isTokenAutoRefreshEnabled: true,
   });
 }

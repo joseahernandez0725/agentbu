@@ -35,7 +35,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from contentbu.api.deps import ComponentFactory, nebius_component_factory
-from contentbu.api.routes import PhotoTooLargeError, router
+from contentbu.api.routes import PhotoTooLargeError, extension_router, router
 from contentbu.api.uploads import MULTIPART_OVERHEAD, TOO_LARGE_BODY, UploadLimit
 from contentbu.media.images import InvalidPhotoError
 from contentbu.media.store import check_photo_store
@@ -115,6 +115,7 @@ def create_app(
     app.state.apps_dir = apps_dir
     app.state.limits = limits
     app.include_router(router)
+    app.include_router(extension_router)
     # Authenticates /mcp before any MCP parsing (innermost of the middlewares).
     app.add_middleware(McpGateway, mcp_asgi=mcp_asgi, fastapi_app=app)
 
