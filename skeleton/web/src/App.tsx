@@ -1,5 +1,7 @@
 import { Navigate, NavLink, Route, Routes, useLocation } from "react-router";
 import { useAppSetup } from "./AppSetup";
+import { useBusinesses } from "./BusinessProvider";
+import { BusinessSwitcher } from "./components/BusinessSwitcher";
 import { useT } from "./i18n";
 import { IdeaBoard } from "./screens/IdeaBoard";
 import { PhotoCapture } from "./screens/PhotoCapture";
@@ -18,12 +20,19 @@ export function App() {
   const { capture_inputs: inputs } = useAppSetup();
   const { pathname } = useLocation();
   const t = useT();
+  const { viewOnly } = useBusinesses();
   return (
     <div className="app">
-      <header>
+      <header className="app-header">
         <h1>ContentBu</h1>
+        <BusinessSwitcher />
       </header>
       <main>
+        {viewOnly && (
+          <p className="notice" role="note">
+            {t.businesses.viewOnlyNotice}
+          </p>
+        )}
         <Routes>
           <Route path="/" element={<CaptureHome />} />
           {inputs.includes("photo") && <Route path="/capture/photo" element={<PhotoCapture />} />}

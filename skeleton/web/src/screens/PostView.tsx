@@ -4,11 +4,13 @@ import { useLocation, useParams } from "react-router";
 import { useApi } from "../api/ApiContext";
 import { photoSrc } from "../api/client";
 import type { Capture, Claim, ContentPost, DroppedClaim } from "../api/types";
+import { PostedInfo, PublishPanel } from "../components/PublishPanel";
 import { Empty, ErrorState, Loading } from "../components/States";
 import { describeFailedChecks } from "../failedChecks";
 import { formatDate, photoAbout, snippet } from "../format";
 import { capitalize, languageName, useLocale, useT, type Locale, type Strings } from "../i18n";
 import { composeCaption, numbersDiffer } from "../numbers";
+import { publishOffer } from "../publish";
 import { linkText, safeHttpUrl } from "../safeUrl";
 
 /**
@@ -160,7 +162,6 @@ function PostBody({ post, dropped }: { post: ContentPost; dropped: DroppedClaim[
     setEditing(language);
   };
   const approve = useMutation({ mutationFn: () => api.approvePost(post.id), onSuccess: update });
-  const markPosted = useMutation({ mutationFn: () => api.markPosted(post.id), onSuccess: update });
 
   return (
     <>
@@ -168,6 +169,7 @@ function PostBody({ post, dropped }: { post: ContentPost; dropped: DroppedClaim[
         <span className={`badge status-${post.status}`}>{t.post.status[post.status] ?? post.status}</span>{" "}
         <span className="muted">{post.network}</span>
       </p>
+      {post.status === "posted" && <PostedInfo post={post} />}
 
       {post.photo_url && (
         <figure className="post-photo">
@@ -299,16 +301,16 @@ function PostBody({ post, dropped }: { post: ContentPost; dropped: DroppedClaim[
             {t.post.approve}
           </button>
         )}
-        {post.status === "approved" && (
-          <button type="button" disabled={markPosted.isPending} onClick={() => markPosted.mutate()}>
-            {t.post.markPosted}
-          </button>
-        )}
       </div>
       {approve.isError && <ErrorState error={approve.error} />}
-      {markPosted.isError && (
-        <ErrorState error={markPosted.error} onRetry={() => markPosted.mutate()} />
-      )}
+      {post.status === "approved" &&
+        (publishOffer(post) ? (
+          <PublishPanel post={post} onPosted={update} />
+        ) : (
+          <p className="notice" role="note">
+            {t.publish.blocked}
+          </p>
+        ))}
     </>
   );
 }

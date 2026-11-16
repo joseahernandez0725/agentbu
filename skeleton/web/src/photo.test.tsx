@@ -40,6 +40,7 @@ const NOW = "2026-11-10T12:00:00Z";
 const UUID = "11111111-1111-4111-8111-111111111111";
 
 const PHOTO_SETUP: AppSetup = {
+  business_name: "Test Co",
   industry: "construction",
   capture_inputs: ["photo", "text"],
   languages: ["en", "es"],
@@ -48,8 +49,8 @@ const PHOTO_SETUP: AppSetup = {
   networks: [],
 };
 const NETWORKS: Network[] = [
-  { slug: "instagram", display_name: "Instagram", max_length: 2200 },
-  { slug: "facebook", display_name: "Facebook", max_length: 63206 },
+  { slug: "instagram", display_name: "Instagram", max_length: 2200, open_url: "https://www.instagram.com/", text_param: "", post_domains: ["instagram.com"] },
+  { slug: "facebook", display_name: "Facebook", max_length: 63206, open_url: "https://www.facebook.com/", text_param: "", post_domains: ["facebook.com"] },
 ];
 
 function renderWith(api: Partial<Api>, ui: ReactNode, path = "/", setup: AppSetup = TEXT_ONLY_SETUP) {
@@ -94,6 +95,7 @@ function post(over: Partial<ContentPost> = {}): ContentPost {
     idea_id: "33333333-3333-4333-8333-333333333333",
     post_text: "Replace it early.",
     texts: { en: "Replace it early.", es: "Cámbielo a tiempo." },
+    caption: "Replace it early.\n\nCámbielo a tiempo.",
     network: "instagram",
     status: "draft",
     deterministic_compliant: true,
@@ -112,6 +114,7 @@ function renderPost(p: ContentPost, extra: Partial<Api> = {}) {
     getPost: vi.fn().mockResolvedValue(p),
     listCaptures: vi.fn().mockResolvedValue([]),
     listNetworks: vi.fn().mockResolvedValue(NETWORKS),
+      listPosts: vi.fn().mockResolvedValue([]),
     ...extra,
   };
   renderWith(
@@ -301,6 +304,7 @@ describe("languages of a post", () => {
     const api: Partial<Api> = {
       listIdeas: vi.fn().mockResolvedValue([photoIdea]),
       listNetworks: vi.fn().mockResolvedValue(NETWORKS),
+      listPosts: vi.fn().mockResolvedValue([]),
       generatePost: generate,
     };
     renderWith(

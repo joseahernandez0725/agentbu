@@ -3,9 +3,10 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useApi } from "../api/ApiContext";
 import { photoSrc } from "../api/client";
-import type { Idea, Network } from "../api/types";
+import type { ContentPost, Idea, Network } from "../api/types";
 import { useAppSetup } from "../AppSetup";
 import { initialLanguages, LanguageChoice } from "../components/LanguageChoice";
+import { PostedInfo } from "../components/PublishPanel";
 import { Empty, ErrorState, Loading } from "../components/States";
 import { useLocale, useT } from "../i18n";
 import { snippet } from "../format";
@@ -96,6 +97,36 @@ function IdeaCard({ idea, networks }: { idea: Idea; networks: Network[] | undefi
   );
 }
 
+/** The latest posts the owner marked as posted: network, the start of the Caption, the date and the link. */
+function PostedList({ networks }: { networks: Network[] | undefined }) {
+  const api = useApi();
+  const t = useT();
+  const posted = useQuery({ queryKey: ["posts", "posted"], queryFn: () => api.listPosts("posted") });
+  if (posted.isPending) return <Loading label={t.publish.loadingPosted} />;
+  if (posted.isError) return <ErrorState error={posted.error} onRetry={() => void posted.refetch()} />;
+  const latest = [...posted.data]
+    .sort((a: ContentPost, b: ContentPost) => (b.posted_at ?? b.updated_at).localeCompare(a.posted_at ?? a.updated_at))
+    .slice(0, 10);
+  if (latest.length === 0) return null;
+  return (
+    <section aria-labelledby="posted-title">
+      <h3 id="posted-title">{t.publish.boardTitle}</h3>
+      <ul className="list">
+        {latest.map((post) => (
+          <li key={post.id} className="card">
+            <p>
+              <span className="badge status-posted">{networks?.find((n) => n.slug === post.network)?.display_name ?? post.network}</span>
+            </p>
+            <p className="idea-summary">{snippet(post.caption, 100)}</p>
+            <PostedInfo post={post} />
+            <Link to={`/posts/${post.id}`}>{t.publish.openPost}</Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function IdeaBoard() {
   const api = useApi();
   const t = useT();
@@ -126,6 +157,7 @@ export function IdeaBoard() {
           ))}
         </ul>
       )}
+      <PostedList networks={networks.data} />
     </section>
   );
 }

@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { useApi } from "./api/ApiContext";
 import type { AppSetup } from "./api/types";
+import { useBusinesses } from "./BusinessProvider";
 import { ErrorState, Loading } from "./components/States";
 import { LocaleProvider, readStoredLocale, tableFor } from "./i18n";
 
@@ -10,6 +11,7 @@ import { LocaleProvider, readStoredLocale, tableFor } from "./i18n";
  * screens render the same in tests and for a text-only industry.
  */
 export const TEXT_ONLY_SETUP: AppSetup = {
+  business_name: "",
   industry: "",
   capture_inputs: ["text"],
   languages: ["en"],
@@ -28,6 +30,12 @@ export function AppSetupProvider({ children }: { children: ReactNode }) {
   // Before the setup arrives the business language is unknown: use the device's choice, else English.
   const t = tableFor(readStoredLocale() ?? "en");
   const setup = useQuery({ queryKey: APP_SETUP_KEY, queryFn: () => api.getAppSetup() });
+  // The device remembers the name, so the switcher can list this business and a migrated token's entry gets one.
+  const { currentId, noteName } = useBusinesses();
+  const loadedName = setup.data?.business_name;
+  useEffect(() => {
+    if (currentId !== null && loadedName) noteName(currentId, loadedName);
+  }, [currentId, loadedName, noteName]);
   if (setup.isPending) return <Loading label={t.app.loadingSetup} />;
   if (setup.isError) return <ErrorState error={setup.error} onRetry={() => void setup.refetch()} />;
   return (

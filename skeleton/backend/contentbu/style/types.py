@@ -6,9 +6,11 @@ types only; concrete checks, packs and the loader live elsewhere.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
+from urllib.parse import urlsplit
 
 from jinja2 import StrictUndefined
 from jinja2.sandbox import SandboxedEnvironment
@@ -30,11 +32,37 @@ class PromptTemplate:
         return self._template.render(**context)
 
 
+_PARAM_RE = re.compile(r"[A-Za-z0-9_]+")
+_DOMAIN_RE = re.compile(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+")
+
+
 @dataclass(frozen=True)
 class Network:
+    """A network of a pack: its limit and, for publishing, where the owner posts.
+
+    ``open_url`` is where the owner posts (https only; empty: no link). ``text_param`` is the query parameter that carries
+    prefilled text, or empty when the network documents none. ``post_domains`` are the host names a public post link may be on.
+    """
+
     slug: str
     max_length: int
     display_name: str
+    open_url: str = ""
+    text_param: str = ""
+    post_domains: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.open_url:
+            parts = urlsplit(self.open_url)
+            if parts.scheme != "https" or not parts.hostname:
+                raise ValueError(f"network {self.slug!r}: open_url must be an https URL")
+        if self.text_param and not self.open_url:
+            raise ValueError(f"network {self.slug!r}: text_param needs an open_url")
+        if self.text_param and not _PARAM_RE.fullmatch(self.text_param):
+            raise ValueError(f"network {self.slug!r}: text_param must be a plain parameter name")
+        for domain in self.post_domains:
+            if not _DOMAIN_RE.fullmatch(domain):
+                raise ValueError(f"network {self.slug!r}: post_domains must be lower-case host names")
 
 
 @dataclass(frozen=True)

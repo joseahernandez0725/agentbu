@@ -8,6 +8,7 @@ example a small rate limit), so no test needs the real environment.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from uuid import UUID
 from typing import TYPE_CHECKING
 
 from contentbu.origin import DEFAULT_MAX_CONTENT_CHARS, DEFAULT_MAX_SOURCES
@@ -32,6 +33,8 @@ class AppLimits:
     # Public host names the MCP endpoint answers to. Empty: localhost only. "*": no host
     # check (for a throwaway quick tunnel; the secret path still authenticates).
     mcp_allowed_hosts: tuple[str, ...] = ()
+    # Businesses listed by ``GET /api/demo-businesses`` (publishing spec). Empty: nothing is listed.
+    public_demo_business_ids: tuple[UUID, ...] = ()
     # Photos.
     photo_store: str = "db"
     photo_max_bytes: int = 10_485_760
@@ -54,6 +57,7 @@ class AppLimits:
             max_sources=settings.CAPTURE_MAX_SOURCES,
             cors_allowed_origins=split_csv(settings.CORS_ALLOWED_ORIGINS),
             mcp_allowed_hosts=split_csv(settings.MCP_ALLOWED_HOSTS),
+            public_demo_business_ids=tuple(UUID(v) for v in split_csv(settings.PUBLIC_DEMO_BUSINESS_IDS)),
             photo_store=settings.PHOTO_STORE,
             photo_max_bytes=settings.PHOTO_MAX_BYTES,
             photo_max_pixels=settings.PHOTO_MAX_PIXELS,

@@ -31,6 +31,8 @@ CAPTURE_MAX_CONTENT_CHARS         no  ``20000``. Longest capture content accepte
 CAPTURE_MAX_SOURCES               no  ``10``. Most source links per capture (REST and MCP).
 CORS_ALLOWED_ORIGINS              no  Comma-separated origins allowed cross-origin (the extension
                                       ``chrome-extension://<id>`` and PWA origins). Empty: none.
+PUBLIC_DEMO_BUSINESS_IDS          no  Comma-separated business ids (UUIDs) listed by ``GET /api/demo-businesses`` so a visitor can pick them
+                                      in the PWA's switcher. Empty (default): nothing is listed.
 MCP_ALLOWED_HOSTS                 no  Comma-separated public host names of the MCP endpoint. Empty:
                                       localhost only. ``*`` disables the host check (quick tunnel only).
 PHOTO_STORE                       no  ``db``. Where photo bytes live: the ``capture_photos`` table (Cloud Run has no
@@ -54,8 +56,9 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from uuid import UUID
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # contentbu/config.py -> contentbu/ -> skeleton/backend/
@@ -113,6 +116,11 @@ class DatabaseTestSettings(BaseSettings):
 class Settings(DatabaseTestSettings):
     """ContentBu settings. See the module docstring for all variables and defaults."""
 
+    # A rejected value is never printed: settings can hold secrets, and a startup error goes to the logs.
+    model_config = SettingsConfigDict(
+        env_file=ENV_FILE, env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True
+    )
+
     DATABASE_URL: str
     NEBIUS_API_KEY: str
     NEBIUS_BASE_URL: str = "https://api.tokenfactory.nebius.com/v1/"
@@ -136,11 +144,25 @@ class Settings(DatabaseTestSettings):
     CAPTURE_MAX_SOURCES: int = Field(default=10, ge=1)
     CORS_ALLOWED_ORIGINS: str = ""
     MCP_ALLOWED_HOSTS: str = ""
+    # Publishing: the businesses a visitor may pick without a token (read only).
+    PUBLIC_DEMO_BUSINESS_IDS: str = ""
     # Photos.
     PHOTO_STORE: Literal["db"] = "db"
     PHOTO_MAX_BYTES: int = Field(default=10_485_760, ge=1)
     PHOTO_MAX_PIXELS: int = Field(default=40_000_000, ge=1)
     PHOTO_NOTE_MAX_CHARS: int = Field(default=2000, ge=1)
+
+    @field_validator("PUBLIC_DEMO_BUSINESS_IDS")
+    @classmethod
+    def _demo_ids_are_uuids(cls, value: str) -> str:
+        for part in value.split(","):
+            if part.strip():
+                try:
+                    UUID(part.strip())
+                except ValueError:
+                    # Names the setting, never the value.
+                    raise ValueError("PUBLIC_DEMO_BUSINESS_IDS holds an entry that is not a business id") from None
+        return value
 
     @model_validator(mode="after")
     def _review_defaults_to_fast(self) -> Settings:

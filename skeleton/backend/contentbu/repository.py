@@ -677,9 +677,18 @@ class MemoryRepository:
         return await self._get_post(business_id, post_id)
 
     async def transition_post_status(
-        self, business_id: UUID, post_id: UUID, from_status: str, to_status: str
+        self,
+        business_id: UUID,
+        post_id: UUID,
+        from_status: str,
+        to_status: str,
+        extra: dict[str, object] | None = None,
     ) -> ContentPost:
-        """Atomically move a post ``from_status -> to_status`` (see ideas)."""
+        """Atomically move a post ``from_status -> to_status`` (see ideas).
+
+        ``extra`` holds columns written in the same conditional UPDATE (``posted_at``, ``posted_url``), so the status never
+        changes without them and two callers cannot both win.
+        """
         if from_status not in POST_STATUSES or to_status not in POST_STATUSES:
             raise ValueError(f"invalid post status: {from_status!r} -> {to_status!r}")
         try:
@@ -690,7 +699,7 @@ class MemoryRepository:
                     ContentPost.business_id == business_id,
                     ContentPost.status == from_status,
                 )
-                .values(status=to_status)
+                .values(status=to_status, **(extra or {}))
                 .returning(ContentPost.id)
             )
             await self._session.commit()

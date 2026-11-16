@@ -1,11 +1,13 @@
 import { API_BASE_URL, BUSINESS_ID } from "../config";
-import { getToken } from "../auth";
+import { loadDevice, tokenFor } from "../devices";
 import type { Strings } from "../i18n";
 import type {
   AppSetup,
+  BusinessInfo,
   Capture,
   CaptureSubmitResult,
   ContentPost,
+  DemoBusiness,
   GeneratedPost,
   Idea,
   Network,
@@ -91,11 +93,14 @@ export function describeError(t: Strings, error: unknown): string {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+/**
+ * One request. `token` is the token the caller chose for the business in `path`; it goes on writes only, and reads stay open and
+ * never carry it. The one read that carries a token is `GET /me`, which passes it in `headers` itself.
+ */
+async function request<T>(path: string, init?: RequestInit, token = ""): Promise<T> {
   let res: Response;
-  // The token goes on writes only; reads stay open and never carry it.
   const method = (init?.method ?? "GET").toUpperCase();
-  const token = method === "GET" ? "" : getToken();
+  if (method === "GET") token = "";
   try {
     // A FormData body gets its multipart Content-Type (with the boundary) from the browser: never set it here.
     const json = !(init?.body instanceof FormData);
@@ -124,16 +129,19 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
-function post<T>(path: string, body?: unknown): Promise<T> {
-  return request<T>(path, {
-    method: "POST",
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-}
+/** The token this device holds for a business ("" when none). */
+const deviceToken = (businessId: string): string => tokenFor(loadDevice(BUSINESS_ID), businessId);
 
-/** API calls for one business. The id is a parameter so tests can use any value. */
-export function createApi(businessId: string = BUSINESS_ID) {
+/**
+ * API calls for one business. The id is a parameter so tests can use any value. Every write carries the token of THIS business
+ * (`tokenOf(businessId)`) or none: the client has no other source of a token, so it cannot send one business's token to another's
+ * routes (publishing spec, property P3).
+ */
+export function createApi(businessId: string = BUSINESS_ID, tokenOf: (businessId: string) => string = deviceToken) {
   const base = `/businesses/${encodeURIComponent(businessId)}`;
+  const write = <T>(path: string, init: RequestInit) => request<T>(path, init, tokenOf(businessId));
+  const post = <T>(path: string, body?: unknown) =>
+    write<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
   return {
     submitCapture: (content: string, ownerOverride = false, origin?: { source_url: string; source_title: string }) =>
       post<CaptureSubmitResult>(`${base}/captures`, {
@@ -147,12 +155,23 @@ export function createApi(businessId: string = BUSINESS_ID) {
       form.append("photo", photo, "photo.jpg");
       form.append("note", note);
       form.append("owner_override", ownerOverride ? "true" : "false");
-      return request<CaptureSubmitResult>(`${base}/captures/photo`, { method: "POST", body: form });
+      return write<CaptureSubmitResult>(`${base}/captures/photo`, { method: "POST", body: form });
+    },
+    /** The post's photo as a file, ready for `navigator.share` (fetched before the tap, never inside it). */
+    getPhotoFile: async (photoUrl: string): Promise<File> => {
+      let res: Response;
+      try {
+        res = await fetch(photoSrc(photoUrl));
+      } catch {
+        throw new ApiError(0, "network");
+      }
+      if (!res.ok) throw new ApiError(res.status, codeFromStatus(res.status));
+      return new File([await res.blob()], "photo.jpg", { type: "image/jpeg" });
     },
     getAppSetup: () => request<AppSetup>(`${base}/app`),
     getProfile: () => request<Profile>(`${base}/profile`),
     updateProfile: (profile: Profile) =>
-      request<Profile>(`${base}/profile`, { method: "PUT", body: JSON.stringify(profile) }),
+      write<Profile>(`${base}/profile`, { method: "PUT", body: JSON.stringify(profile) }),
     listCaptures: () => request<Capture[]>(`${base}/captures`),
     listNetworks: () => request<Network[]>(`${base}/networks`),
     listIdeas: (status?: string) =>
@@ -167,14 +186,23 @@ export function createApi(businessId: string = BUSINESS_ID) {
     getPost: (postId: string) => request<ContentPost>(`${base}/posts/${postId}`),
     /** A string edits the first language (`post_text`); an object edits the named languages (`texts`). */
     editPost: (postId: string, edit: string | Record<string, string>) =>
-      request<ContentPost>(`${base}/posts/${postId}`, {
+      write<ContentPost>(`${base}/posts/${postId}`, {
         method: "PUT",
         body: JSON.stringify(typeof edit === "string" ? { post_text: edit } : { texts: edit }),
       }),
     approvePost: (postId: string) => post<ContentPost>(`${base}/posts/${postId}/approve`),
     addSource: (captureId: string, url: string, title = "") =>
       post<Capture>(`${base}/captures/${captureId}/sources`, { sources: [{ url, title }] }),
-    markPosted: (postId: string) => post<ContentPost>(`${base}/posts/${postId}/post`),
+    listPosts: (status?: string) =>
+      request<ContentPost[]>(`${base}/posts${status ? `?status=${encodeURIComponent(status)}` : ""}`),
+    /** The optional public link goes in the body only when there is one: a plain "mark as posted" sends no body. */
+    markPosted: (postId: string, url?: string) =>
+      post<ContentPost>(`${base}/posts/${postId}/post`, url ? { url } : undefined),
+    /** Which business a pasted token belongs to. The candidate token goes to this route and to no other. */
+    checkToken: (candidate: string) =>
+      request<BusinessInfo>("/me", { headers: { Authorization: `Bearer ${candidate.trim()}` } }),
+    /** The businesses the deployment declares as public demos (id and name; empty when none). */
+    listDemoBusinesses: () => request<DemoBusiness[]>("/demo-businesses"),
   };
 }
 

@@ -15,9 +15,26 @@ _PROMPTS = Path(__file__).parent / "prompts"
 
 SLUG = "professional-services"
 
+# Publishing data, from each network's official documentation (checked 15 Nov 2026, publishing spec design.md):
+# * X documents the Post web intent: https://x.com/intent/tweet takes a ``text`` parameter
+#   (https://docs.x.com/x-for-websites/post-button/guides/web-intent).
+# * LinkedIn documents no way to prefill text on the web (its share plugin takes a URL only), so the owner pastes.
 NETWORKS: dict[str, Network] = {
-    "x": Network(slug="x", max_length=280, display_name="X"),
-    "linkedin": Network(slug="linkedin", max_length=3000, display_name="LinkedIn"),
+    "x": Network(
+        slug="x",
+        max_length=280,
+        display_name="X",
+        open_url="https://x.com/intent/tweet",
+        text_param="text",
+        post_domains=("x.com", "twitter.com"),
+    ),
+    "linkedin": Network(
+        slug="linkedin",
+        max_length=3000,
+        display_name="LinkedIn",
+        open_url="https://www.linkedin.com/feed/",
+        post_domains=("linkedin.com", "lnkd.in"),
+    ),
 }
 
 # Declared by slug; resolved lazily through the check registry.

@@ -178,13 +178,14 @@ async def test_bad_links_and_oversized_text_are_422_without_an_echo(session_fact
 # -- the route registry ---------------------------------------------------------------------
 
 
-def test_every_extension_route_of_the_app_is_in_the_registry():
+def test_every_token_scoped_route_of_the_app_is_in_the_registry():
     app = create_app(None, component_factory=FakeComponents().factory, limits=AppLimits())  # type: ignore[arg-type]
     paths = app.openapi()["paths"]  # app.routes wraps included routers; the schema lists every served path
     served = {
         (method.upper(), path)
         for path, item in paths.items()
-        if path.startswith("/api/extension")
+        # Routes outside ``/api/businesses/{id}``: the token alone decides the business (the open demo list is not one).
+        if path.startswith("/api/") and not path.startswith("/api/businesses/") and path != "/api/demo-businesses"
         for method in item
     }
     assert served == {(s.method, s.path) for s in TOKEN_SCOPED}

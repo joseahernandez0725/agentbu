@@ -32,9 +32,26 @@ _PROMPTS = Path(__file__).parent / "prompts"
 
 SLUG = "construction"
 
+# Publishing data, from each network's official documentation (checked 15 Nov 2026, publishing spec design.md):
+# * Instagram documents no web composer and no caption parameter (Sharing to Feed passes media only); the universal link
+#   https://www.instagram.com opens the app on a phone.
+# * Facebook's Share dialog takes a link and an app id, no free text.
+# Neither prefills text, so the owner pastes the Caption that "Copy caption" put on the clipboard.
 NETWORKS: dict[str, Network] = {
-    "instagram": Network(slug="instagram", max_length=2200, display_name="Instagram"),
-    "facebook": Network(slug="facebook", max_length=63206, display_name="Facebook"),
+    "instagram": Network(
+        slug="instagram",
+        max_length=2200,
+        display_name="Instagram",
+        open_url="https://www.instagram.com/",
+        post_domains=("instagram.com", "instagr.am"),
+    ),
+    "facebook": Network(
+        slug="facebook",
+        max_length=63206,
+        display_name="Facebook",
+        open_url="https://www.facebook.com/",
+        post_domains=("facebook.com", "fb.com", "fb.watch"),
+    ),
 }
 
 # Languages the pack supports, in its order. A business sets its default in ``default_languages`` and a request

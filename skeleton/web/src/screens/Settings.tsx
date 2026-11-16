@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { useApi } from "../api/ApiContext";
 import { APP_SETUP_KEY, useAppSetup } from "../AppSetup";
-import { getToken, maskToken, setToken } from "../auth";
+import { useBusinesses } from "../BusinessProvider";
+import { AddBusinessForm } from "../components/AddBusinessForm";
 import { initialLanguages, LanguageChoice } from "../components/LanguageChoice";
 import { ErrorState } from "../components/States";
 import { isLocale, LOCALE_NAMES, LOCALES, useLocale, useT } from "../i18n";
@@ -78,52 +79,62 @@ function AppLanguage() {
     </section>
   );
 }
-/** The access token of this business (stored in this browser only) and, for several languages, the default. */
+/** The businesses this device holds a token for: add one by its token, remove one from this browser. */
+function DeviceBusinesses() {
+  const t = useT();
+  const { held, remove } = useBusinesses();
+  const [removed, setRemoved] = useState<string | null>(null);
+  return (
+    <section aria-labelledby="businesses-title">
+      <h3 id="businesses-title">{t.businesses.title}</h3>
+      <p className="muted">{t.businesses.help}</p>
+      {held.length === 0 ? (
+        <p className="state">{t.businesses.empty}</p>
+      ) : (
+        <ul className="list">
+          {held.map((b) => {
+            const name = b.name || t.businesses.unnamed;
+            return (
+              <li key={b.id} className="card">
+                <p>
+                  <strong>{name}</strong>
+                </p>
+                <p className="muted">{t.businesses.tokenSaved}</p>
+                <button
+                  type="button"
+                  className="secondary"
+                  aria-label={t.businesses.removeFor(name)}
+                  onClick={() => {
+                    remove(b.id);
+                    setRemoved(name);
+                  }}
+                >
+                  {t.businesses.remove}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {removed !== null && (
+        <p className="muted" role="status">
+          {t.businesses.removed(removed)}
+        </p>
+      )}
+      {held.length > 0 && <p className="muted">{t.businesses.removeHelp}</p>}
+      <AddBusinessForm />
+    </section>
+  );
+}
+
+/** The businesses of this device (each with its token, kept in this browser only), the app language and, for several languages, the default. */
 export function Settings() {
   const t = useT();
   const { languages } = useAppSetup();
-  const [saved, setSaved] = useState(getToken());
-  const [value, setValue] = useState("");
-
-  function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    setToken(value);
-    setSaved(getToken());
-    setValue("");
-  }
-
   return (
     <section aria-labelledby="settings-title">
       <h2 id="settings-title">{t.settings.title}</h2>
-      <form onSubmit={onSubmit}>
-        <label htmlFor="token">{t.settings.tokenLabel}</label>
-        <input
-          id="token"
-          type="password"
-          autoComplete="off"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          placeholder={t.settings.tokenPlaceholder}
-        />
-        <button type="submit" disabled={!value.trim()}>
-          {t.settings.saveToken}
-        </button>
-      </form>
-      <p className="muted" role="status">
-        {saved ? t.settings.tokenSaved(maskToken(saved)) : t.settings.noToken}
-      </p>
-      {saved && (
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => {
-            setToken("");
-            setSaved("");
-          }}
-        >
-          {t.settings.removeToken}
-        </button>
-      )}
+      <DeviceBusinesses />
       <AppLanguage />
       {languages.length > 1 && <DefaultLanguages />}
     </section>

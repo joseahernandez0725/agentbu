@@ -276,18 +276,22 @@ async def test_app_setup_endpoint_for_both_industries(session_factory, env):
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
         res = await client.get(f"/api/businesses/{bid}/app")
         assert res.status_code == 200
-        assert res.json() == {
+        body = res.json()
+        name = body.pop("business_name")  # publishing: the device labels a business it only knows by id
+        assert name.startswith("Test Contractor")
+        # The publishing data of each network comes from the pack (open_url, text_param, post_domains).
+        networks = {n["slug"]: n for n in body.pop("networks")}
+        assert list(networks) == ["instagram", "facebook"]
+        assert networks["instagram"]["max_length"] == 2200 and networks["instagram"]["text_param"] == ""
+        assert networks["facebook"]["post_domains"] == ["facebook.com", "fb.com", "fb.watch"]
+        assert body == {
             "industry": "construction",
             "capture_inputs": ["photo", "text"],
             "languages": ["en", "es"],
             "default_languages": ["en", "es"],  # the business names none: everything the pack supports
             "owner_language": "es",
-            "networks": [
-                {"slug": "instagram", "display_name": "Instagram", "max_length": 2200},
-                {"slug": "facebook", "display_name": "Facebook", "max_length": 63206},
-            ],
         }
-        assert "Test Contractor" not in res.text and "0000000" not in res.text  # no profile content
+        assert "0000000" not in res.text  # no rule data; the name is the only profile content (it is open on GET /profile too)
         missing = await client.get(f"/api/businesses/{uuid4()}/app")
         assert missing.status_code == 404 and missing.json()["code"] == "not_found"
 

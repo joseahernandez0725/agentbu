@@ -331,6 +331,9 @@ class ContentPostOut(ApiModel):
     advisory_flags: list[AdvisoryFlagOut] = Field(default_factory=list)
     # The photo capture of the post (fixed at generation), None for a text post.
     photo_capture_id: UUID | None = None
+    # Set when the owner marks the post posted: the date, and the public link they pasted (optional).
+    posted_at: dt.datetime | None = None
+    posted_url: str | None = None
     created_at: dt.datetime
     updated_at: dt.datetime
 
@@ -392,11 +395,33 @@ class NetworkOut(ApiModel):
     slug: str
     display_name: str
     max_length: int = Field(gt=0)
+    # Publishing data of the pack: where the owner posts, the query parameter that takes prefilled text
+    # (empty: the network documents none) and the domains a public post link may be on.
+    open_url: str = ""
+    text_param: str = ""
+    post_domains: list[str] = Field(default_factory=list)
+
+
+class MeOut(ApiModel):
+    """``GET /api/me``: which business a ``pwa`` token belongs to. Nothing else."""
+
+    id: UUID
+    name: str
+    industry: str
+
+
+class DemoBusinessOut(ApiModel):
+    """``GET /api/demo-businesses``: a business the deployment declares as a public demo. Id and name only."""
+
+    id: UUID
+    name: str
 
 
 class AppSetupOut(ApiModel):
     """What the PWA needs to configure itself for a business's industry. No profile content."""
 
+    # The business's name, so a device can label a business it only knows by id (the default, a migrated token).
+    business_name: str = ""
     industry: str
     capture_inputs: list[str]
     # Languages the pack supports, and the business's default for a new post (always a subset, in order).
@@ -410,6 +435,14 @@ class GeneratePostIn(ApiModel):
     network: str = Field(min_length=1)
     # Languages for this post, in order. Absent: the business's default applies.
     languages: list[str] | None = Field(default=None, max_length=8)
+
+
+class MarkPostedIn(ApiModel):
+    """Optional body of ``POST .../posts/{id}/post``: the public link of the published post (blank or absent: none)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    url: str | None = Field(default=None, max_length=4096)
 
 
 class EditPostIn(ApiModel):

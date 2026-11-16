@@ -274,10 +274,11 @@ async def test_networks_endpoint_returns_the_style_pack_networks(env):
         res = await client.get(f"/api/businesses/{bid}/networks")
         assert res.status_code == 200
         body = {n["slug"]: n for n in res.json()}
-        assert body == {
-            "x": {"slug": "x", "display_name": "X", "max_length": 280},
-            "linkedin": {"slug": "linkedin", "display_name": "LinkedIn", "max_length": 3000},
+        assert {k: (v["display_name"], v["max_length"]) for k, v in body.items()} == {
+            "x": ("X", 280),
+            "linkedin": ("LinkedIn", 3000),
         }
+        assert body["x"]["text_param"] == "text" and body["linkedin"]["text_param"] == ""
         missing = await client.get(f"/api/businesses/{uuid4()}/networks")
         assert missing.status_code == 404
 

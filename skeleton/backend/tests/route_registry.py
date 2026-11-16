@@ -65,6 +65,8 @@ TOKEN_SCOPED: list[RouteSpec] = [
         "extension capture", "POST", "/api/extension/captures", ("extension",),
         {"content": "tax note", "source_url": "https://www.irs.gov/x"}, scoped_to_business=False,
     ),
+    # Publishing task 3.1: which business a pasted ``pwa`` token belongs to.
+    RouteSpec("who am i", "GET", "/api/me", ("pwa",), scoped_to_business=False),
 ]
 OPEN_GETS: list[str] = [
     "/api/businesses/{bid}",
@@ -77,6 +79,7 @@ OPEN_GETS: list[str] = [
     "/api/businesses/{bid}/networks",
     "/api/businesses/{bid}/app",
     "/api/businesses/{bid}/nebius-logs",
+    "/api/demo-businesses",  # publishing task 3.2: lists only the ids the deployment declares
 ]
 # Open reads that answer 404 unless the capture is a photo (the registry's capture is text).
 OPEN_PHOTO_GETS: list[str] = ["/api/businesses/{bid}/captures/{cid}/photo"]

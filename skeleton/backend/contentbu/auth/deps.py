@@ -103,6 +103,8 @@ PWA_GENERATION_LIMIT = rate_limit("generation", PWA_AUTH)
 # The extension channel (hybrid-capture): the token alone decides the business; captures share the "capture" budget.
 EXTENSION_AUTH = require_token("extension")
 EXTENSION_CAPTURE_LIMIT = rate_limit("capture", EXTENSION_AUTH)
+# Publishing: ``GET /api/me`` tells the PWA which business a pasted ``pwa`` token belongs to.
+PWA_TOKEN_AUTH = require_token("pwa")
 
 
 __all__ = [
@@ -113,6 +115,7 @@ __all__ = [
     "PWA_AUTH",
     "PWA_CAPTURE_LIMIT",
     "PWA_GENERATION_LIMIT",
+    "PWA_TOKEN_AUTH",
     "authenticate",
     "bearer_token",
     "rate_limit",

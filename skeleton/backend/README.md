@@ -123,6 +123,19 @@ this channel). Captures share the token's hourly capture budget.
 - **Allow the hosted page's origin** with the setting `CORS_ALLOWED_ORIGINS` (comma-separated origins, for example the page's
   `https://<project>.web.app` address) in the service's environment. Empty means no cross-origin access.
 
+## Publishing and businesses on a device (publishing spec)
+- `POST /api/businesses/{id}/posts/{post_id}/post` marks an approved post as posted. Optional body `{"url": "https://..."}`: the public link
+  of the published post. It must be `https`, with no credentials and no port but 443, on one of the network's `post_domains` (declared by the
+  style pack); anything else is `422` and nothing changes. A post that fails a rule check is refused with `409`, even if it was approved before.
+  The answer carries `posted_at` and `posted_url`.
+- A pack's network declares `open_url` (where the owner posts), `text_param` (the query parameter that takes prefilled text, empty when the
+  network documents none) and `post_domains`; `GET /networks` and `GET /app` return them. `GET /app` also returns `business_name`.
+- `GET /api/me` (a `pwa` token, any other label is `403`) returns `{id, name, industry}` of the token's business and nothing else. The PWA uses
+  it to learn which business a pasted token belongs to.
+- `GET /api/demo-businesses` is open and returns `[{id, name}]` for the ids in `PUBLIC_DEMO_BUSINESS_IDS` (comma-separated UUIDs, default empty,
+  so nothing is listed). An entry that is not a UUID stops the start-up, naming the setting and not the value.
+- Migration `0007` adds `content_posts.posted_at` and `posted_url`.
+
 ## Manual check: Claude custom connector (capture spec)
 
 The MCP endpoint is `https://<host>/mcp/<token>` with a token labeled `mcp`. It needs the real database, the seeded

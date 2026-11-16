@@ -20,10 +20,12 @@ from contentbu.auth.deps import (
     PWA_AUTH,
     PWA_CAPTURE_LIMIT,
     PWA_GENERATION_LIMIT,
+    PWA_TOKEN_AUTH,
 )
 from contentbu.auth.tokens import AuthContext
 from contentbu.media.store import build_photo_store
 from contentbu.style.loader import load_style_pack
+from contentbu.style.types import Network
 from contentbu.origin import CaptureOrigin, SourceLink
 from contentbu.profile_rules import find_todo_markers, validate_default_languages, validate_rule_data
 from contentbu.repository import BusinessProfileInput, MemoryRepository, NotFoundError
@@ -36,6 +38,7 @@ from contentbu.schemas import (
     CaptureSubmitIn,
     CaptureSubmitOut,
     ContentPostOut,
+    DemoBusinessOut,
     DiscardedCountOut,
     DroppedClaimOut,
     EditPostIn,
@@ -44,6 +47,8 @@ from contentbu.schemas import (
     GeneratePostIn,
     IdeaOut,
     IdeaStatus,
+    MarkPostedIn,
+    MeOut,
     NebiusCallLogOut,
     NetworkOut,
     PostStatus,
@@ -81,6 +86,17 @@ class PhotoTooLargeError(ValueError):
 _AUTH = [Depends(PWA_AUTH)]
 _CAPTURE_LIMITED = [Depends(PWA_AUTH), Depends(PWA_CAPTURE_LIMIT)]
 _GENERATION_LIMITED = [Depends(PWA_AUTH), Depends(PWA_GENERATION_LIMIT)]
+
+
+def _network_out(n: Network) -> NetworkOut:
+    return NetworkOut(
+        slug=n.slug,
+        display_name=n.display_name,
+        max_length=n.max_length,
+        open_url=n.open_url,
+        text_param=n.text_param,
+        post_domains=list(n.post_domains),
+    )
 
 
 # -- business and profile ------------------------------------------------------
@@ -140,15 +156,13 @@ async def get_app_setup(
     """How the PWA configures itself: capture screens, languages, networks. No profile content."""
     profile = await repo.get_profile(business_id)
     return AppSetupOut(
+        business_name=profile.name,
         industry=style_pack.slug,
         capture_inputs=list(pack_capture_inputs(style_pack)),
         languages=list(pack_languages(style_pack)),
         default_languages=list(resolve_post_languages(style_pack, None, profile.default_languages)),
         owner_language=profile.owner_language,
-        networks=[
-            NetworkOut(slug=n.slug, display_name=n.display_name, max_length=n.max_length)
-            for n in style_pack.networks().values()
-        ],
+        networks=[_network_out(n) for n in style_pack.networks().values()],
     )
 
 
@@ -158,10 +172,7 @@ async def get_app_setup(
 @router.get("/networks", response_model=list[NetworkOut])
 async def list_networks(style_pack: StylePackDep) -> list[NetworkOut]:
     """The networks of this business's style pack (the web code hard-codes none)."""
-    return [
-        NetworkOut(slug=n.slug, display_name=n.display_name, max_length=n.max_length)
-        for n in style_pack.networks().values()
-    ]
+    return [_network_out(n) for n in style_pack.networks().values()]
 
 
 # -- captures -----------------------------------------------------------------
@@ -405,8 +416,15 @@ async def approve(business_id: UUID, post_id: UUID, repo: RepoDep) -> ContentPos
 
 
 @router.post("/posts/{post_id}/post", response_model=ContentPostOut, dependencies=_AUTH)
-async def post_it(business_id: UUID, post_id: UUID, repo: RepoDep) -> ContentPostOut:
-    return await mark_posted(repo, business_id, post_id)
+async def post_it(
+    business_id: UUID,
+    post_id: UUID,
+    repo: RepoDep,
+    style_pack: StylePackDep,
+    body: MarkPostedIn | None = None,
+) -> ContentPostOut:
+    """Mark an approved post as posted, with the optional public link (https, on the network's declared domains)."""
+    return await mark_posted(repo, business_id, post_id, body.url if body else None, style_pack)
 
 
 # -- Nebius logs --------------------------------------------------------------
@@ -464,3 +482,31 @@ async def post_extension_capture(
     if result.idea is not None:
         response.status_code = status.HTTP_201_CREATED
     return result
+
+
+# -- businesses of a device (publishing spec, Part B) -----------------------------------------------------------------
+# No business in the path: the token alone decides it (``/me``), or the deployment's own list does (``/demo-businesses``).
+devices_router = APIRouter(prefix="/api")
+PwaTokenAuthDep = Annotated[AuthContext, Depends(PWA_TOKEN_AUTH)]
+
+
+@devices_router.get("/me", response_model=MeOut)
+async def get_me(session: SessionDep, auth: PwaTokenAuthDep, request: Request) -> MeOut:
+    """Which business a ``pwa`` token belongs to: its id, name and industry, and nothing else."""
+    repo = MemoryRepository(session, build_photo_store(request.app.state.limits.photo_store, session))
+    profile = await repo.get_profile(auth.business_id)  # NotFoundError -> 404
+    return MeOut(id=auth.business_id, name=profile.name, industry=await repo.get_style_pack_slug(auth.business_id))
+
+
+@devices_router.get("/demo-businesses", response_model=list[DemoBusinessOut])
+async def list_demo_businesses(session: SessionDep, request: Request) -> list[DemoBusinessOut]:
+    """The businesses this deployment declares as public demos (``PUBLIC_DEMO_BUSINESS_IDS``): id and name. Open, no parameters."""
+    repo = MemoryRepository(session, build_photo_store(request.app.state.limits.photo_store, session))
+    out: list[DemoBusinessOut] = []
+    for business_id in request.app.state.limits.public_demo_business_ids:
+        try:
+            profile = await repo.get_profile(business_id)
+        except NotFoundError:
+            continue  # a listed id that no longer exists is skipped
+        out.append(DemoBusinessOut(id=business_id, name=profile.name))
+    return out

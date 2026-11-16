@@ -83,6 +83,12 @@ export interface Network {
   slug: string;
   display_name: string;
   max_length: number;
+  /** Where the owner posts (https). Empty: no link. */
+  open_url: string;
+  /** The query parameter that carries prefilled text, or "" when the network documents none. */
+  text_param: string;
+  /** Host names a public post link may be on. */
+  post_domains: string[];
 }
 
 export interface ContentPost {
@@ -92,8 +98,8 @@ export interface ContentPost {
   post_text: string;
   /** language -> text, in the post's order; `post_text` is the first one. */
   texts?: Record<string, string>;
-  /** The texts joined the way the networks' limits count them. */
-  caption?: string;
+  /** The Caption: the texts joined the way the networks' limits count them. What copy, share and open hand out. */
+  caption: string;
   network: string;
   status: PostStatus;
   deterministic_compliant: boolean;
@@ -104,6 +110,9 @@ export interface ContentPost {
   /** The photo of the post (a post from a photo idea), read from `photo_url`. */
   photo_capture_id?: string | null;
   photo_url?: string | null;
+  /** When the owner marked the post posted, and the public link they pasted (both absent until then). */
+  posted_at?: string | null;
+  posted_url?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -122,6 +131,8 @@ export interface GeneratedPost extends ContentPost {
 
 /** `GET /app`: how the PWA configures itself for the business's industry. No profile content. */
 export interface AppSetup {
+  /** The business's name (the device labels a business it only knows by id with it). */
+  business_name: string;
   industry: string;
   /** Capture screens the industry offers; the first is home. */
   capture_inputs: string[];
@@ -142,4 +153,15 @@ export interface Profile {
   name: string;
   default_languages: string[];
   [field: string]: unknown;
+}
+/** `GET /me`: which business a `pwa` token belongs to. */
+export interface BusinessInfo {
+  id: string;
+  name: string;
+  industry: string;
+}
+/** `GET /demo-businesses`: a public demo business of the deployment. */
+export interface DemoBusiness {
+  id: string;
+  name: string;
 }

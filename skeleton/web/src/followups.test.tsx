@@ -35,6 +35,7 @@ function post(over: Partial<ContentPost> = {}): ContentPost {
     business_id: "22222222-2222-4222-8222-222222222222",
     idea_id: "33333333-3333-4333-8333-333333333333",
     post_text: "Pay 40 now.",
+    caption: "Pay 40 now.",
     network: "linkedin",
     status: "draft",
     deterministic_compliant: true,
@@ -206,8 +207,8 @@ function idea(over: Partial<Idea> = {}): Idea {
 }
 
 const NETWORKS: Network[] = [
-  { slug: "mastodon", display_name: "Mastodon", max_length: 500 },
-  { slug: "bluesky", display_name: "Bluesky", max_length: 300 },
+  { slug: "mastodon", display_name: "Mastodon", max_length: 500, open_url: "", text_param: "", post_domains: [] },
+  { slug: "bluesky", display_name: "Bluesky", max_length: 300, open_url: "", text_param: "", post_domains: [] },
 ];
 
 function renderBoard(api: Partial<Api>) {
@@ -219,6 +220,7 @@ describe("Idea Board", () => {
     const api: Partial<Api> = {
       listIdeas: vi.fn().mockResolvedValue([idea()]),
       listNetworks: vi.fn().mockResolvedValue(NETWORKS),
+      listPosts: vi.fn().mockResolvedValue([]),
     };
     renderBoard(api);
     expect(
@@ -235,6 +237,7 @@ describe("Idea Board", () => {
     const api: Partial<Api> = {
       listIdeas: vi.fn().mockResolvedValue([idea()]),
       listNetworks: vi.fn().mockResolvedValue(NETWORKS),
+      listPosts: vi.fn().mockResolvedValue([]),
       getPost: vi.fn().mockResolvedValue(post()),
       generatePost,
     };
@@ -251,6 +254,7 @@ describe("Idea Board", () => {
     const api: Partial<Api> = {
       listIdeas: vi.fn().mockResolvedValue([idea()]),
       listNetworks: vi.fn().mockResolvedValue(NETWORKS),
+      listPosts: vi.fn().mockResolvedValue([]),
       getPost: vi.fn().mockResolvedValue(post()),
       generatePost,
     };
@@ -268,6 +272,7 @@ describe("Idea Board", () => {
     const api: Partial<Api> = {
       listIdeas: vi.fn().mockResolvedValue([idea()]),
       listNetworks,
+      listPosts: vi.fn().mockResolvedValue([]),
     };
     renderBoard(api);
     expect(await screen.findByText(en.errors.network)).toBeInTheDocument();
@@ -280,6 +285,7 @@ describe("Idea Board", () => {
     const api: Partial<Api> = {
       listIdeas: vi.fn().mockResolvedValue([idea({ summary: "" })]),
       listNetworks: vi.fn().mockResolvedValue(NETWORKS),
+      listPosts: vi.fn().mockResolvedValue([]),
     };
     renderBoard(api);
     await screen.findByRole("heading", { level: 3 });

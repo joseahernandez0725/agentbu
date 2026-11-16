@@ -7,17 +7,20 @@ import { ApiProvider } from "./api/ApiContext";
 import { ApiError, createApi, describeError, type Api } from "./api/client";
 import { en, es } from "./i18n";
 import type { Capture, Claim } from "./api/types";
-import { getToken, maskToken, setToken } from "./auth";
+import { addBusiness, EMPTY_DEVICE, saveDevice } from "./devices";
 import { describeFailedChecks } from "./failedChecks";
 import { dayPhrase, provenanceLine } from "./provenance";
 import { safeHttpUrl } from "./safeUrl";
 import { ClaimSources } from "./screens/PostView";
-import { Settings } from "./screens/Settings";
 
 afterEach(cleanup);
 beforeEach(() => localStorage.clear());
 
 const TOKEN = ["cbt", "x".repeat(8), "y".repeat(12)].join("_"); // built at run time, not a real token
+/** The device holds this token for business "b1" (the id the tests below build their client for). */
+function holdToken(token: string, id = "b1"): void {
+  saveDevice(addBusiness(EMPTY_DEVICE, { id, name: "B", industry: "x", token }));
+}
 
 function mockFetch(status: number, body: unknown) {
   const fn = vi.fn().mockImplementation(
@@ -32,7 +35,7 @@ describe("API client token and plain-language errors", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("sends the bearer token on POST and PUT, and on no GET", async () => {
-    setToken(TOKEN);
+    holdToken(TOKEN);
     const fn = mockFetch(200, []);
     const api = createApi("b1");
     await api.listIdeas();
@@ -85,30 +88,13 @@ describe("API client token and plain-language errors", () => {
   });
 
   it("add source posts the link to the capture", async () => {
-    setToken(TOKEN);
+    holdToken(TOKEN);
     const fn = mockFetch(200, {});
     await createApi("b1").addSource("c1", "https://irs.gov/x");
     expect(fn.mock.calls[0][0]).toContain("/businesses/b1/captures/c1/sources");
     expect(JSON.parse(fn.mock.calls[0][1].body)).toEqual({
       sources: [{ url: "https://irs.gov/x", title: "" }],
     });
-  });
-});
-
-describe("Settings screen", () => {
-  it("saves the token, shows only a masked form and can remove it", () => {
-    render(
-      <MemoryRouter>
-        <Settings />
-      </MemoryRouter>,
-    );
-    fireEvent.change(screen.getByLabelText("Access token"), { target: { value: TOKEN } });
-    fireEvent.click(screen.getByRole("button", { name: "Save token" }));
-    expect(getToken()).toBe(TOKEN);
-    expect(document.body.textContent).toContain(maskToken(TOKEN));
-    expect(document.body.textContent).not.toContain(TOKEN);
-    fireEvent.click(screen.getByRole("button", { name: "Remove token" }));
-    expect(getToken()).toBe("");
   });
 });
 

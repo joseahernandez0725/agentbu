@@ -35,7 +35,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from contentbu.api.deps import ComponentFactory, nebius_component_factory
-from contentbu.api.routes import PhotoTooLargeError, extension_router, router
+from contentbu.api.routes import PhotoTooLargeError, devices_router, extension_router, router
 from contentbu.api.uploads import MULTIPART_OVERHEAD, TOO_LARGE_BODY, UploadLimit
 from contentbu.media.images import InvalidPhotoError
 from contentbu.media.store import check_photo_store
@@ -47,6 +47,7 @@ from contentbu.logging_redaction import AccessLog, configure_logging, install_lo
 from contentbu.config import get_settings
 from contentbu.mcp_server.gateway import McpGateway
 from contentbu.mcp_server.server import build_server
+from contentbu.posted_link import InvalidPostedLinkError
 from contentbu.origin import CaptureTooLargeError, InvalidOriginError, OverrideNotAllowedError
 from contentbu.repository import NotFoundError
 from contentbu.services import (
@@ -116,6 +117,7 @@ def create_app(
     app.state.limits = limits
     app.include_router(router)
     app.include_router(extension_router)
+    app.include_router(devices_router)
     # Authenticates /mcp before any MCP parsing (innermost of the middlewares).
     app.add_middleware(McpGateway, mcp_asgi=mcp_asgi, fastapi_app=app)
 
@@ -189,6 +191,10 @@ def create_app(
 
     @app.exception_handler(EmptyPostTextError)
     async def _empty(_: Request, exc: EmptyPostTextError) -> JSONResponse:
+        return _json(422, detail=str(exc), code="validation")
+
+    @app.exception_handler(InvalidPostedLinkError)
+    async def _bad_posted_link(_: Request, exc: InvalidPostedLinkError) -> JSONResponse:
         return _json(422, detail=str(exc), code="validation")
 
     @app.exception_handler(InvalidOriginError)
