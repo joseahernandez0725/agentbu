@@ -74,6 +74,7 @@ Rules:
 {% endfor %}- The rules above apply to every text, in every language: a Spanish text gives no personalized tax advice either, and no text carries a number that its claims do not support.
 - Plain text only: social networks do not render Markdown, so no **bold**, no # headings. No emojis unless the owner's posts above use them.
 - Use bullet points ("- ") instead of numbered lists.
+- Each text uses real line breaks: a blank line between paragraphs and a new line before each bullet. Write them as \n inside the JSON string. Never put bullets on one line separated by spaces.
 - Do not add any number, date or amount that is not present in the text of one of your claims, in digits or in words{% if required_lines %} (the line above is the only exception){% endif %}. When no source gives a figure, leave the quantity out.
 - A capture marked [no source] has no link behind it: any figure taken from it will be flagged and the owner will not be able to publish it. Do not rely on its numbers.
 - A capture marked [search query] is only a topic the owner is interested in. Never cite it in a claim and never take facts or numbers from it.

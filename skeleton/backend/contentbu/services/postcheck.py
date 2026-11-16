@@ -6,6 +6,7 @@ from collections.abc import Mapping, Sequence
 
 from contentbu.captions import compose_caption
 from contentbu.checks import DeterministicReport, RuleChecker
+from contentbu.checks.non_empty_text import NonEmptyTextCheck
 from contentbu.schemas import RetainedClaim
 from contentbu.style.capabilities import pack_first_person_words, pack_required_lines
 from contentbu.style.types import CheckContext, Network, RuleDataError, StylePack
@@ -38,6 +39,6 @@ def run_post_checks(
     context = CheckContext(
         dict(texts), languages, lines, error, tuple(business_facts), pack_first_person_words(pack)
     )
-    return RuleChecker(pack.deterministic_checks).check(
+    return RuleChecker((NonEmptyTextCheck(), *pack.deterministic_checks)).check(
         compose_caption(texts, languages), claims, network, context
     )

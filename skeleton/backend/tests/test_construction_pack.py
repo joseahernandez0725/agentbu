@@ -292,3 +292,13 @@ def test_generation_prompt_forbids_citations_in_texts_and_ends_with_the_output_s
             assert f'"{language}": "..."' in last_line
         # The output shape is the last thing in the prompt: no rule follows it.
         assert prompt.count("Respond only with JSON") == 1
+
+
+def test_generation_prompt_asks_for_real_line_breaks_and_latin_american_spanish_in_every_language_branch():
+    pack = load_style_pack("construction")
+    for languages in (["en"], ["es"], ["en", "es"]):
+        prompt = pack.generation_prompt.render(**_generation_kwargs(languages=languages))
+        assert "real line breaks: a blank line between paragraphs and a new line before each bullet" in prompt
+        assert "Never put bullets on one line separated by spaces" in prompt
+    assert "Latin American Spanish" in pack.generation_prompt.render(**_generation_kwargs(languages=["es"]))
+    assert "Latin American" not in pack.generation_prompt.render(**_generation_kwargs(languages=["en"]))

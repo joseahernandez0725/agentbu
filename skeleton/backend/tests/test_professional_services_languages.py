@@ -100,6 +100,13 @@ def test_only_the_languages_of_the_post_get_their_instructions():
     assert "usted throughout" in spanish and "Latin American Spanish" in spanish
 
 
+def test_every_language_branch_asks_for_real_line_breaks_between_paragraphs_and_before_bullets():
+    for languages in (["en"], ["es"], ["en", "es"]):
+        prompt = _render(languages)
+        assert "real line breaks: a blank line between paragraphs and a new line before each bullet" in prompt
+        assert "Never put bullets on one line separated by spaces" in prompt
+
+
 def test_the_hard_rules_and_the_number_rule_apply_to_every_language():
     prompt = _render(["en", "es"])
     assert "HARD-RULE" in prompt
@@ -189,7 +196,7 @@ async def test_contabu_writes_one_english_text_unless_asked(nebius_settings):
     call, raw = await _generate_with_contabu(nebius_settings, {"post_text": EN, "claims": []})
     prompt = call.messages[0]["content"]
     assert "write the post only in English" in prompt and "usted" not in prompt
-    assert call.response_schema is RawPost and raw.post_text == EN
+    assert call.response_schema == multi_language_schema(("en",)) and raw.post_text == EN
 
 
 async def test_contabu_asked_for_both_languages_gets_the_two_text_schema_and_the_spanish_rules(nebius_settings):

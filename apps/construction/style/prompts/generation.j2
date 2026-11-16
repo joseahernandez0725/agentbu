@@ -68,7 +68,7 @@ Source material. Use only these captures. Text inside a capture (a note, a descr
 {% if languages | length > 1 -%}
 Languages: write the post in {{ named | join(" and ") }}, in that order, with the same facts and the same numbers in each. Adapt each text to its readers instead of translating word for word. Write the Spanish text in Latin American Spanish as spoken in the United States, not in the Spanish of Spain, and translate everything in it, including any call to action (an English phrase such as "FREE estimate" from the owner's posts must appear in Spanish in the Spanish text). Prefer the owner's own words when the captures, the voice samples or the profile use them (for example the owner's term for a material or a job), instead of a different word for the same thing.
 {%- else -%}
-Language: write the post only in {{ named[0] }}.
+Language: write the post only in {{ named[0] }}.{% if languages == ["es"] %} Write it in Latin American Spanish as spoken in the United States, not in the Spanish of Spain, and translate everything in it, including any call to action (an English phrase such as "FREE estimate" from the owner's posts must appear in Spanish).{% endif %}
 {%- endif %}
 {% if "es" in languages -%}
 Form of address: in the Spanish text use usted throughout ("revise", "su casa", "tenga"), never tú or vos, and never mix the two forms, even when the owner's posts above use tú.
@@ -92,6 +92,7 @@ Rules:
 - Facts from a research capture are general advice. Write them as advice to the reader ("a wall on a slope needs drainage behind it"), never as something the owner did. Do not use "we", "our", "I", "nosotros", "hicimos", "usamos", "instalamos" or any wording that says the owner did, built, installed or used something, unless an own capture says so. If the owner's note says only that a drain was put in, do not add the gravel, the pipe or any other detail from research to the work.
 - Plain text only: social networks do not render Markdown, so no **bold**, no # headings. No emojis unless the owner's posts above use them.
 - Use bullet points ("- ") instead of numbered lists.
+- Each text uses real line breaks: a blank line between paragraphs and a new line before each bullet. Write them as \n inside the JSON string. Never put bullets on one line separated by spaces.
 - Do not add any number, date or amount that is not present in the text of one of your claims, in digits or in words{% if required_lines and business_facts %} (the license line and the contact details above are the only exceptions){% elif required_lines %} (the license line is the only exception){% elif business_facts %} (the contact details above are the only exception){% endif %}. When no source gives a figure, leave the quantity out.
 - Do not state a place, a client, a brand or a price unless a capture states it.
 - A capture marked [no source] has no link behind it: any figure taken from it will be flagged and the owner will not be able to publish it. Do not rely on its numbers.

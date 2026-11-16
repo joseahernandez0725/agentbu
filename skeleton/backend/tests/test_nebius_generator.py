@@ -10,6 +10,7 @@ from uuid import uuid4
 import pytest
 
 from contentbu.components import FakeNebiusClient, Generator, NebiusGenerator
+from contentbu.components.generator import multi_language_schema
 from contentbu.components.nebius import NebiusAPIError, NebiusParseError, NebiusTimeoutError
 from contentbu.config import Settings
 from contentbu.schemas import (
@@ -97,7 +98,7 @@ async def test_call_parameters_and_result(settings, pack):
     assert call.model_id == "acme/text-test"
     assert call.purpose == "generation"
     assert call.business_id == bid
-    assert call.response_schema is RawPost
+    assert call.response_schema == multi_language_schema(("en",))
     assert isinstance(result, RawPost)
     assert result.post_text == "- point"
 
@@ -212,8 +213,16 @@ async def test_invalid_rule_data_does_not_crash_the_prompt(settings):
     assert "CSLB" not in fake.calls[0].messages[0]["content"]
 
 
-async def test_a_one_language_pack_keeps_its_schema(settings, pack):
+async def test_a_one_language_request_sends_the_per_language_schema_with_the_text_required(settings, pack):
     fake = FakeNebiusClient([OK])
     await _run(fake, settings, pack)
-    assert fake.calls[0].response_schema is RawPost
-    assert set(RawPost.model_json_schema()["properties"]) == {"post_text", "claims"}  # texts is not sent to the model
+    schema = fake.calls[0].response_schema
+    assert schema == multi_language_schema(("en",))
+    assert schema["properties"]["texts"]["required"] == ["en"]
+
+
+def test_the_text_schema_has_no_length_or_pattern_constraint_because_they_remove_the_line_breaks():
+    """Real Nebius calls (scripts/newline_check.py): with minLength or pattern on a text, the model wrote no \\n at all."""
+    for languages in (("en",), ("en", "es")):
+        for prop in multi_language_schema(languages)["properties"]["texts"]["properties"].values():
+            assert prop == {"type": "string"}

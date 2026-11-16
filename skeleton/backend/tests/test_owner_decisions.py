@@ -17,6 +17,7 @@ from number_oracle import oracle_uncovered, oracle_written
 from pydantic import ValidationError
 
 from contentbu.components import FakeNebiusClient, NebiusGenerator
+from contentbu.components.generator import multi_language_schema
 from contentbu.config import BACKEND_DIR, Settings
 from contentbu.profile_rules import find_todo_markers, validate_default_languages, validate_rule_data
 from contentbu.schemas import (
@@ -275,7 +276,7 @@ async def test_the_generator_prompt_carries_the_facts_and_the_post_languages(neb
     prompt = call.messages[0]["content"]
     assert f"- phone: {PHONE}\n" in prompt and f"- website: {SITE}\n" in prompt and "email:" not in prompt
     assert "only in Spanish" in prompt
-    assert call.response_schema is RawPost  # one language: the single-text schema
+    assert call.response_schema == multi_language_schema(("es",))  # one language: one required text
 
 
 async def test_the_generator_uses_the_business_default_and_then_the_pack(nebius_settings):
@@ -345,7 +346,7 @@ def test_default_languages_are_validated_against_the_pack():
 @settings(max_examples=200)
 @given(
     languages=st.lists(st.sampled_from(["en", "es"]), min_size=1, max_size=2, unique=True),
-    bodies=st.fixed_dictionaries({"en": st.text("abc .", max_size=30), "es": st.text("abc .", max_size=30)}),
+    bodies=st.fixed_dictionaries({lang: st.text("abc .", max_size=30).filter(lambda t: t.strip()) for lang in ("en", "es")}),
     has_line=st.booleans(),
     setting=st.sampled_from([None, "on", "off"]),
 )

@@ -38,14 +38,21 @@ GENERATION_PURPOSE = "generation"
 
 
 def multi_language_schema(languages: tuple[str, ...]) -> dict[str, object]:
-    """JSON schema of a post with one required, non-empty text per language, plus the claims."""
+    """JSON schema of a post with one required text per language, plus the claims.
+
+    The texts deliberately carry no ``minLength`` and no ``pattern``. Verified with real Nebius calls
+    (``scripts/newline_check.py``): with either constraint the provider's guided decoding stops the model from writing
+    ``\\n`` inside a string, so every line break and bullet separator came back as spaces. Without them the same request
+    returns real line breaks. A blank text is rejected after the answer instead (``normalize_raw_post`` raises
+    ``GeneratorOutputError``, and the ``non_empty_text`` check blocks any blank post that reaches storage another way).
+    """
     return {
         "title": "RawPostTexts",
         "type": "object",
         "properties": {
             "texts": {
                 "type": "object",
-                "properties": {lang: {"type": "string", "minLength": 1} for lang in languages},
+                "properties": {lang: {"type": "string"} for lang in languages},
                 "required": list(languages),
                 "additionalProperties": False,
             },
@@ -149,8 +156,8 @@ class NebiusGenerator:
         )
         response = await self._client.complete(
             messages=[{"role": "user", "content": prompt}],
-            # One language: the schema and prompt of before. Several: one required text per language.
-            response_schema=RawPost if len(languages) == 1 else multi_language_schema(languages),
+            # One required, non-empty text per requested language, also when there is only one.
+            response_schema=multi_language_schema(languages),
             model_id=self._model_id,
             purpose=GENERATION_PURPOSE,
             business_id=self._business_id,

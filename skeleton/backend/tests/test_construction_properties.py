@@ -32,6 +32,8 @@ LANGS = ("en", "es")
 REPO_APPS = BACKEND_DIR.parent.parent / "apps"
 
 _LETTERS = st.text(alphabet="abcdefghij klmnop.,!\n", min_size=0, max_size=60)
+# A post body that is not blank: a blank text is its own failure (non_empty_text), tested in test_blank_text.py.
+_BODY = _LETTERS.filter(lambda text: text.strip())
 _DIGITS = st.text(alphabet="0123456789", min_size=1, max_size=8)
 _NETWORK = st.sampled_from(list(PACK.networks().values()))
 
@@ -66,7 +68,7 @@ def _failed_slugs(report) -> list[str]:
 @settings(max_examples=300)
 @given(
     rule_data=st.one_of(_VALID_RULE_DATA, _INVALID_RULE_DATA),
-    bodies=st.fixed_dictionaries({lang: _LETTERS for lang in LANGS}),
+    bodies=st.fixed_dictionaries({lang: _BODY for lang in LANGS}),
     include=st.fixed_dictionaries({lang: st.sampled_from(["exact", "absent", "lowercase"]) for lang in LANGS}),
     network=_NETWORK,
     # The owner's choice: not set (the default, on), explicitly on, or off.
