@@ -101,11 +101,12 @@ describe("a business text goes on to the summary by itself", () => {
 describe("the cloud question", () => {
   const phone = () => new FakeDeviceModel("unavailable");
   it("is asked once, at the moment a cloud summary is needed, and no model is called before the answer", async () => {
-    const { flow, model, storage } = make({ device: phone(), script: [{ kind: "answer", text: "Quote for 3 rooms on 12 Mar." }] });
+    const { flow, model, storage, remote } = make({ device: phone(), script: [{ kind: "answer", text: "Quote for 3 rooms on 12 Mar." }] });
     await flow.check(TEXT);
     await flow.settled();
     expect(flow.state).toEqual({ kind: "summarizing", asking: true });
     expect(model.calls).toHaveLength(0);
+    expect(remote!.loads).toBe(0);
     flow.answerConsent(true);
     await flow.settled();
     expect(storage.get("pc.cloud")).toBe("on");
@@ -132,12 +133,18 @@ describe("the cloud question", () => {
     await flow.settled();
     expect(flow.state.kind).toBe("review"); // no question
   });
-  it("is not asked where the region parameter is closed, and the settings can say so", async () => {
-    const { flow, model } = make({ device: phone(), remote: new FakeRemote({ regionAllowed: false }) });
+  it("asks first even where the region is closed; after a yes the region is read, the owner is told, and the original is kept", async () => {
+    const { flow, model, remote } = make({ device: phone(), remote: new FakeRemote({ regionAllowed: false }) });
     await flow.check(TEXT);
     await flow.settled();
+    expect(flow.state).toEqual({ kind: "summarizing", asking: true });
+    expect(remote!.loads).toBe(0); // nothing read before the owner answers
+    flow.answerConsent(true);
+    await flow.settled();
+    expect(remote!.loads).toBe(1);
     expect(flow.state).toMatchObject({ kind: "review", source: "original", reason: "region" });
     expect(flow.regionBlocked).toBe(true);
+    expect(flow.draft().note).toBe(TEXT);
     expect(model.calls).toHaveLength(0);
   });
   it("Cancel while the question is on screen keeps the original", async () => {

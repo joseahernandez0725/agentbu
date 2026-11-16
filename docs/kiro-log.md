@@ -325,3 +325,18 @@ Environment: Chrome 157.0.8103.78, Ubuntu 26.04, 403 GB free on the profile driv
   (a neutral request to Google, no text) before the cloud question; without a setup nothing is requested. I blocked it in the check.
 - **Results:** private-capture 406 tests, web 100, backend 682 passed.
 
+
+### Hybrid capture: three fixes after the task 9 review
+
+- **Topics did not reach the basic rules.** `businessTermCount` counted a topic only if the **whole topic string** appeared in the text, so
+  "Kitchen remodeling: what changes the cost and what can stay" never matched anything; and even split, the text had one trade term, not the two the
+  rule needs. Now a topic counts once for its head phrase (the part before a colon, dash or bracket, when it has more than one word) and once for each other
+  content word the text uses (4+ letters, not a stop word, not already a generic term, with simple forms: cost/costs, remodel/remodeling); words inside a matched
+  phrase are not counted twice. The real topic and text now give `business`; one topic word alone, or a repeated word, stays `unsure`; personal rules still win.
+  Tests in `localRules.test.ts` (English, Spanish, odd topics) and a PWA test with the same topic.
+- **Consent before any Google request.** `summarize` now returns `needs-consent` before it touches Remote Config; only after a yes is the region read, and if it
+  is closed the screen says so and the Note is the original. H7 test: before the answer there is no Remote Config load or fetch, no Firebase app, no request to any
+  host and no injected element, in every state without the model. Unit and flow tests updated to the new order.
+- **Dev server.** `fs.allow` is now this folder and `../private-capture`. Checked on a running server: `backend/pyproject.toml` and `backend/contentbu/config.py`
+  answer 403; the module's source answers 200; the app still loads. Note: the module folder includes its git-ignored `.local/`, which is served in development.
+- **Results:** private-capture 413 tests, web 101, backend 682 passed.

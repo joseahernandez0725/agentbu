@@ -1,7 +1,7 @@
 // @vitest-environment node
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { localVerdict, normalize, personalRulesFired } from "../src/filter/localRules";
+import { localVerdict, topicTerms, normalize, personalRulesFired } from "../src/filter/localRules";
 import {
   BUSINESS_EN, BUSINESS_ES, PERSONAL_EN, PERSONAL_ES, UNSURE_EN, UNSURE_ES,
 } from "./examples";
@@ -70,5 +70,38 @@ describe("local rules: traps", () => {
       }),
       { numRuns: 300 },
     );
+  });
+});
+
+describe("the business's own topics (a real profile topic)", () => {
+  const TOPIC = "Kitchen remodeling: what changes the cost and what can stay";
+  const TEXT = "Kitchen remodeling costs go up when the cabinets have to be custom built instead of stock sizes.";
+  it("the text is unsure without the topic and business with it (the whole topic is never inside a text)", () => {
+    expect(localVerdict(TEXT)).toBe("unsure");
+    expect(localVerdict(TEXT, [TOPIC])).toBe("business");
+  });
+  it("a topic becomes its head phrase and its content words", () => {
+    expect(topicTerms(TOPIC)).toEqual({ phrase: "kitchen remodeling", words: ["kitchen", "remodeling", "changes", "cost", "stay"] });
+    expect(topicTerms("Tax").phrase).toBeNull();
+    expect(topicTerms("Quarterly estimated taxes").words).toEqual(["quarterly", "estimated"]); // "taxes" is already a generic term
+  });
+  it("one word of a topic is not enough, and a repeated word counts once", () => {
+    expect(localVerdict("The kitchen is blue.", [TOPIC])).toBe("unsure");
+    expect(localVerdict("Costs, costs and more costs.", [TOPIC])).toBe("unsure");
+  });
+  it("the phrase and one more word are enough; so are two words without the phrase", () => {
+    expect(localVerdict("Why a remodeling job runs over cost.", [TOPIC])).toBe("business");
+  });
+  it("Spanish topics work the same way", () => {
+    const topic = "Remodelación de cocinas: qué cambia el costo";
+    expect(localVerdict("La remodelación de cocinas sube el costo con gabinetes a medida.", [topic])).toBe("business");
+    expect(localVerdict("La cocina quedó linda.", [topic])).toBe("unsure");
+  });
+  it("personal evidence still wins over a matching topic", () => {
+    expect(localVerdict("My doctor says kitchen remodeling cost too much stress.", [TOPIC])).toBe("personal");
+  });
+  it("is total: odd topics never throw", () => {
+    for (const t of ["", "  ", "a", "(", "[x", "\\", ".*", "💥 emoji topic"]) expect(() => localVerdict(TEXT, [t])).not.toThrow();
+    expect(() => localVerdict(TEXT, [5 as never, null as never])).not.toThrow();
   });
 });

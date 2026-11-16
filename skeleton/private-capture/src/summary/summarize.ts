@@ -3,7 +3,8 @@
  * a timeout, a Cancel, and the trimmed original as the Note whenever nothing can be trusted.
  *
  * - Device ready: the device-only model, whatever the cloud switch says. Nothing reaches the network.
- * - Device not ready: cloud only if the region parameter allows it and the owner accepted; otherwise the original text.
+ * - Device not ready: the owner is asked first. Only after a yes is the region read from Remote Config; the cloud is used only if the
+ *   region allows it, otherwise the original text.
  * - The first attempt that fails honesty is retried once with a line added to the instruction. A thrown error, a timeout, an empty answer
  *   or a safety block gives the original at once (no second call).
  */
@@ -74,10 +75,11 @@ export async function summarize(
     // Whether a cloud call is even possible is decided before any model is built or any request is made.
     const noModel: OriginalReason = device === "unavailable" ? "no-model" : "model-not-ready";
     if (consent === "off" || !deps.remote) return original(text, noModel, 0);
+    // Ask the owner first: nothing is requested from Google (not even Remote Config) before the owner has said yes.
+    if (consent === "unasked") return { kind: "needs-consent" };
     const remote = await Promise.race([deps.remote.load(), whenCancelled(cancel)]);
     if (remote === "cancelled") return original(text, "cancelled", 0);
-    if (chooseSummaryMode({ device, regionAllowed: remote.regionAllowed, consent: "on" }) !== "cloud") return original(text, "region", 0);
-    if (consent === "unasked") return { kind: "needs-consent" };
+    if (chooseSummaryMode({ device, regionAllowed: remote.regionAllowed, consent }) !== "cloud") return original(text, "region", 0);
     request = { mode: "cloud", modelId: remote.modelId };
     instructions = remote.instructions;
   }

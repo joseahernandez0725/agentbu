@@ -185,6 +185,9 @@ describe("settings", () => {
   it("where the region parameter is closed the switch is disabled and says why", async () => {
     const h = harness({ device: new FakeDeviceModel("unavailable"), remote: new FakeRemote({ regionAllowed: false }), storage: new MemoryStorage() });
     await h.check(TEXT);
+    h.byText(en.consentAllow).click();
+    await settle(h.flow);
+    expect(h.root.textContent).toContain(en.noteIsOriginal.region);
     expect(field(h.$("#cloud-switch")).disabled).toBe(true);
     expect(h.$("#cloud-note").textContent).toBe(en.cloudUnavailable);
   });

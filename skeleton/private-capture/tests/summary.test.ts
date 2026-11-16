@@ -200,15 +200,17 @@ describe("summarize: the branches of the design", () => {
     expect(model.calls).toHaveLength(0);
     expect(remote!.loads).toBe(0);
   });
-  it("the region parameter closed: the original, and the owner is not asked", async () => {
-    const { deps, model } = setup({ device: "unavailable", remote: new FakeRemote({ regionAllowed: false }) });
+  it("the region parameter closed (after the owner said yes): the original, no model call", async () => {
+    const { deps, model, remote } = setup({ device: "unavailable", consent: "on", remote: new FakeRemote({ regionAllowed: false }) });
     expect(await summarize(deps, TEXT)).toMatchObject({ kind: "original", reason: "region" });
+    expect(remote!.loads).toBe(1);
     expect(model.calls).toHaveLength(0);
   });
-  it("not asked yet and the region allows it: ask first, call nothing", async () => {
-    const { deps, model } = setup({ device: "unavailable" });
+  it("not asked yet: ask first, and read nothing from Remote Config or the cloud before the answer", async () => {
+    const { deps, model, remote } = setup({ device: "unavailable" });
     expect(await summarize(deps, TEXT)).toEqual({ kind: "needs-consent" });
     expect(model.calls).toHaveLength(0);
+    expect(remote!.loads).toBe(0);
   });
   it("cloud on and the region allows it: the cloud model with the remote id and instructions", async () => {
     const { deps, model } = setup({ device: "downloadable", consent: "on", script: [{ kind: "answer", text: "A repaint quote." }] });

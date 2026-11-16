@@ -69,12 +69,56 @@ export const BUSINESS_TERMS: readonly Rule[] = [
   { name: "business", pattern: /\b(?:business|businesses|negocios?|empresas?)\b/ },
 ];
 
-/** How many different trade terms the text uses. */
+const STOPWORDS = new Set(
+  ("about after again also and are because been before between both but can could does doing each for from have how into its more most much not only other over same should some such than that the their them then there these they this those through under until upon very want what when where which while who whom why will with without would your " +
+    "como con cual cuales cuando del donde entre esta este esto estos hace hacen las los muy para pero por que quien sobre sin son sus una unas uno unos puede pueden solo tambien").split(" "),
+);
+/** "Kitchen remodeling: what changes the cost" becomes the head phrase "kitchen remodeling" and the words kitchen, remodeling, changes, cost. */
+export interface TopicTerms {
+  /** The part before a colon, dash or bracket, when it has more than one word. */
+  phrase: string | null;
+  /** Content words of the whole topic: 4 letters or more, not a stop word, not already a generic term. */
+  words: string[];
+}
+const wordsOf = (text: string) => normalize(text).match(/[\p{L}\p{N}]+/gu) ?? [];
+export function topicTerms(topic: string): TopicTerms {
+  const head = normalize(topic).split(/[:;(\u2014\u2013]|\s-\s/)[0].trim();
+  const headWords = wordsOf(head);
+  const phrase = headWords.length > 1 ? headWords.join(" ") : null;
+  const words = [...new Set(wordsOf(topic))].filter(
+    (w) => (w.length >= 4 || (headWords.length === 1 && w === headWords[0] && w.length >= 3)) && !STOPWORDS.has(w) && !BUSINESS_TERMS.some((r) => r.pattern.test(w)),
+  );
+  return { phrase, words };
+}
+/** A topic word also matches its simple forms: cost, costs; remodel, remodeling. Written against normalized text. */
+function wordPattern(word: string): RegExp {
+  const stem = word.replace(/(?:ing|es|ed|s)$/, "");
+  return new RegExp(`\\b${(stem.length >= 3 ? stem : word).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:ing|es|ed|e|s)?\\b`);
+}
+/**
+ * How many different trade terms the text uses: the generic ones, plus the business's own, read from its profile topics.
+ * A topic counts once for its head phrase ("kitchen remodeling") and once for each other word of it that the text uses
+ * ("cost" for "costs"); words inside a matched phrase are not counted again. Two are needed for strong evidence.
+ */
 export function businessTermCount(normalized: string, extraTerms: readonly string[] = []): number {
-  const extra = extraTerms.map(normalize).filter((term) => term.trim().length >= 3 && normalized.includes(term.trim())).length;
+  let extra = 0;
+  const seen = new Set<string>();
+  for (const topic of extraTerms) {
+    if (typeof topic !== "string" || topic.trim().length < 3) continue;
+    const { phrase, words } = topicTerms(topic);
+    const phraseHit = phrase !== null && normalized.includes(phrase);
+    if (phraseHit) extra += 1;
+    const inPhrase = new Set(phraseHit ? wordsOf(phrase) : []);
+    for (const w of words) {
+      if (inPhrase.has(w) || seen.has(w)) continue;
+      if (wordPattern(w).test(normalized)) {
+        seen.add(w);
+        extra += 1;
+      }
+    }
+  }
   return BUSINESS_TERMS.filter((rule) => rule.pattern.test(normalized)).length + extra;
 }
-
 /** Names of the personal rules that fire (for tests and explanations; never shown with the text). */
 export function personalRulesFired(text: string): string[] {
   const n = normalize(text);

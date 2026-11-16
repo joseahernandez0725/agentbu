@@ -47,7 +47,7 @@ import { createFirebaseRemote } from "../src/firebase/remoteConfig";
 import { createFirebaseSummarizer } from "../src/firebase/summarizer";
 import { CaptureFlow } from "../src/flow";
 import type { DeviceState } from "../src/types";
-import { FakeUi, MemoryStorage } from "./fakes";
+import { FakeUi, MemoryStorage, SpyNetwork } from "./fakes";
 
 const parsed = parseConfig({ firebase: { apiKey: "k", authDomain: "a", projectId: "p", storageBucket: "b", messagingSenderId: "m", appId: "i" }, appCheck: { provider: "debug" } });
 if (!parsed.ok) throw new Error("config");
@@ -104,8 +104,23 @@ describe("H7: cloud off means cloud off", () => {
   it("never answered: the question comes first, and declining it still builds nothing that can reach the cloud", async () => {
     for (const state of ["unavailable", "downloadable", "downloading"] as const) {
       const base = sdk.appCheckInits;
+      const baseFetches = sdk.rcFetches;
+      const baseLoads = sdk.rcLoads;
+      const net = new SpyNetwork();
+      net.install();
+      const added: string[] = [];
+      const observer = new MutationObserver((rs) => rs.forEach((r) => r.addedNodes.forEach((n) => n instanceof Element && added.push(n.tagName))));
+      observer.observe(document, { childList: true, subtree: true });
       const { flow } = await run(state, undefined, ["ok"]);
+      observer.disconnect();
+      net.uninstall();
       expect(flow.state).toEqual({ kind: "summarizing", asking: true });
+      // Before the owner answers: no Remote Config, no Firebase app, no request to any host, nothing injected.
+      expect(sdk.rcFetches).toBe(baseFetches);
+      expect(sdk.rcLoads).toBe(baseLoads);
+      expect(sdk.apps).toEqual([]);
+      expect(net.calls).toEqual([]);
+      expect(added.filter((t) => ["SCRIPT", "IFRAME", "LINK", "IMG"].includes(t))).toEqual([]);
       expect(sdk.calls).toBe(0);
       expect(sdk.cloudCalls).toBe(0);
       expect(sdk.models.filter((m) => m.hasCloud)).toEqual([]);

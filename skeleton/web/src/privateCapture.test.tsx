@@ -31,15 +31,15 @@ const device = (state: DeviceState, verdict = "business"): DeviceModelPort => ({
 const model = (text = "Quote and invoice, 3 rooms, 12 Mar."): SummaryModelPort => ({
   summarize: async (request) => ({ text, ranOn: request.mode === "device" ? "device" : "cloud" }),
 });
-function mockApi(submit: ReturnType<typeof vi.fn> = vi.fn()) {
+function mockApi(submit: ReturnType<typeof vi.fn> = vi.fn(), topics: string[] = ["tax"]) {
   return {
-    api: { submitCapture: submit, getProfile: vi.fn().mockResolvedValue({ name: "Acme", default_languages: ["en"], topics: ["tax"] }) } as unknown as Api,
+    api: { submitCapture: submit, getProfile: vi.fn().mockResolvedValue({ name: "Acme", default_languages: ["en"], topics }) } as unknown as Api,
     submit,
   };
 }
-function setup(o: { locale?: Locale; device?: DeviceModelPort; model?: SummaryModelPort; submit?: ReturnType<typeof vi.fn>; remote?: null } = {}) {
+function setup(o: { locale?: Locale; device?: DeviceModelPort; model?: SummaryModelPort; submit?: ReturnType<typeof vi.fn>; remote?: null; topics?: string[] } = {}) {
   localStorage.setItem("contentbu.language", o.locale ?? "en");
-  const { api, submit } = mockApi(o.submit);
+  const { api, submit } = mockApi(o.submit, o.topics);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const storage = memory();
   const ui = render(
@@ -190,6 +190,28 @@ describe.each(["en", "es"] as Locale[])("private capture in %s", (locale) => {
     const cached = JSON.stringify(client.getQueryCache().getAll().map((q) => q.state.data)) + JSON.stringify(client.getMutationCache().getAll().map((m) => [m.state.variables, m.state.data]));
     expect(cached).not.toContain("supplier");
     expect(client.getMutationCache().getAll()).toHaveLength(0);
+  });
+});
+
+describe("the business's topics reach the simple rules", () => {
+  const TOPIC = "Kitchen remodeling: what changes the cost and what can stay";
+  const REMODEL = "Kitchen remodeling costs go up when the cabinets have to be custom built instead of stock sizes.";
+  it("the real topic makes that text business, so the owner is not asked; without the topic they are", async () => {
+    const p = T("en");
+    const view = setup({ topics: [TOPIC] });
+    await screen.findByText(p.deviceUnavailable);
+    await waitFor(() => expect(screen.getByLabelText(p.pasteLabel, { selector: "textarea" })).toBeInTheDocument());
+    await new Promise((r) => setTimeout(r, 50)); // the profile arrives
+    paste(p.pasteLabel, REMODEL);
+    fireEvent.click(screen.getByRole("button", { name: p.check }));
+    expect(await screen.findByText(p.reviewTitle)).toBeInTheDocument();
+    expect(screen.queryByText(p.askTitle)).toBeNull();
+    view.unmount();
+    setup({ topics: [] });
+    await screen.findByText(p.deviceUnavailable);
+    paste(p.pasteLabel, REMODEL);
+    fireEvent.click(screen.getByRole("button", { name: p.check }));
+    expect(await screen.findByText(p.askTitle)).toBeInTheDocument();
   });
 });
 
