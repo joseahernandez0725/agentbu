@@ -70,6 +70,9 @@ Languages: write the post in {{ named | join(" and ") }}, in that order, with th
 {%- else -%}
 Language: write the post only in {{ named[0] }}.
 {%- endif %}
+{% if "es" in languages -%}
+Form of address: in the Spanish text use usted throughout ("revise", "su casa", "tenga"), never tú or vos, and never mix the two forms, even when the owner's posts above use tú.
+{% endif -%}
 The owner reads {% if owner_language == "es" %}Spanish{% else %}English{% endif %}.
 {% if required_lines %}
 End every text with this line, exactly as written (it is the contractor's license, required on every post):

@@ -65,7 +65,9 @@ async def test_the_construction_idea_prompt_asks_for_spanish_when_the_owner_read
     assert es.index("in Spanish") > es.index("Each idea has two separate fields")
 
 
-async def test_the_professional_services_idea_prompt_ignores_the_owner_language(settings):
+async def test_the_professional_services_idea_prompt_asks_for_spanish_when_the_owner_reads_spanish(settings):
     es = await _idea_prompt(settings, "professional-services", BusinessContext(owner_language="es"))
     en = await _idea_prompt(settings, "professional-services", BusinessContext(owner_language="en"))
-    assert es == en
+    assert "write the title and the summary in Spanish, even when the captures are in English" in es
+    assert "usted" in es and "in Spanish" not in en
+    assert es.index("in Spanish") > es.index("Each idea has two separate fields")

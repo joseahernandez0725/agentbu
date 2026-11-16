@@ -44,7 +44,7 @@ REQUIRED_VARS = {
         "description": "desc",
         "audience": ["bookkeepers"],
         "voice_samples": ["VOICE-SAMPLE"],
-        "owner_edits": [{"original": "ORIG-TEXT", "edited": "EDITED-TEXT"}],
+        "owner_edits": [{"original": "ORIG-TEXT", "edited": "EDITED-TEXT", "language": "en"}],
         "rejected_ideas": ["REJECTED-IDEA"],
         "idea_title": "Quarterly taxes",
         "idea_summary": "summary",
@@ -53,6 +53,9 @@ REQUIRED_VARS = {
         "max_length": 280,
         "hard_rules": ["HARD-RULE"],
         "today": "Sunday, November 8, 2026",
+        "languages": ["en"],
+        "required_lines": [],
+        "owner_language": "en",
     },
     "idea_prompt": {
         "business_name": "ContaBu",
@@ -65,12 +68,13 @@ REQUIRED_VARS = {
         "avoid_numbers": [],
     },
     "classification_prompt": {"topics": ["taxes"], "audience": ["bookkeepers"], "content": "some content"},
-    "review_prompt": {"post_text": "A post", "advisory_rules": [_RULE]},
+    "review_prompt": {"post_text": "A post", "advisory_rules": [_RULE], "owner_language": "en"},
 }
 
 
 def test_slug_and_protocol(pack):
     assert pack.slug == "professional-services"
+    assert pack.languages == ("en", "es")
     assert isinstance(pack, StylePack)
 
 
@@ -120,7 +124,7 @@ def test_generation_prompt_constraints(pack):
     assert "bullet points" in out
     assert "numbered lists" in out
     assert "Do not add any number" in out
-    assert "source_capture_id" in out and "post_text" in out
+    assert "source_capture_id" in out and '"texts"' in out and "post_text" not in out
     for marker in ("VOICE-SAMPLE", "ORIG-TEXT", "EDITED-TEXT", "REJECTED-IDEA", "HARD-RULE", "cap-1"):
         assert marker in out
     assert "280" in out

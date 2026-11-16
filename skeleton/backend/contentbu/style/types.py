@@ -150,6 +150,8 @@ class StylePack(Protocol):
     # Optional capabilities (all have defaults, read through ``contentbu.style.capabilities``):
     #   languages: tuple[str, ...]            languages the pack supports, in order; default ("en",). A post is written
     #                                         in a subset: the request's, else the profile's default, else all of them
+    #   default_languages: tuple[str, ...]    languages of a post when neither the request nor the profile names any; default
+    #                                         all of ``languages``
     #   hard_rules_for(rule_data) -> tuple[str, ...]  hard rules that depend on the business's rule data; default ``hard_rules``
     #   capture_inputs: tuple[str, ...]       capture screens, first is home; "photo" enables photo upload; default ("text",)
     #   rule_data_fields: tuple[RuleDataField, ...]   business data the rules need; default ()

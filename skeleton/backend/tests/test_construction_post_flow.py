@@ -307,7 +307,7 @@ async def test_app_setup_for_professional_services_lists_only_text(session_facto
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
             body = (await client.get(f"/api/businesses/{bid}/app")).json()
         assert body["industry"] == "professional-services"
-        assert body["capture_inputs"] == ["text"] and body["languages"] == ["en"] and body["owner_language"] == "en"
+        assert body["capture_inputs"] == ["text"] and body["languages"] == ["en", "es"] and body["owner_language"] == "en"
         assert body["default_languages"] == ["en"]
     finally:
         await _wipe(session_factory, bid)

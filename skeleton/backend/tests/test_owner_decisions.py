@@ -324,17 +324,22 @@ def test_an_invalid_request_is_refused(bad):
         resolve_post_languages(PACK, bad, [])
 
 
-def test_professional_services_stays_english_only():
+def test_professional_services_writes_english_unless_asked_and_also_supports_spanish():
+    assert resolve_post_languages(PS_PACK, None, []) == ("en",)
     assert resolve_post_languages(PS_PACK, ["en"], []) == ("en",)
+    assert resolve_post_languages(PS_PACK, ["es"], []) == ("es",)
+    assert resolve_post_languages(PS_PACK, ["en", "es"], []) == ("en", "es")
+    assert resolve_post_languages(PS_PACK, None, ["es", "en"]) == ("es", "en")
     with pytest.raises(InvalidLanguagesError):
-        resolve_post_languages(PS_PACK, ["es"], [])
+        resolve_post_languages(PS_PACK, ["fr"], [])
 
 
 def test_default_languages_are_validated_against_the_pack():
     assert validate_default_languages(PACK, []) == []
     assert validate_default_languages(PACK, ["es", "en"]) == []
     assert [i.field for i in validate_default_languages(PACK, ["es", "es"])] == ["default_languages"]
-    assert [i.field for i in validate_default_languages(PS_PACK, ["es"])] == ["default_languages"]
+    assert validate_default_languages(PS_PACK, ["es"]) == []
+    assert [i.field for i in validate_default_languages(PS_PACK, ["fr"])] == ["default_languages"]
 
 
 @settings(max_examples=200)

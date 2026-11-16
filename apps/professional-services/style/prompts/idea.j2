@@ -10,6 +10,7 @@ Variables (all required, StrictUndefined):
   today          str            Today's date in the business time zone, e.g. "Sunday, November 8, 2026".
   kind           str            "research" or "search_query" (the capture is only a query the owner typed).
   avoid_numbers  list[str]      Numbers a previous attempt invented; the idea must not contain them.
+  owner_language str (optional) "en" or "es": the language of the idea title and summary for the owner.
 Output contract: "title" is at most 80 characters (a longer one is shortened by the app); "summary" is separate.
 -#}
 You propose post ideas for {{ business_name }}, built only from what the owner has captured.
@@ -42,5 +43,7 @@ Propose educational ideas for the audience. Each idea must rest on at least one 
 Each idea has two separate fields:
 - title: a short headline, at most 80 characters, no trailing period. Keep the explanation out of the title.
 - summary: one or two sentences saying what the post would explain and why it helps the audience.
-
+{% if owner_language is defined and owner_language == "es" %}
+Language: write the title and the summary in Spanish, even when the captures are in English: the owner reads Spanish. Address the owner as usted, never as tú. The JSON keys stay in English.
+{% endif %}
 Respond only with JSON: {"ideas": [{"title": "...", "summary": "...", "source_capture_ids": ["<capture id>"]}]}

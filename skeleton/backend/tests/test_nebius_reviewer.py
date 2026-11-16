@@ -168,7 +168,7 @@ async def test_prompt_contains_post_and_rules(settings, two_rules):
         assert r.slug in prompt
         assert r.prompt_instruction in prompt
     assert prompt == two_rules.review_prompt.render(
-        post_text=POST, advisory_rules=[RULE_A, RULE_B]
+        post_text=POST, advisory_rules=[RULE_A, RULE_B], owner_language="en"
     )
 
 

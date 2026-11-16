@@ -1,10 +1,11 @@
 {#-
 Review prompt (professional-services).
 Variables (all required, StrictUndefined):
-  post_text       str                Post to review.
+  post_text       str                The Caption to review (every language, in order).
   advisory_rules  list[AdvisoryRule] Rules to evaluate (slug, description, prompt_instruction).
+  owner_language  str                "en" or "es": write each reason in this language, the owner's.
 -#}
-Review the post below against each rule. This review is advisory only.
+Review the post below against each rule. This review is advisory only. The post may contain the same message in more than one language; review all of it, and apply each rule to every language.
 
 Post:
 {{ post_text }}
@@ -14,6 +15,6 @@ Rules:
 - {{ r.slug }}: {{ r.description }} {{ r.prompt_instruction }}
 {% endfor %}
 
-For every rule, say whether the post violates it and give a short reason.
+For every rule, say whether the post violates it and give a short reason{% if owner_language == "es" %}, written in Spanish{% endif %}.
 
 Respond only with JSON: {"flags": [{"rule": "<rule slug>", "flagged": true | false, "reason": "..."}]}

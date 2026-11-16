@@ -69,7 +69,7 @@ def write_profile(apps_dir: Path, data: dict) -> None:
 
 def test_professional_services_gets_every_default():
     pack = load_style_pack("professional-services")
-    assert pack_languages(pack) == ("en",)
+    assert pack_languages(pack) == ("en", "es")  # supported since the professional-services languages work
     assert pack_capture_inputs(pack) == ("text",)
     assert pack_rule_data_fields(pack) == ()
     assert pack_required_lines(pack, {}) == ()
@@ -79,7 +79,7 @@ def test_professional_services_gets_every_default():
 
 def test_professional_services_declares_no_construction_capability():
     pack = load_style_pack("professional-services")
-    for name in ("languages", "capture_inputs", "rule_data_fields", "required_lines", "trade_terms"):
+    for name in ("capture_inputs", "rule_data_fields", "required_lines", "trade_terms"):
         assert not hasattr(pack, name)
 
 

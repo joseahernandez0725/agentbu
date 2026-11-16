@@ -37,6 +37,11 @@ NETWORKS: dict[str, Network] = {
     ),
 }
 
+# Languages the pack supports, in its order. A business that sets no default of its own (ContaBu's profile sets
+# none) writes in English, so nothing changes for it unless the owner (or one request) chooses Spanish or both.
+LANGUAGES: tuple[str, ...] = ("en", "es")
+DEFAULT_LANGUAGES: tuple[str, ...] = ("en",)
+
 # Declared by slug; resolved lazily through the check registry.
 CHECK_SLUGS: tuple[str, ...] = ("length_limit", "number_coverage")
 
@@ -47,15 +52,18 @@ ADVISORY_RULES: tuple[AdvisoryRule, ...] = (
         prompt_instruction=(
             "Flag the post if it tells a specific reader or business what to do with their own taxes "
             "(for example 'you should deduct X' or 'file as an S corp'). General explanations of a rule, "
-            "ending with a pointer to a tax professional for the reader's own case, are fine."
+            "ending with a pointer to a tax professional for the reader's own case, are fine. Apply the rule to every "
+            "language of the post: in Spanish, for example, 'debe deducir X' or 'presente como S corp' is the same "
+            "violation."
         ),
     ),
 )
 
 # Hard rules of the industry (the business supplies any data they need).
 HARD_RULES: tuple[str, ...] = (
-    "No personalized tax advice: explain the rule and tell readers to check their own case with a tax professional.",
-    "Every number cites its source.",
+    "No personalized tax advice: explain the rule and tell readers to check their own case with a tax professional, "
+    "in every language of the post.",
+    "Every number cites its source, and each language of the post carries the same numbers.",
 )
 
 
@@ -66,6 +74,8 @@ def _template(name: str) -> PromptTemplate:
 class ProfessionalServicesPack:
     slug = SLUG
     hard_rules = HARD_RULES
+    languages = LANGUAGES
+    default_languages = DEFAULT_LANGUAGES
 
     def __init__(self) -> None:
         self.generation_prompt = _template("generation")

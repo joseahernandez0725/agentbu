@@ -61,6 +61,14 @@ class InvalidLanguagesError(ValueError):
     """A request names languages the style pack does not support, none at all, or one twice (maps to 422)."""
 
 
+def pack_default_languages(pack: Any) -> tuple[str, ...]:
+    """The languages of a post when neither the request nor the business names any: the pack's optional
+    ``default_languages`` (only those it supports, in its order), else every language it supports."""
+    supported = pack_languages(pack)
+    declared = tuple(getattr(pack, "default_languages", ()))
+    return tuple(l for l in supported if l in declared) or supported
+
+
 def check_languages(pack: Any, languages: Sequence[str]) -> bool:
     """True when ``languages`` is non-empty, has no repeat and every item is supported by the pack."""
     supported = pack_languages(pack)
@@ -74,8 +82,8 @@ def resolve_post_languages(
 ) -> tuple[str, ...]:
     """The languages (in order) a new post is written in.
 
-    The request wins when it names any; otherwise the business's default; otherwise every language the pack
-    supports. An invalid request raises :class:`InvalidLanguagesError`. A stored default that the pack no longer
+    The request wins when it names any; otherwise the business's default; otherwise the pack's own default
+    (``default_languages``, when it declares one); otherwise every language the pack supports. An invalid request raises :class:`InvalidLanguagesError`. A stored default that the pack no longer
     supports is filtered rather than raised, because the owner did not just ask for it.
     """
     if requested is not None:
@@ -84,7 +92,7 @@ def resolve_post_languages(
         return tuple(requested)
     supported = pack_languages(pack)
     usable = tuple(dict.fromkeys(l for l in default if l in supported))
-    return usable or supported
+    return usable or pack_default_languages(pack)
 
 
 def pack_first_person_words(pack: Any) -> dict[str, tuple[str, ...]]:

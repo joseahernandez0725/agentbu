@@ -358,7 +358,7 @@ def test_k9_the_scan_covers_real_files():
     assert {"schemas.py", "number_coverage.py", "App.tsx"} <= names
 
 
-def test_k9_professional_services_keeps_its_one_text_defaults():
+def test_k9_professional_services_keeps_its_text_only_defaults():
     from contentbu.style.capabilities import (
         pack_capture_inputs,
         pack_languages,
@@ -367,7 +367,7 @@ def test_k9_professional_services_keeps_its_one_text_defaults():
     )
 
     pack = load_style_pack("professional-services")
-    assert (pack_languages(pack), pack_capture_inputs(pack), pack_rule_data_fields(pack)) == (("en",), ("text",), ())
+    assert (pack_languages(pack), pack_capture_inputs(pack), pack_rule_data_fields(pack)) == (("en", "es"), ("text",), ())
     assert pack_required_lines(pack, {}) == ()
     report = run_post_checks(pack, {}, {"en": "A short post."}, [], pack.network("linkedin"))
     assert report.compliant
