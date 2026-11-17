@@ -4,6 +4,10 @@ Usage (from ``skeleton/backend``, with its virtualenv)::
 
     .venv/bin/python ../../.kiro/scripts/verify_industry.py <slug>
 
+For NEW apps only (apps built from an ``INDUSTRY.md``). On ``construction`` and ``professional-services`` it reports
+leftovers by design: they have no ``INDUSTRY.md``, hold real business data instead of TODO markers, and legitimately use
+the wording the leftover scan looks for. Those failures are expected, not bugs.
+
 Exit code 0 when every check passes, 1 otherwise. The checks mirror what the pack tests of the existing apps assert,
 for any slug: the real loader loads the pack, the four prompts render with the variables the skeleton passes, a
 missing variable raises, the declared checks resolve, a text over the limit fails ``length_limit``, the example
@@ -196,9 +200,19 @@ def verify_profiles(slug: str) -> None:
                 check(False, f"{name}: valid once the TODO markers are filled: {exc}")
 
 
+USAGE = (
+    "usage: verify_industry.py <slug>\n"
+    "Verifies a NEW industry app built from apps/<slug>/INDUSTRY.md. It is for new apps only: on the two existing\n"
+    "apps (construction, professional-services) it reports leftovers by design."
+)
+
+
 def main(argv: list[str]) -> int:
+    if len(argv) == 2 and argv[1] in ("-h", "--help"):
+        print(USAGE)
+        return 0
     if len(argv) != 2 or not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", argv[1]):
-        print("usage: verify_industry.py <slug>", file=sys.stderr)
+        print(USAGE, file=sys.stderr)
         return 2
     slug = argv[1]
     if not (APPS / slug).is_dir():

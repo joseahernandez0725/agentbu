@@ -151,6 +151,10 @@ From `skeleton/backend`, using its virtualenv:
 .venv/bin/python -m pytest tests/test_style_loader.py tests/test_style_types.py -q
 ```
 
+**`verify_industry.py` is for new apps only.** On `construction` and `professional-services` it reports leftovers by
+design (no `INDUSTRY.md`, real business data instead of TODO markers, wording the scan looks for). Never "fix" those
+two apps to make it pass.
+
 `verify_industry.py` loads the pack through the real loader, renders the four prompts with the variables the skeleton
 passes (and checks that a missing variable raises), resolves the checks, checks a text over the limit fails
 `length_limit`, checks the example profile is refused for its TODO markers and valid once they are filled, and scans for
