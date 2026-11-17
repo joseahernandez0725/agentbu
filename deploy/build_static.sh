@@ -5,12 +5,19 @@
 #   supportbu/   deploy/sites/supportbu (a placeholder page)
 # Then run deploy/check_static.py on the result. Nothing here talks to Google Cloud.
 #
-# Needs apps/contentbu/private-capture/firebase-config.local.json with the production Firebase web config and
-# appCheck.provider = "recaptcha-v3" (the owner's file, git-ignored). With the debug provider the check below fails.
+# Needs apps/contentbu/private-capture/firebase-config.production.json (the owner's file, git-ignored, public values only) with the
+# production Firebase web config and appCheck.provider = "recaptcha-enterprise". Both Vite builds read it in place of
+# firebase-config.local.json (which stays on the debug provider for localhost). The check at the end fails on the debug provider and
+# when the production provider is missing from a bundle.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$ROOT/deploy/public"
+
+if [ ! -f "$ROOT/apps/contentbu/private-capture/firebase-config.production.json" ]; then
+  echo "build_static: apps/contentbu/private-capture/firebase-config.production.json is missing" >&2
+  exit 1
+fi
 
 rm -rf "$OUT"
 mkdir -p "$OUT/contentbu/private-capture" "$OUT/agentbu" "$OUT/supportbu"
@@ -31,4 +38,4 @@ cp -R "$ROOT/deploy/sites/agentbu/." "$OUT/agentbu/"
 cp -R "$ROOT/deploy/sites/supportbu/." "$OUT/supportbu/"
 
 echo "== checks"
-python3 "$ROOT/deploy/check_static.py" "$OUT"
+"$ROOT/apps/contentbu/backend/.venv/bin/python" "$ROOT/deploy/check_static.py" "$OUT"

@@ -32,6 +32,16 @@ owner's decision are in **Questions** at the end of this file. Where a question 
 | 9 | **Blaze** plan on the owner's existing billing account, **$10 per month** budget alert set by the owner. | Requirement 8.2 amount is $10. |
 | 10 | Cloud Run: min instances 0, max 2, startup CPU boost, small image. During judging the owner sets min instances to 1 by hand. | Runbook gives the command and its undo (`deploy/README.md`). |
 
+Decisions of the second round (17 Nov 2026, after tasks 1 to 6 were approved):
+
+| # | Decision | Effect |
+|---|---|---|
+| 11 | App Check uses **reCAPTCHA Enterprise** (Fraud Defense, score-based key for agentbu, contentbu and supportbu `.web.app` and the default domains), because Google marks Classic v3 deprecated. Config value `recaptcha-enterprise`, provider `ReCaptchaEnterpriseProvider`. | Requirement 2.7 reads this way. The production build reads `firebase-config.production.json`; the local file stays on debug for localhost. |
+| 12 | Blaze is on. Gemini has a $2 spend cap (pauses the service). The $10 budget is alerts-only and scoped to `contentbu-73210`. | Requirements 8.2 and 8.3 are done. |
+| 13 | **Daily Nebius cost cap inside the app.** Setting `NEBIUS_DAILY_COST_CAP_USD` (default 1). When today's logged cost (UTC day, all businesses) reaches it, every Nebius call is refused with 503 `daily_limit_reached` and a plain message, before Nebius is called. New requirement 8.6. | Tested (property D9, route tests, web strings in English and Spanish). |
+| 14 | The owner creates a new production Nebius key `agentbu-production` at the secrets step. | Task 7.4. |
+| 15 | Runbook commands use `.venv/bin/python` and `.venv/bin/alembic`, never bare ones. | `deploy/README.md`. |
+
 Consequences found while doing tasks 1 to 6 (details in `design.md`):
 
 - **The seed refuses a `TODO(owner)` profile already, always** (`read_seed_file`). Requirement 7.6's `--production` flag would change nothing, so it is **not added**. D7 tests the existing refusal through the command's exit code.
@@ -51,6 +61,10 @@ Consequences found while doing tasks 1 to 6 (details in `design.md`):
 - Owner accounts or login. Tokens stay as they are (`python -m agentbu.token`).
 - Rewriting git history of the public repository (see Question 3; the owner decides).
 - Autoscaling beyond a small fixed ceiling, load testing, multi-region, backups beyond what the chosen database provider gives.
+
+### Requirement 8.6 (added 17 Nov 2026): daily cost cap
+
+THE backend SHALL refuse every call to Nebius once the estimated cost logged today (UTC day, all businesses) has reached `NEBIUS_DAILY_COST_CAP_USD` (default 1 USD): the route answers 503 with code `daily_limit_reached` and a plain message, the owner's content is not echoed, nothing is sent to Nebius, and nothing is stored. The MCP connector answers the same sentence. The PWA shows it in English and Spanish.
 
 ## Glossary
 

@@ -41,6 +41,7 @@ export const en = {
     photoNeedsNote: "We could not describe this photo. Add a short note about the job and try again.",
     noteTooLong: (max: number) => `The note is too long. Keep it under ${max} characters.`,
     aiUnavailable: "The writing service is not available right now. Try again in a few minutes.",
+    dailyLimitReached: "The daily limit of the writing service has been reached. Try again tomorrow.",
     styleUnavailable: "This business's style is unavailable. Try again later.",
   },
   capture: {

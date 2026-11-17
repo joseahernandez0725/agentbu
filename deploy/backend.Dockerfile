@@ -10,8 +10,9 @@ COPY agentbu/backend/agentbu agentbu/backend/agentbu
 COPY apps/contentbu/backend/pyproject.toml apps/contentbu/backend/pyproject.toml
 COPY apps/contentbu/backend/contentbu apps/contentbu/backend/contentbu
 # No [dev] extra. The base goes first because ContentBu depends on it.
-RUN pip install --no-cache-dir --prefix=/install ./agentbu/backend \
- && pip install --no-cache-dir --prefix=/install ./apps/contentbu/backend
+# One command for both: ContentBu depends on "agentbu", which pip finds among the two local paths (a separate install
+# into --prefix would not see the first one and would look for "agentbu" on PyPI).
+RUN pip install --no-cache-dir --prefix=/install ./agentbu/backend ./apps/contentbu/backend
 
 # ---- run -----------------------------------------------------------------------------------------------------------------
 FROM python:3.14-slim

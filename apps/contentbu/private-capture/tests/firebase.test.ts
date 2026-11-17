@@ -54,8 +54,8 @@ describe("App Check provider guard", () => {
     expect(() => assertAppCheckAllowed("debug", "evil.localhost.example.com")).toThrow(ConfigError);
   });
   it("reCAPTCHA needs a site key; an unknown provider is refused", () => {
-    expect(() => assertAppCheckAllowed("recaptcha-v3", "x.web.app", "")).toThrow(ConfigError);
-    expect(() => assertAppCheckAllowed("recaptcha-v3", "x.web.app", "key")).not.toThrow();
+    expect(() => assertAppCheckAllowed("recaptcha-enterprise", "x.web.app", "")).toThrow(ConfigError);
+    expect(() => assertAppCheckAllowed("recaptcha-enterprise", "x.web.app", "key")).not.toThrow();
     expect(() => assertAppCheckAllowed("custom", "localhost")).toThrow(ConfigError);
   });
 });

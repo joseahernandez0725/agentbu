@@ -4,9 +4,9 @@ The owner runs this on their own machine with the throwaway database's URL in ``
 of the shell, never written to a file or the chat). The script never prints the URL or the password.
 
     read -rs CHECK_DATABASE_URL && export CHECK_DATABASE_URL        # paste the URL, press Enter (nothing is echoed)
-    python deploy/check_database.py                                  # 1. before the migrations: URL form, version, bytea
-    ALEMBIC_DATABASE_URL="$CHECK_DATABASE_URL" alembic upgrade head  # 2. from agentbu/backend
-    python deploy/check_database.py --after-migrate                  # 3. tables and the migration head
+    apps/contentbu/backend/.venv/bin/python deploy/check_database.py                  # 1. before the migrations: URL form, version, bytea
+    (cd agentbu/backend && ALEMBIC_DATABASE_URL="$CHECK_DATABASE_URL" .venv/bin/alembic upgrade head)   # 2.
+    apps/contentbu/backend/.venv/bin/python deploy/check_database.py --after-migrate  # 3. tables and the migration head
 
 It refuses a database whose name does not end in ``_check``, so it can never touch production.
 """
@@ -78,7 +78,9 @@ async def _run(url: URL, after_migrate: bool) -> list[str]:
             if parse_major(version) < MIN_VERSION:
                 failures.append(f"PostgreSQL {MIN_VERSION} or newer is required")
             ssl_on = (await conn.execute(text("SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()"))).scalar()
-            print(f"connection uses TLS: {bool(ssl_on)}")
+            # The URL check above already refuses a remote URL without ssl=require, so the client side is encrypted. This line only
+            # reports what the server sees: on Neon the server sits behind a TLS proxy and shows "no" even on an encrypted link.
+            print(f"TLS between the client and the server: required by the URL (ssl=require); the server itself reports {'yes' if ssl_on else 'no (normal behind Neon\'s TLS proxy)'}")
             # Prepared statements run twice (a pooler in transaction mode breaks the second use) and a 1 MiB bytea
             # round trip (photos live in a bytea column).
             for _ in range(3):

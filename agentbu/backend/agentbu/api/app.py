@@ -31,7 +31,7 @@ from starlette.middleware.cors import CORSMiddleware
 
 from agentbu.api.uploads import MULTIPART_OVERHEAD, UploadLimit
 from agentbu.auth.errors import AuthenticationError, ForbiddenError, RateLimitExceeded
-from agentbu.components.nebius import NebiusError
+from agentbu.components.nebius import NebiusDailyLimitError, NebiusError
 from agentbu.config import get_settings
 from agentbu.limits import AppLimits
 from agentbu.logging_redaction import AccessLog, configure_logging, install_log_redaction
@@ -154,6 +154,10 @@ def create_app(
     @app.exception_handler(UnknownStylePackError)
     async def _bad_pack(_: Request, exc: UnknownStylePackError) -> JSONResponse:
         return _json(500, detail="The business's style pack is unavailable.", code="style_pack_unavailable")
+
+    @app.exception_handler(NebiusDailyLimitError)
+    async def _nebius_daily_limit(_: Request, exc: NebiusDailyLimitError) -> JSONResponse:
+        return _json(503, detail=str(exc), code="daily_limit_reached")
 
     @app.exception_handler(NebiusError)
     async def _nebius(_: Request, exc: NebiusError) -> JSONResponse:

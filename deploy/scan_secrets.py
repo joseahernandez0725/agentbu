@@ -13,7 +13,7 @@ A finding names the file, the line and the kind. It **never prints the matched t
 In a git checkout the scan covers the files git would add (tracked and untracked, minus ``.gitignore``), so local files such
 as ``.env`` and ``*.local.json`` that git ignores are not read. Elsewhere it walks the folder and skips tool folders.
 
-Usage: ``python deploy/scan_secrets.py [folder]`` (default: the repository). Exit 0 clean, 1 findings.
+Usage: ``apps/contentbu/backend/.venv/bin/python deploy/scan_secrets.py [folder]`` (default: the repository). Exit 0 clean, 1 findings.
 """
 from __future__ import annotations
 

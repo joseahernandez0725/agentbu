@@ -3,6 +3,10 @@
 Revision ID: ${up_revision}
 Revises: ${down_revision | comma,n}
 Create Date: ${create_date}
+
+Backward compatible with the previous release: YES or NO (say which, and why).
+A migration runs BEFORE the new revision gets traffic and the old revision keeps serving for a while, so it must only add
+(tables, nullable or defaulted columns). Dropping or renaming something goes in the release after the code stops using it.
 """
 
 from __future__ import annotations

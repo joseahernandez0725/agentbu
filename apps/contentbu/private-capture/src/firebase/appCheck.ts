@@ -7,11 +7,12 @@ import { assertAppCheckAllowed, ConfigError } from "./appCheckGuard";
  * a script from google.com).
  *
  * The debug provider is for localhost only. In debug mode the SDK never asks the provider for a token (it exchanges the debug token
- * instead), so the provider is a `CustomProvider` that does nothing: `ReCaptchaV3Provider` would load the reCAPTCHA script at
+ * instead), so the provider is a `CustomProvider` that does nothing: `ReCaptchaEnterpriseProvider` would load the reCAPTCHA script at
  * initialization even in debug mode (seen in the owner's Network panel), and the debug path has no use for it.
  * The SDK prints the debug token in the developer console for the owner to register. The module never reads, stores or logs it.
  *
- * The reCAPTCHA v3 provider is the production one (deployment spec, requirement 2.7). It is built only on its own branch, after the
+ * The reCAPTCHA Enterprise provider (Firebase console: Fraud Defense, score-based key) is the production one (deployment spec, requirement 2.7;
+ * Google marks reCAPTCHA Classic v3 as deprecated). It is built only on its own branch, after the
  * guard has checked the site key, and it never sets the debug token variable.
  */
 export async function activateAppCheck(
@@ -20,9 +21,9 @@ export async function activateAppCheck(
   hostname: string = globalThis.location?.hostname ?? "",
 ): Promise<void> {
   assertAppCheckAllowed(appCheck.provider, hostname, appCheck.siteKey);
-  if (appCheck.provider === "recaptcha-v3") {
-    const { initializeAppCheck, ReCaptchaV3Provider } = await import("firebase/app-check");
-    initializeAppCheck(app, { provider: new ReCaptchaV3Provider(appCheck.siteKey.trim()), isTokenAutoRefreshEnabled: true });
+  if (appCheck.provider === "recaptcha-enterprise") {
+    const { initializeAppCheck, ReCaptchaEnterpriseProvider } = await import("firebase/app-check");
+    initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(appCheck.siteKey.trim()), isTokenAutoRefreshEnabled: true });
     return;
   }
   (globalThis as { FIREBASE_APPCHECK_DEBUG_TOKEN?: boolean | string }).FIREBASE_APPCHECK_DEBUG_TOKEN = true;

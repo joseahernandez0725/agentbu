@@ -26,6 +26,19 @@ Working rules for every task:
 - Do not run tests or any command against the Production_Database. `TEST_DATABASE_URL` stays the local test database.
 - No new runtime dependency in the backend or the web apps.
 
+## Progress (17 Nov 2026, second round)
+
+Done before task 7: TLS wording of `check_database.py`; App Check changed to reCAPTCHA Enterprise (code, guard, tests, production build reads `firebase-config.production.json`);
+daily Nebius cost cap (decision 13); runbook uses `.venv/bin/python`. Task 3.3, 5.4, 6.3 and 7.1 were done by the owner.
+Task 7: 7.2 done (APIs, Artifact Registry `contentbu` with a keep-last-3 policy, Hosting sites `contentbu`, `agentbu`, `supportbu`); 7.3 runtime account `contentbu-run` and per-secret accessor done;
+7.4 secrets created empty, **waiting for the owner to add the two values**; 7.5 log exclusion done (proof after the first deploy); 7.6 done by the owner.
+
+Third round (17 Nov 2026): secrets exist (7.4 done). Task 8 done: `deploy/release.sh`, `deploy/smoke_check.py`, the runbook, the migration template note.
+Task 9.1 done: image `api:53101a8-dirty` built on Cloud Build (the first build failed because two separate `pip install --prefix` calls cannot see each other; fixed with one command),
+migration job ran 0001 to 0007 on the production database, service `contentbu-api` revision `contentbu-api-00001-lev` deployed (first revision takes the traffic), Hosting
+deployed (three sites), smoke check passes (empty demo list allowed until seeding), and the `/mcp/` log exclusion is proven. **Stopped before 9.2 (seeding, owner).**
+Still open: the MCP Host header proof needs a real `mcp` token (after seeding), `MCP_ALLOWED_HOSTS` may need the legacy `*.a.run.app` name too.
+
 ## Tasks
 
 - [x] 1. Decisions and price check
@@ -107,25 +120,25 @@ Working rules for every task:
     - _Requirements: 1.1, 8.3_
   - [ ] 7.3 Create the runtime service account `contentbu-run` and the deployer role bindings; grant `secretAccessor` per secret. Print the resulting policy for review.
     - _Requirements: 1.6, 3.3_
-  - [ ] 7.4 **[OWNER]** Create the secrets `contentbu-nebius-api-key` and `contentbu-database-url` and their first versions (Kiro supplies the commands; the owner types the values at a prompt, from stdin). Tell Kiro "secrets exist".
+  - [x] 7.4 **[OWNER]** Create the secrets `contentbu-nebius-api-key` and `contentbu-database-url` and their first versions (Kiro supplies the commands; the owner types the values at a prompt, from stdin). Tell Kiro "secrets exist".
     - _Requirements: 3.1, 10.3_
-  - [ ] 7.5 Add the log exclusion for `run.googleapis.com/requests` with `/mcp/` in the URL. Prove it after the first deploy (task 9). **[OWNER]** runs the sink command if the logged-in account lacks permission.
+  - [x] 7.5 Add the log exclusion for `run.googleapis.com/requests` with `/mcp/` in the URL. Prove it after the first deploy (task 9). **[OWNER]** runs the sink command if the logged-in account lacks permission.
     - _Requirements: 6.7_
   - [ ] 7.6 **[OWNER]** Create the budget alert ($10 a month, 50%, 90%, 100%, filtered to contentbu-73210) and set the spending limit in the Nebius console. Tell Kiro "created".
     - _Requirements: 8.2, 8.3, 10.1_
 
 - [ ] 8. Release script and runbook
-  - [ ] 8.1 `deploy/release.sh` (one function per step: preflight, build, migrate, deploy, verify, promote, hosting, smoke) and `deploy/smoke_check.py` (Requirement 9.1, no Nebius, no writes). Unit-test the code parts.
+  - [x] 8.1 `deploy/release.sh` (one function per step: preflight, build, migrate, deploy, verify, promote, hosting, smoke) and `deploy/smoke_check.py` (Requirement 9.1, no Nebius, no writes). Unit-test the code parts.
     - _Requirements: 5.1, 5.2, 5.3, 5.6, 5.7, 9.1, 9.2, 9.4_
-  - [ ] 8.2 Finish `deploy/README.md`: first-time setup in the order of the owner-step table, the Release, rollback, secret rotation, seed and token commands, "what must not be deleted before 29 Jan 2027", "stop everything", cost per service.
+  - [x] 8.2 Finish `deploy/README.md`: first-time setup in the order of the owner-step table, the Release, rollback, secret rotation, seed and token commands, "what must not be deleted before 29 Jan 2027", "stop everything", cost per service.
     (The database, image, hosting, seed and min-instances sections exist already.)
     - _Requirements: 5.5, 7.2, 7.7, 7.8, 8.4, 9.5, 10.2_
-  - [ ] 8.3 Add the backward-compatibility note (Requirement 5.5) to the Alembic migration template (`script.py.mako`).
+  - [x] 8.3 Add the backward-compatibility note (Requirement 5.5) to the Alembic migration template (`script.py.mako`).
     - _Requirements: 5.5_
   - [ ] 8.4 Checkpoint: backend and web suites green. **Show the owner the release plan and the cost table; wait for approval before the first Release.**
 
 - [ ] 9. First Release and checks
-  - [ ] 9.1 Run the Release up to `verify` (build, migrate on the Production_Database, deploy with `--no-traffic`). Stop on any failure and report. Do not promote yet.
+  - [x] 9.1 Run the Release up to `verify` (build, migrate on the Production_Database, deploy with `--no-traffic`). Stop on any failure and report. Do not promote yet.
     - _Requirements: 5.1, 5.2, 5.3_
   - [ ] 9.2 **[OWNER]** Seed production from the owner's machine (commands in the runbook): Master of the Fixes from the private folder, ContaBu and Demo Home Repairs from the repository.
     Tell Kiro the demo business ids (not tokens). Then Kiro sets `PUBLIC_DEMO_BUSINESS_IDS` and `MCP_ALLOWED_HOSTS` (the `run.app` host) and updates `deploy/service.env.yaml`.

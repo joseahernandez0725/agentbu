@@ -8,9 +8,9 @@ Applies requirements 6.2 to 6.4 of the deployment spec:
 * No secret setting (``NEBIUS_API_KEY``, ``DATABASE_URL``) is in the file: those come from Secret Manager.
 
 Messages name the setting and never print its value. ``--release`` is stricter: a ``<placeholder>`` left in the file, or
-no demo business id, also fails.
+no demo business id, also fails (``--allow-no-demo`` waives the second one before seeding).
 
-Usage: ``python deploy/check_config.py [--release] [path]`` (exit 0 when clean, 1 when a rule is broken, 2 on a bad file).
+Usage: ``apps/contentbu/backend/.venv/bin/python deploy/check_config.py [--release] [path]`` (exit 0 when clean, 1 when a rule is broken, 2 on a bad file).
 """
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ def _origin_host(origin: str) -> str:
     return (urlsplit(origin).hostname or "").lower()
 
 
-def check_settings(env: Mapping[str, str], *, release: bool = False) -> list[str]:
+def check_settings(env: Mapping[str, str], *, release: bool = False, allow_no_demo: bool = False) -> list[str]:
     """Problems found, each naming a setting and never its value. Empty list: the settings pass."""
     problems: list[str] = []
 
@@ -78,7 +78,7 @@ def check_settings(env: Mapping[str, str], *, release: bool = False) -> list[str
         except ValueError:
             problems.append("PUBLIC_DEMO_BUSINESS_IDS has an entry that is not a UUID")
             break
-    if release and not demo_ids:
+    if release and not demo_ids and not allow_no_demo:
         problems.append("PUBLIC_DEMO_BUSINESS_IDS is empty: seed the demo businesses and set their ids")
 
     for name in SECRET_SETTINGS:
@@ -107,6 +107,7 @@ def parse_env_file(text: str) -> dict[str, str]:
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     release = "--release" in args
+    allow_no_demo = "--allow-no-demo" in args  # only before the demo businesses are seeded
     paths = [a for a in args if not a.startswith("--")]
     path = Path(paths[0]) if paths else DEFAULT_PATH
     try:
@@ -114,7 +115,7 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ConfigFileError) as exc:
         print(f"check_config: cannot read {path}: {exc}", file=sys.stderr)
         return 2
-    problems = check_settings(env, release=release)
+    problems = check_settings(env, release=release, allow_no_demo=allow_no_demo)
     for problem in problems:
         print(f"check_config: {problem}", file=sys.stderr)
     if not problems:

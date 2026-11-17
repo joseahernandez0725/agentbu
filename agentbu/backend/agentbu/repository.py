@@ -22,7 +22,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -814,6 +814,17 @@ class MemoryRepository:
             .order_by(NebiusCallLog.created_at, NebiusCallLog.id)
         )
         return list(result)
+
+    async def nebius_cost_since(self, since: dt.datetime) -> Decimal:
+        """Estimated Nebius cost of **every business** since ``since`` (UTC).
+
+        Deliberately not business-scoped: the daily cost cap protects one deployment's one Nebius account, so it counts
+        all calls. It reads one number and no business data.
+        """
+        total = await self._session.scalar(
+            select(func.coalesce(func.sum(NebiusCallLog.estimated_cost), 0)).where(NebiusCallLog.created_at >= since)
+        )
+        return Decimal(total or 0)
 
     # -- helpers -----------------------------------------------------------
 

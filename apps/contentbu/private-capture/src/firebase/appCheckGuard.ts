@@ -17,7 +17,7 @@ export function assertAppCheckAllowed(provider: string, hostname: string, siteKe
     }
     return;
   }
-  if (provider === "recaptcha-v3") {
+  if (provider === "recaptcha-enterprise") {
     if (!siteKey.trim()) throw new ConfigError("The reCAPTCHA site key is missing in the configuration.");
     return;
   }

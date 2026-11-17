@@ -499,7 +499,7 @@ def _site(tmp_path, files: dict[str, str]):
 
 CLEAN = {
     "index.html": "<html></html>", "sw.js": "//", "manifest.json": "{}",
-    "private-capture/index.html": "<html></html>", "assets/app.js": 'const c={appCheck:{provider:"recaptcha-v3"}}',
+    "private-capture/index.html": "<html></html>", "assets/app.js": 'const c={appCheck:{provider:"recaptcha-enterprise"}}',
 }
 
 
@@ -543,3 +543,153 @@ def test_d6_code_that_only_compares_with_debug_is_not_a_finding(tmp_path):
 def test_d6_missing_required_files_are_named(tmp_path):
     problems = check_static.check_site(_site(tmp_path, {"index.html": "x"}), required=check_static.CONTENTBU_REQUIRED)
     assert {"contentbu: missing private-capture/index.html", "contentbu: missing sw.js", "contentbu: missing manifest.json"} <= set(problems)
+
+
+def test_d6_the_contentbu_site_must_carry_the_production_provider_in_both_bundles(tmp_path):
+    enterprise = 'x={appCheck:{provider:`recaptcha-enterprise`,siteKey:`k`}}'
+    both = {**CLEAN, "assets/app.js": enterprise, "private-capture/assets/page.js": enterprise}
+    assert check_static.check_site(_site(tmp_path, both), required=check_static.CONTENTBU_REQUIRED, production_provider=True) == []
+    only_pwa = {**CLEAN, "assets/app.js": enterprise, "private-capture/assets/page.js": "x=1"}
+    problems = check_static.check_site(_site(tmp_path / "b", only_pwa), required=check_static.CONTENTBU_REQUIRED, production_provider=True)
+    assert any("private-capture has no recaptcha-enterprise" in p for p in problems)
+    none = check_static.check_site(_site(tmp_path / "c", {**CLEAN, "assets/app.js": "x=1"}), required=check_static.CONTENTBU_REQUIRED, production_provider=True)
+    assert any("the PWA has no recaptcha-enterprise" in p for p in none)
+
+
+def test_d6_the_production_build_reads_the_production_file_and_refuses_to_run_without_it():
+    script = (DEPLOY / "build_static.sh").read_text("utf-8")
+    assert "firebase-config.production.json" in script and "exit 1" in script
+    for config in ("apps/contentbu/web/vite.config.ts", "apps/contentbu/private-capture/vite.page.config.ts"):
+        text = (REPO / config).read_text("utf-8")
+        assert 'apply: "build"' in text and "firebase-config.production.json" in text, config  # dev and tests keep the local file
+
+
+def test_the_production_firebase_file_is_git_ignored():
+    ignored = (REPO / "apps/contentbu/private-capture/.gitignore").read_text("utf-8").splitlines()
+    assert "firebase-config.production.json" in ignored and "firebase-config.local.json" in ignored
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Task 8: the release script and the smoke check.
+# ---------------------------------------------------------------------------------------------------------------------
+import threading  # noqa: E402
+from http.server import BaseHTTPRequestHandler, HTTPServer  # noqa: E402
+
+smoke_check = load_deploy_module("smoke_check")
+RELEASE = (DEPLOY / "release.sh").read_text("utf-8")
+
+
+def _release_commands() -> list[str]:
+    """Every gcloud or firebase command of the script, continued lines joined."""
+    joined = re.sub(r"\\\n\s*", " ", RELEASE)
+    return [line.strip() for line in joined.splitlines() if re.search(r"(^|[\s(\"$])(gcloud|firebase) [a-z]", line) and not line.strip().startswith("#")]
+
+
+def test_every_gcloud_and_firebase_command_names_the_project_explicitly():
+    commands = _release_commands()
+    assert len(commands) >= 8
+    # `gcloud auth list` is the one command with no project (accounts are not per project).
+    missing = [c for c in commands if "--project" not in c and "gcloud auth list" not in c and not c.startswith("echo")]
+    assert missing == [], missing
+
+
+def test_the_release_never_changes_the_default_project_or_reads_a_secret_value():
+    assert "gcloud config set" not in RELEASE and "config set" not in RELEASE
+    assert "versions access" not in RELEASE and "--data-file" not in RELEASE
+    assert "gcloud config get-value" not in RELEASE  # nothing depends on the default project
+    assert 'PROJECT="contentbu-73210"' in RELEASE
+
+
+def test_the_release_checks_first_runs_migrations_before_the_revision_and_deploys_without_traffic():
+    assert RELEASE.index("scan_secrets.py") < RELEASE.index("check_config.py") < RELEASE.index("gcloud builds submit")
+    body = RELEASE[RELEASE.index("candidate)"):]
+    assert body.index("migrate") < body.index("deploy") < body.index("verify")
+    assert "--no-traffic --tag candidate" in RELEASE and "--wait" in RELEASE
+    assert 'secrets versions describe' in RELEASE and "--set-secrets" in RELEASE
+    assert ":${NEBIUS_SECRET_VERSION}" in RELEASE and not re.search(r"contentbu-[a-z-]+:latest", RELEASE)  # pinned versions, never "latest"
+    assert "--max-instances 2" in RELEASE and "--min-instances 0" in RELEASE and "--cpu-boost" in RELEASE and "--memory 1Gi" in RELEASE
+
+
+def test_the_migration_job_gets_only_the_database_secret_and_runs_alembic_from_the_image():
+    job = next(c for c in _release_commands() if "run jobs deploy" in c)
+    assert "DATABASE_URL=contentbu-database-url" in job and "NEBIUS" not in job
+    assert "--args=-c,/srv/migrate/alembic.ini,upgrade,head" in job and "--max-retries 0" in job
+
+
+class _Site(BaseHTTPRequestHandler):
+    demos: list = []
+    writes_refused = True
+    home = "<html><link rel='manifest' href='/manifest.json'></html>"
+    page = "<html><title>Private capture</title></html>"
+    seen: list = []
+
+    def log_message(self, *args):  # silence
+        pass
+
+    def _send(self, status, body, ctype="text/html"):
+        raw = body.encode()
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def do_GET(self):
+        type(self).seen.append(("GET", self.path))
+        if self.path == "/":
+            self._send(200, self.home)
+        elif self.path == "/api/demo-businesses":
+            self._send(200, json.dumps(self.demos), "application/json")
+        elif self.path.endswith("/ideas"):
+            self._send(200, "[]", "application/json")
+        elif self.path == "/private-capture/":
+            self._send(200, self.page)
+        else:
+            self._send(404, "no")
+
+    def do_POST(self):
+        type(self).seen.append(("POST", self.path))
+        self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        self._send(401 if self.writes_refused else 201, "{}", "application/json")
+
+
+def _serve(**attrs):
+    handler = type("Handler", (_Site,), {"seen": [], **attrs})
+    server = HTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, handler, f"http://127.0.0.1:{server.server_port}"
+
+
+def test_smoke_check_passes_on_a_good_site_and_only_reads_or_posts_without_a_token():
+    server, handler, url = _serve(demos=[{"id": str(uuid4()), "name": "Demo"}])
+    try:
+        assert smoke_check.run_checks(url) == []
+    finally:
+        server.shutdown()
+    assert {m for m, _ in handler.seen} == {"GET", "POST"}
+    assert sum(1 for m, _ in handler.seen if m == "POST") == 1  # the one unauthenticated write probe
+
+
+def test_smoke_check_names_each_failure():
+    server, _, url = _serve(demos=[], writes_refused=False, page="<html>other</html>")
+    try:
+        problems = smoke_check.run_checks(url)
+        lenient = smoke_check.run_checks(url, allow_no_demo=True)
+    finally:
+        server.shutdown()
+    assert any("no demo business" in p for p in problems) and not any("no demo business" in p for p in lenient)
+    assert any("without a token -> 201" in p for p in problems)
+    assert any("/private-capture/" in p for p in problems)
+
+
+def test_smoke_check_finds_a_dead_site():
+    server, _, url = _serve()
+    server.shutdown()
+    server.server_close()
+    with pytest.raises(OSError):
+        smoke_check.run_checks(url)
+
+
+def test_the_migration_template_says_to_state_backward_compatibility():
+    template = (REPO / "agentbu/backend/alembic/script.py.mako").read_text("utf-8")
+    assert "backward compatible" in template.lower()

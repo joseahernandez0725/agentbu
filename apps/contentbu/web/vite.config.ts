@@ -1,13 +1,24 @@
 import react from "@vitejs/plugin-react";
-import { loadEnv } from "vite";
+import { loadEnv, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
+
+// A production build reads the production Firebase web configuration (git-ignored, public values only) where the source says
+// `firebase-config.local.json`, which stays on the debug App Check provider for localhost. Dev server and tests are not touched.
+const productionFirebaseConfig = (): Plugin => ({
+  name: "production-firebase-config",
+  apply: "build",
+  enforce: "pre",
+  transform(code) {
+    return code.includes("firebase-config.local.json") ? code.replaceAll("firebase-config.local.json", "firebase-config.production.json") : null;
+  },
+});
 
 export default defineConfig(({ mode }) => {
   // Where `/api` is proxied. Ports 8001/5174 so ContentBu runs beside ContaBu (8000/5173); `VITE_PROXY_TARGET` points a
   // second dev server at another backend (for example the publishing check on 8201) without touching the default.
   const proxyTarget = loadEnv(mode, ".", "VITE_").VITE_PROXY_TARGET || "http://localhost:8001";
   return {
-    plugins: [react()],
+    plugins: [react(), productionFirebaseConfig()],
     // The dev server may serve this folder and the linked private-capture module (and its configuration file), and nothing else.
     server: { port: 5174, strictPort: true, fs: { allow: [".", "../private-capture"] }, proxy: { "/api": proxyTarget } },
     test: {

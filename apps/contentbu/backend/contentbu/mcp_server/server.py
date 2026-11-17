@@ -31,7 +31,7 @@ from pydantic import BaseModel, Field
 from agentbu.auth.errors import RateLimitExceeded
 from agentbu.auth.ratelimit import RateLimiter
 from agentbu.auth.tokens import AuthContext
-from agentbu.components.nebius import NebiusError
+from agentbu.components.nebius import NebiusDailyLimitError, NebiusError
 from agentbu.origin import (
     CaptureOrigin,
     CaptureTooLargeError,
@@ -149,6 +149,8 @@ def build_server() -> MCPServer:
             except NebiusError as exc:
                 if capture_was_stored(exc):
                     return IDEA_PENDING_RESULT  # the capture is kept; only the idea is missing
+                if isinstance(exc, NebiusDailyLimitError):
+                    raise ToolError(str(exc)) from None  # plain words: nothing was saved, and why
                 raise ToolError(NOT_COMPLETED_RESULT) from None
 
         if result.idea is None:

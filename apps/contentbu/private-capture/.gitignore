@@ -4,3 +4,5 @@ firebase-config.local.json
 dist/
 .local/
 node_modules/
+# Production web configuration (public values; kept out of git until the deployment decides).
+firebase-config.production.json

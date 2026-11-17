@@ -26,6 +26,7 @@ Design choices
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import time
 from dataclasses import dataclass
@@ -68,8 +69,15 @@ class NebiusAPIError(NebiusError):
         super().__init__(message)
 
 
+class NebiusDailyLimitError(NebiusError):
+    """Today's estimated Nebius cost reached ``NEBIUS_DAILY_COST_CAP_USD``; nothing was sent to Nebius."""
+
+    def __init__(self, message: str = "The daily limit of AI use has been reached. Please try again tomorrow.") -> None:
+        super().__init__(message)
+
+
 class NebiusLogSink(Protocol):
-    """Anything with ``MemoryRepository.log_nebius_call``'s shape."""
+    """Anything with ``MemoryRepository.log_nebius_call``'s shape. A sink that also has ``nebius_cost_since`` enables the daily cap."""
 
     async def log_nebius_call(self, business_id: UUID, entry: NebiusLogInput) -> None: ...
 
@@ -115,6 +123,7 @@ class NebiusClient:
         purpose: str,
         business_id: UUID,
     ) -> NebiusResponse:
+        await self._ensure_under_daily_cap()
         response_format = self._response_format(response_schema, purpose)
         start = time.perf_counter()
         completion = await self._call_with_retry(
@@ -162,6 +171,19 @@ class NebiusClient:
         ) / 1000
 
     # -- internals ---------------------------------------------------------
+    async def _ensure_under_daily_cap(self) -> None:
+        """Refuse the call when today's logged cost (UTC day, all businesses) has reached the cap.
+
+        Only a sink that can sum the log enforces it (the real repository); without one there is nothing to count.
+        Concurrent calls can overshoot the cap by what is in flight, which is a few cents.
+        """
+        total_since = getattr(self._log_sink, "nebius_cost_since", None)
+        if total_since is None:
+            return
+        midnight = dt.datetime.now(dt.UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+        if await total_since(midnight) >= self._settings.NEBIUS_DAILY_COST_CAP_USD:
+            raise NebiusDailyLimitError()
+
 
     @staticmethod
     def _response_format(schema: ResponseSchema, purpose: str) -> dict[str, Any]:
@@ -246,6 +268,7 @@ class NebiusClient:
 __all__ = [
     "NebiusAPIError",
     "NebiusClient",
+    "NebiusDailyLimitError",
     "NebiusError",
     "NebiusLogSink",
     "NebiusParseError",

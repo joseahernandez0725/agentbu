@@ -10,7 +10,7 @@ const SKIP = new Set(["node_modules", "dist", ".local", ".firebase", "package-lo
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
-    if (SKIP.has(name) || name === "firebase-config.local.json") continue;
+    if (SKIP.has(name) || name === "firebase-config.local.json" || name === "firebase-config.production.json") continue; // both git-ignored
     const p = join(dir, name);
     if (statSync(p).isDirectory()) walk(p, out);
     else out.push(p);
@@ -82,16 +82,16 @@ describe("folder guards", () => {
     const hybrid = codeFiles("src", "page").filter((f) => /hybridModel/.test(read(f))).map((f) => relative(ROOT, f)).sort();
     expect(hybrid).toEqual([`src${sep}firebase${sep}models.ts`, `src${sep}firebase${sep}summarizer.ts`]);
   });
-  it("the reCAPTCHA provider is built only on its own branch, after the guard, and never next to the debug token", () => {
+  it("the reCAPTCHA Enterprise provider is built only on its own branch, after the guard, and never next to the debug token", () => {
     const source = read(join(ROOT, "src/firebase/appCheck.ts"));
     const guard = source.indexOf("assertAppCheckAllowed(appCheck.provider");
-    const branch = source.indexOf('if (appCheck.provider === "recaptcha-v3") {');
-    const build = source.indexOf("new ReCaptchaV3Provider");
+    const branch = source.indexOf('if (appCheck.provider === "recaptcha-enterprise") {');
+    const build = source.indexOf("new ReCaptchaEnterpriseProvider");
     const debugToken = source.indexOf("FIREBASE_APPCHECK_DEBUG_TOKEN = true");
     expect(guard).toBeGreaterThan(-1);
     expect(branch).toBeGreaterThan(guard);
     expect(build).toBeGreaterThan(branch);
-    expect(source.indexOf("new ReCaptchaV3Provider", build + 1)).toBe(-1); // built once
+    expect(source.indexOf("new ReCaptchaEnterpriseProvider", build + 1)).toBe(-1); // built once
     const branchEnd = source.indexOf("return;", build);
     expect(branchEnd).toBeGreaterThan(build);
     expect(debugToken).toBeGreaterThan(branchEnd); // the debug token is set only after the reCAPTCHA branch has returned

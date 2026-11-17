@@ -11,7 +11,7 @@ export interface FirebaseWebConfig {
 
 export interface PrivateCaptureConfig {
   firebase: FirebaseWebConfig;
-  appCheck: { provider: "debug" | "recaptcha-v3"; siteKey: string };
+  appCheck: { provider: "debug" | "recaptcha-enterprise"; siteKey: string };
   backendUrl: string;
 }
 
@@ -38,7 +38,7 @@ export function parseConfig(raw: unknown): ConfigResult {
     return { ok: false, reason: "Private capture has no Firebase setup in this copy, so the on-device model is not used." };
   }
   const provider = str(r.appCheck?.provider) || "debug";
-  if (provider !== "debug" && provider !== "recaptcha-v3") {
+  if (provider !== "debug" && provider !== "recaptcha-enterprise") {
     return { ok: false, reason: "The App Check provider in the configuration is not one this page knows." };
   }
   const backendUrl = str(r.backendUrl);

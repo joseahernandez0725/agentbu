@@ -38,6 +38,7 @@ export const es: Strings = {
     photoNeedsNote: "No pudimos describir esta foto. Agrega una nota corta sobre el trabajo e inténtalo de nuevo.",
     noteTooLong: (max) => `La nota es demasiado larga. Usa menos de ${max} caracteres.`,
     aiUnavailable: "El servicio de redacción no está disponible ahora. Inténtalo en unos minutos.",
+    dailyLimitReached: "Se alcanzó el límite diario del servicio de redacción. Inténtalo mañana.",
     styleUnavailable: "El estilo de este negocio no está disponible. Inténtalo más tarde.",
   },
   capture: {

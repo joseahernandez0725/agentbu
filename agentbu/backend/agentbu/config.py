@@ -21,6 +21,8 @@ NEBIUS_FAST_MODEL      no        ``nvidia/Nemotron-3_5-Lightning`` (classificati
 NEBIUS_REVIEW_MODEL    no        Same as ``NEBIUS_FAST_MODEL`` (LLM advisory review)
 NEBIUS_VISION_MODEL    no        ``nvidia/Nemotron-3.5-Super-VL`` (reads photos; verified by a real call)
 NEBIUS_TIMEOUT_S       no        ``30`` (per-call timeout, seconds)
+NEBIUS_DAILY_COST_CAP_USD  no    ``1``. Daily cap on the estimated Nebius cost (UTC day, all businesses). At the cap every
+                                 Nebius call answers "daily limit reached" (503) instead of calling Nebius.
 NEBIUS_REASONING_BY_PURPOSE  no  JSON map ``purpose -> bool``: reasoning on (``true``) or off
                                  (``false``) per call purpose. Default: classification, idea and
                                  llm_review and vision off (fast calls, same answer); generation on. A purpose
@@ -50,6 +52,7 @@ from __future__ import annotations
 
 import os
 from functools import lru_cache
+from decimal import Decimal
 from pathlib import Path
 from typing import Literal
 
@@ -144,6 +147,9 @@ class Settings(DatabaseTestSettings):
     NEBIUS_REVIEW_MODEL: str | None = None  # falls back to NEBIUS_FAST_MODEL
     NEBIUS_VISION_MODEL: str = DEFAULT_VISION_MODEL
     NEBIUS_TIMEOUT_S: float = Field(default=30, gt=0)
+    # Daily cost cap in USD (UTC day), summed over every business from the call log. Once today's estimated cost reaches
+    # it, every Nebius call is refused with "daily limit reached". 0 refuses every call; there is no "off" value on purpose.
+    NEBIUS_DAILY_COST_CAP_USD: Decimal = Field(default=Decimal("1"), ge=0)
     NEBIUS_MODEL_RATES: dict[str, ModelRate] = Field(
         default_factory=lambda: dict(DEFAULT_MODEL_RATES)
     )

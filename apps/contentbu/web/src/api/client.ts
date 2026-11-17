@@ -101,6 +101,8 @@ export function describeError(t: Strings, error: unknown): string {
       }
     case "ai_unavailable":
       return e.aiUnavailable;
+    case "daily_limit_reached":
+      return e.dailyLimitReached;
     case "style_pack_unavailable":
       return e.styleUnavailable;
     default:
