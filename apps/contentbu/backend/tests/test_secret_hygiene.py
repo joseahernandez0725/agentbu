@@ -211,3 +211,53 @@ async def test_c8_token_list_output_and_the_database_hold_no_raw_token(env, sess
     for h in hashes:
         assert h not in listing  # list never shows the hash
     assert "revoked" in listing and "active" in listing
+
+
+# -- D2: the production entry point (deployment spec) ---------------------------------------------------------------
+
+path_segments = st.from_regex(r"[A-Za-z0-9_\-]{8,40}", fullmatch=True)
+
+
+# Feature: deployment, Property D2: no secret reaches the app's logs
+# Validates: Requirements 6.6, 6.8
+@settings(max_examples=25, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@given(calls=st.lists(st.tuples(tokens, path_segments), min_size=1, max_size=3))
+async def test_d2_the_production_entry_point_writes_no_secret_to_the_log(engine, caplog, capsys, calls):
+    """``create_default_app`` is what the container runs. Only the engine is the test one; everything else is the real path."""
+    from agentbu.api import app as app_module
+    from agentbu.config import get_settings
+    from contentbu.config import get_contentbu_settings
+
+    caplog.clear()
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("DATABASE_URL", "postgresql+asyncpg://unused/unused")  # never connected: the engine below replaces it
+        mp.setenv("NEBIUS_API_KEY", "not-a-real-key")
+        mp.setenv("MCP_ALLOWED_HOSTS", "t")
+        mp.setattr(app_module, "create_async_engine", lambda url, **kwargs: engine)
+        get_settings.cache_clear()
+        get_contentbu_settings.cache_clear()
+        try:
+            app = app_module.create_default_app()
+        finally:
+            get_settings.cache_clear()
+            get_contentbu_settings.cache_clear()
+
+    assert logging.getLogger("uvicorn.access").disabled  # the container also starts uvicorn with --no-access-log
+    secrets: list[str] = []
+    with caplog.at_level(logging.DEBUG):
+        async with app.router.lifespan_context(app), httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://t"
+        ) as client:
+            for token, segment in calls:
+                secrets += [token, segment]
+                await client.post(f"/mcp/{token}", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+                await client.get(f"/mcp/{segment}")
+                await client.get("/api/me", headers=bearer(token))
+                await client.get(f"/api/me?token={token}")
+
+    captured = capsys.readouterr()
+    output = "\n".join([caplog.text, captured.out, captured.err])
+    output += "\n".join(r.getMessage() + (r.exc_text or "") for r in caplog.records)
+    for secret in secrets:
+        assert secret not in output
+    assert f"/mcp/{PLACEHOLDER}" in output  # the production access log ran and redacted the path

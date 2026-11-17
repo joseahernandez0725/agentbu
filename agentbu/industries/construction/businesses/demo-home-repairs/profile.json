@@ -1,0 +1,39 @@
+{
+  "style_pack": "construction",
+  "profile": {
+    "name": "Demo Home Repairs",
+    "description": "A fictional bilingual home-repair contractor in the Bay Area, invented for the public demo. It is not a real business: its name, phone number and license number are examples.",
+    "audience": [
+      "Homeowners who read English and Spanish",
+      "Landlords with small rental properties"
+    ],
+    "topics": [
+      "Small repairs that prevent bigger ones: caulking, grout, gutters, drains",
+      "Seasonal home maintenance checklists",
+      "When a repair needs a licensed contractor and when it is a weekend job",
+      "Water leaks: the signs to look for and who to call"
+    ],
+    "trusted_sources": [
+      "cslb.ca.gov",
+      "energy.ca.gov",
+      "epa.gov"
+    ],
+    "voice_samples": [
+      "A small drip under the sink is cheap to fix today and expensive to fix after the cabinet floor swells.\n\nCheck under every sink once a month with a flashlight and a dry paper towel. If the towel comes up wet, call someone before the weekend.",
+      "Un goteo pequeño bajo el fregadero es barato de arreglar hoy y caro cuando se hincha el piso del gabinete.\n\nUna vez al mes, revisa con una linterna y una toalla de papel seca. Si sale mojada, llama a alguien antes del fin de semana."
+    ],
+    "hard_rules": [
+      "Only real projects: never invent a project, a client or a number"
+    ],
+    "timezone": "America/Los_Angeles",
+    "owner_language": "en",
+    "rule_data": {
+      "license_number": "0000000",
+      "license_state": "CA"
+    },
+    "business_facts": {
+      "phone": "(555) 555-0199"
+    },
+    "default_languages": ["en", "es"]
+  }
+}

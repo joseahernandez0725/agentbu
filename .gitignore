@@ -48,3 +48,8 @@ Thumbs.db
 
 # Local-only working files (real photos for manual checks). Never committed.
 .local/
+# Assembled Firebase Hosting folders (deploy/build_static.sh); rebuilt on every release.
+deploy/public/
+# Firebase CLI local state and logs.
+.firebase/
+firebase-debug.log

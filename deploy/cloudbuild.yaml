@@ -1,0 +1,25 @@
+# Build the backend image on Cloud Build and push it to Artifact Registry.
+#
+#   gcloud builds submit --project contentbu-73210 --region us-west1 \
+#     --config deploy/cloudbuild.yaml --substitutions _TAG=<git short sha> .
+#
+# _TAG is the git short sha (deploy/release.sh sets it), because `builds submit` has no SHORT_SHA.
+# The repository `contentbu` in us-west1 is created in task 7.
+substitutions:
+  _TAG: manual
+  _REPO: us-west1-docker.pkg.dev/contentbu-73210/contentbu
+
+steps:
+  - name: gcr.io/cloud-builders/docker
+    id: build
+    args:
+      - build
+      - --file=deploy/backend.Dockerfile
+      - --tag=${_REPO}/api:${_TAG}
+      - .
+
+images:
+  - ${_REPO}/api:${_TAG}
+
+options:
+  logging: CLOUD_LOGGING_ONLY

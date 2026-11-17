@@ -1,0 +1,42 @@
+# What may NOT enter the backend image build context (deployment spec, requirement 1.3).
+# The Dockerfile copies named paths only; this is the second lock. Keep .gcloudignore in step with it.
+
+.git
+.gitignore
+.kiro
+.local
+.hypothesis
+.pytest_cache
+docs
+
+# Secrets and local settings. Only the example file may travel.
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.local.json
+**/*.local.json
+*.pem
+*.key
+credentials*.json
+service-account*.json
+
+# Real business profiles never go in the image (the owner seeds them from their own machine).
+agentbu/industries/*/businesses
+**/businesses
+
+# Not needed to run the backend.
+**/tests
+**/node_modules
+**/dist
+**/__pycache__
+**/*.pyc
+**/.venv
+**/.local
+apps/contentbu/web
+apps/contentbu/private-capture
+apps/contentbu/scripts
+apps/contentbu/backend/scripts
+apps/supportbu

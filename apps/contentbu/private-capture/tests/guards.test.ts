@@ -82,8 +82,19 @@ describe("folder guards", () => {
     const hybrid = codeFiles("src", "page").filter((f) => /hybridModel/.test(read(f))).map((f) => relative(ROOT, f)).sort();
     expect(hybrid).toEqual([`src${sep}firebase${sep}models.ts`, `src${sep}firebase${sep}summarizer.ts`]);
   });
-  it("the debug provider never loads the reCAPTCHA script", () => {
-    expect(read(join(ROOT, "src/firebase/appCheck.ts"))).not.toMatch(/new ReCaptchaV3Provider/);
+  it("the reCAPTCHA provider is built only on its own branch, after the guard, and never next to the debug token", () => {
+    const source = read(join(ROOT, "src/firebase/appCheck.ts"));
+    const guard = source.indexOf("assertAppCheckAllowed(appCheck.provider");
+    const branch = source.indexOf('if (appCheck.provider === "recaptcha-v3") {');
+    const build = source.indexOf("new ReCaptchaV3Provider");
+    const debugToken = source.indexOf("FIREBASE_APPCHECK_DEBUG_TOKEN = true");
+    expect(guard).toBeGreaterThan(-1);
+    expect(branch).toBeGreaterThan(guard);
+    expect(build).toBeGreaterThan(branch);
+    expect(source.indexOf("new ReCaptchaV3Provider", build + 1)).toBe(-1); // built once
+    const branchEnd = source.indexOf("return;", build);
+    expect(branchEnd).toBeGreaterThan(build);
+    expect(debugToken).toBeGreaterThan(branchEnd); // the debug token is set only after the reCAPTCHA branch has returned
   });
   it("the Firebase SDK is statically imported only by models.ts (so it loads only when the owner acts)", () => {
     const offenders = codeFiles("src")

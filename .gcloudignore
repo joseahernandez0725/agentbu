@@ -1,0 +1,29 @@
+# What `gcloud builds submit` uploads (Cloud Build). Without this file gcloud would use .gitignore alone, and the upload would
+# carry docs, specs and local folders. Keep it in step with .dockerignore (which filters the Docker build itself).
+#!include:.gitignore
+
+.git
+.kiro
+.local
+docs
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.local.json
+**/*.local.json
+**/businesses
+**/tests
+**/node_modules
+**/dist
+**/.venv
+**/.local
+**/__pycache__
+**/*.pyc
+apps/contentbu/web
+apps/contentbu/private-capture
+apps/contentbu/scripts
+apps/contentbu/backend/scripts
+apps/supportbu

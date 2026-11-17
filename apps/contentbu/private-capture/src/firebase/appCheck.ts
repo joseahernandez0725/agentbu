@@ -10,7 +10,9 @@ import { assertAppCheckAllowed, ConfigError } from "./appCheckGuard";
  * instead), so the provider is a `CustomProvider` that does nothing: `ReCaptchaV3Provider` would load the reCAPTCHA script at
  * initialization even in debug mode (seen in the owner's Network panel), and the debug path has no use for it.
  * The SDK prints the debug token in the developer console for the owner to register. The module never reads, stores or logs it.
- * The reCAPTCHA v3 branch is added with the hosting task.
+ *
+ * The reCAPTCHA v3 provider is the production one (deployment spec, requirement 2.7). It is built only on its own branch, after the
+ * guard has checked the site key, and it never sets the debug token variable.
  */
 export async function activateAppCheck(
   app: FirebaseApp,
@@ -18,7 +20,11 @@ export async function activateAppCheck(
   hostname: string = globalThis.location?.hostname ?? "",
 ): Promise<void> {
   assertAppCheckAllowed(appCheck.provider, hostname, appCheck.siteKey);
-  if (appCheck.provider !== "debug") throw new ConfigError("reCAPTCHA is not set up in this build yet.");
+  if (appCheck.provider === "recaptcha-v3") {
+    const { initializeAppCheck, ReCaptchaV3Provider } = await import("firebase/app-check");
+    initializeAppCheck(app, { provider: new ReCaptchaV3Provider(appCheck.siteKey.trim()), isTokenAutoRefreshEnabled: true });
+    return;
+  }
   (globalThis as { FIREBASE_APPCHECK_DEBUG_TOKEN?: boolean | string }).FIREBASE_APPCHECK_DEBUG_TOKEN = true;
   const { initializeAppCheck, CustomProvider } = await import("firebase/app-check");
   initializeAppCheck(app, {

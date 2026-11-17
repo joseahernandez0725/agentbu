@@ -17,6 +17,29 @@ and runbook that run the existing backend and web apps in production.
 Facts checked against official documentation and the current code on 15 Nov 2026 are in `design.md` ("Facts checked"). Points that need the
 owner's decision are in **Questions** at the end of this file. Where a question is open, the requirements say which assumption they use.
 
+## Decisions of 17 Nov 2026 (the owner's answers; they override the text below where they differ)
+
+| # | Decision | Effect on this spec |
+|---|---|---|
+| 1 | Database: **Neon free plan**, project `agentbu`, AWS US West 2 (Oregon), branch `production`. Direct (not pooled) connection, `ssl=require`. | Option B of the design is the plan. Cloud SQL stays documented as the alternative. |
+| 2 | Photos are stored resized (2048 px long edge). | Confirmed by reading the code (task 3): `sanitize_photo` runs before `DbPhotoStore.put`. `PHOTO_MAX_BYTES` stays as it is. |
+| 3 | ContaBu's profile stays in the repository. The Master of the Fixes file in the repository keeps its `TODO(owner)` markers. The real one is a local file outside git, seeded with `AGENTBU_INDUSTRIES_DIR`. | Requirement 7.4 is replaced: no profile is removed from git. Requirement 7.3: the repository's public demos are ContaBu and a new fictional `demo-home-repairs`. Task 5.3 and 5.5 have nothing to move. |
+| 4 | Region `us-west1`. | As assumed. |
+| 5 | The Cloud Run service is public. | As assumed (Requirement 1.8). |
+| 6 | App Check: the owner registers the reCAPTCHA key in the console. | An [OWNER] step. The code also needed its reCAPTCHA provider branch (it threw "not set up in this build yet"); added in task 6. |
+| 7 | No custom domain. Firebase Hosting multisite with site ids `agentbu`, `contentbu`, `supportbu` (`.web.app`), if free. The project keeps its id `contentbu-73210`. | One site becomes three. Task 11 (custom domain) is dropped. The public address of the app is `https://contentbu.web.app`. |
+| 8 | The real Master of the Fixes profile is filled. | Nothing for Kiro to do; the owner seeds it. |
+| 9 | **Blaze** plan on the owner's existing billing account, **$10 per month** budget alert set by the owner. | Requirement 8.2 amount is $10. |
+| 10 | Cloud Run: min instances 0, max 2, startup CPU boost, small image. During judging the owner sets min instances to 1 by hand. | Runbook gives the command and its undo (`deploy/README.md`). |
+
+Consequences found while doing tasks 1 to 6 (details in `design.md`):
+
+- **The seed refuses a `TODO(owner)` profile already, always** (`read_seed_file`). Requirement 7.6's `--production` flag would change nothing, so it is **not added**. D7 tests the existing refusal through the command's exit code.
+- **Hosting forwards `Host: <service>.run.app`** to Cloud Run (the public name is only in `X-Forwarded-Host`). The MCP SDK checks `Host`, so `MCP_ALLOWED_HOSTS` holds the service's `run.app` host name, not the web.app name (Requirement 6.2 is read that way).
+- **Memory is 1 GiB**, not 512 MiB: the largest accepted photo peaks at about 479 MiB (Requirement 1.5).
+- **Linking billing changes the Gemini Developer API used by Firebase AI Logic from the free tier to the paid tier**, for the whole project (cost and data terms). See `design.md`, "Billing and the Gemini Developer API".
+- The `seed` and `token` commands need `NEBIUS_API_KEY` set (any dummy value) because the base's settings class requires it.
+
 ## Out of Scope
 
 - Any change to capture, memory, ideas, generation, rule checks, cards or publishing behavior.
@@ -184,6 +207,8 @@ owner's decision are in **Questions** at the end of this file. Where a question 
 3. NO step SHALL ask the owner to paste a secret into the chat, a file in the repository or a command that is saved in shell history. Secret values are entered with `gcloud secrets versions add --data-file=-` from a prompt or from the provider's console.
 
 ## Questions
+
+> **All eight were answered on 17 Nov 2026.** The answers are in "Decisions of 17 Nov 2026" near the top. The questions are kept as history.
 
 1. **Database provider (decision for the owner).** Assumed: the design supports both; the cost table gives both; the first Release uses the one the owner picks in task 1. Cloud SQL costs about $10 to $13 a month and has no storage ceiling that matters. A free hosted PostgreSQL (Neon free plan) costs $0 but has a storage cap (Question 2) and wakes from sleep in a few hundred milliseconds.
 2. **Photo storage.** Photos live in the database and the app accepts up to 10 MiB each. Does the owner expect more than about 100 photos by January? On a 1 GB free database that is the limit. Assumed: construction photos are resized before storage (to be confirmed in task 3, which reads the photo code); if not, choose Cloud SQL or lower `PHOTO_MAX_BYTES`.
