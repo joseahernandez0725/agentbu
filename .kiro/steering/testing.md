@@ -2,8 +2,14 @@
 
 ## Test tools
 
-- **Python (skeleton/backend):** `pytest` + **Hypothesis** for property-based tests.
-- **Web (skeleton/web):** `vitest` + **fast-check** for property-based tests.
+- **Python, base (`agentbu/backend`):** `pytest` + **Hypothesis**. The base suite runs in a venv with only `agentbu`
+  installed, which proves the base needs no app.
+- **Python, ContentBu (`apps/contentbu/backend`):** `pytest` + **Hypothesis**. Its venv installs the base in editable mode.
+  Both suites use the same test database, so run them one after the other.
+- **Web (`apps/contentbu/web`) and private capture (`apps/contentbu/private-capture`):** `vitest` + **fast-check** for
+  property-based tests.
+- **Guards of the base:** the base imports no app, names no app, and names no industry (K9). A second K9 scan covers the
+  ContentBu app code. Tests: `agentbu/backend/tests/test_agnostic_base.py`, `apps/contentbu/backend/tests/test_agnostic_app.py`.
 
 ## Property-based testing on product invariants
 
@@ -20,7 +26,8 @@ The core safety properties of ContentBu must be verified with property-based tes
 
 - **Run tests on save.**
 - **EN/ES strings check.** Bilingual content must have both languages where required.
-- **New industry:** creating `apps/<industry>/style/` generates that industry's tests and sample content.
+- **New industry:** creating `agentbu/industries/<industry>/INDUSTRY.md` builds that industry's two halves and sample
+  content, then verifies them (`.kiro/scripts/verify_industry.py`).
 
 ## Tooling
 

@@ -43,21 +43,24 @@ CAPTURE ──► MEMORY ──► IDEA BOARD ──► CONTENT ──► CALEND
   post and opens the network's compose window; the owner publishes, then marks it posted with its link.
   Status: idea → draft → approved → posted.
 
-## Two levels: industry apps and businesses
+## The base, two apps, and industries with businesses
 
-- **Industry = the app** (`apps/<industry>/`): what goes in (photos or sources), formats, networks, card templates,
-  prompts, industry rules, home screen.
-- **Business = data inside the app** (`apps/<industry>/businesses/<business>/profile.json`): name, voice samples,
-  audience, topics, trusted sources, license number and state.
+- **AgentBu** is the base (`agentbu/`) and **ContentBu** and **SupportBu** are apps on it (`apps/contentbu/`,
+  `apps/supportbu/`). ContentBu is this product; SupportBu (next spec) talks to one prospective customer, gathers what
+  the owner needs for a quote, and never gives prices.
+- **Industry** (`agentbu/industries/<industry>/` and, for ContentBu, `apps/contentbu/industries/<industry>/`): what goes
+  in (photos or sources), formats, networks, prompts, industry rules, rule data fields.
+- **Business = data inside the industry** (`agentbu/industries/<industry>/businesses/<business>/profile.json`): name,
+  voice samples, audience, topics, trusted sources, license number and state.
 - Rules live at both levels: the industry says "show the license on promotional posts"; the business supplies its number
   and state (CSLB is California only).
 
-## Two demo apps
+## Two demo industries
 
-- **professional-services** (`apps/professional-services/`): sources in, text and data carousels out. LinkedIn, X.
+- **professional-services**: sources in, text and data carousels out. LinkedIn, X.
   Business: **ContaBu** (B2B AI bookkeeping; owner Jose, desktop, Android + laptop). Hard rules: no personalized tax
   advice; every number cites its source.
-- **construction** (`apps/construction/`): real photos in, bilingual (EN + ES) photo posts and informative cards out.
+- **construction**: real photos in, bilingual (EN + ES) photo posts and informative cards out.
   Instagram, Facebook. Business: **Master of the Fixes** (bilingual general contractor, Bay Area; owner Andrés, iPhone,
   Spanish first). Hard rules: license number on every promotional post (CSLB in California); only real projects.
 
@@ -67,7 +70,7 @@ A third industry (**restaurant**) is created live in the demo by the new-industr
 
 | Phase | Dates | Scope |
 |---|---|---|
-| 1 | Nov 7 – 16 | Skeleton core, informative cards, MCP connector, browser extension, "Copy & open", both industries, new-industry hook, first deploy |
+| 1 | Nov 7 – 16 | Core (now the AgentBu base), informative cards, MCP connector, browser extension, "Copy & open", both industries, new-industry hook, first deploy |
 | 2 | Nov 17 – 22 | Real use and measuring; if phase 1 holds, short videos from the owner's photos. Feature freeze Nov 22 |
 | Polish | Nov 23 – Dec 3 | Demo doors, README, Kiro write-up, video < 3 min. Submit by Dec 3 |
 | 3 | After the hackathon | Complex videos, linking social accounts, WhatsApp and voice notes, self-research, more industries |

@@ -1,3 +1,5 @@
+> **Note (16 Nov 2026):** paths in this spec were updated to the new layout by `.kiro/specs/restructure/`.
+
 # Requirements Document
 
 ## Introduction
@@ -23,13 +25,16 @@ owner's decision are in **Questions** at the end of this file. Where a question 
 - Multiple environments. There is one production environment; local development stays as it is.
 - Custom domains under `*.contabu.com` and Cloudflare DNS. The default `contentbu-73210.web.app` domain is the first target. The custom
   domain is a later, optional step (task 11) and is not needed to submit.
-- Owner accounts or login. Tokens stay as they are (`python -m contentbu.token`).
+- Owner accounts or login. Tokens stay as they are (`python -m agentbu.token`).
 - Rewriting git history of the public repository (see Question 3; the owner decides).
 - Autoscaling beyond a small fixed ceiling, load testing, multi-region, backups beyond what the chosen database provider gives.
 
 ## Glossary
 
-- **Backend_Image**: The container image built from `skeleton/backend` plus the `apps/` style packs, with no secrets and no real business data.
+> Paths updated by the `restructure` spec (this spec is not built yet): the base is `agentbu/`, ContentBu is `apps/contentbu/`,
+> and each industry has two halves (`agentbu/industries/<industry>/` and `apps/contentbu/industries/<industry>/`).
+
+- **Backend_Image**: The container image built from `agentbu/backend` and `apps/contentbu/backend`, plus both halves of the industries (`industry.py`, `pack.py`, prompts), with no secrets and no real business data.
 - **Service**: The Cloud Run service `contentbu-api` that serves the backend.
 - **Migration_Job**: A Cloud Run job that runs `alembic upgrade head` with the same image and the same secrets as the Service.
 - **Hosting_Site**: The Firebase Hosting site of contentbu-73210 that serves the static files and the rewrites.
@@ -47,11 +52,11 @@ owner's decision are in **Questions** at the end of this file. Where a question 
 
 #### Acceptance Criteria
 
-1. THE Backend_Image SHALL be built from a `Dockerfile` in `skeleton/backend` for Python 3.14, install the package from `pyproject.toml`
-   without the `dev` extra, and run as a non-root user.
-2. THE Backend_Image SHALL start the app with `uvicorn contentbu.api.app:create_default_app --factory --no-access-log`, listening on the
+1. THE Backend_Image SHALL be built from `deploy/backend.Dockerfile` (context: the repository root) for Python 3.14, install the two packages (`agentbu` and `contentbu`)
+   from their `pyproject.toml` files without the `dev` extra, and run as a non-root user.
+2. THE Backend_Image SHALL start the app with `uvicorn agentbu.api.app:create_default_app --factory --no-access-log`, listening on the
    `PORT` environment variable that Cloud Run sets.
-3. THE Backend_Image SHALL contain the `apps/<industry>/style/` packs the app loads, and SHALL NOT contain any `.env` file, any `*.local.json`
+3. THE Backend_Image SHALL contain the `agentbu/industries/<industry>/` and `apps/contentbu/industries/<industry>/` files the app loads, and SHALL NOT contain any `.env` file, any `*.local.json`
    file, any Real_Business_Files, `.git`, `.kiro`, `.local`, tests or `node_modules`. A `.dockerignore` enforces this.
 4. THE Service SHALL run with minimum instances 0 and a maximum of 2 instances, so cost stays bounded and the Service scales to zero.
 5. THE Service SHALL use request-based billing, concurrency of at least 20, 512 MiB of memory or more as measured in task 4, and a request timeout of 300 seconds.
@@ -65,8 +70,8 @@ owner's decision are in **Questions** at the end of this file. Where a question 
 
 #### Acceptance Criteria
 
-1. THE Hosting_Site SHALL serve the PWA built from `skeleton/web` (`npm run build`, output `dist/`) at `/`, with a single-page fallback to `/index.html` for any path that is not a file and not under `/api/`, `/mcp/` or `/private-capture/`.
-2. THE Hosting_Site SHALL serve the private-capture page built from `skeleton/private-capture` at `/private-capture/`.
+1. THE Hosting_Site SHALL serve the PWA built from `apps/contentbu/web` (`npm run build`, output `dist/`) at `/`, with a single-page fallback to `/index.html` for any path that is not a file and not under `/api/`, `/mcp/` or `/private-capture/`.
+2. THE Hosting_Site SHALL serve the private-capture page built from `apps/contentbu/private-capture` at `/private-capture/`.
 3. THE Hosting_Site SHALL rewrite `/api/**` to the Service in the same region, so the PWA calls the API on its own origin and needs no CORS.
 4. THE Hosting_Site SHALL rewrite `/mcp/**` to the Service, so the MCP connector uses the same public host.
 5. THE Hosting_Site SHALL send `Cache-Control: no-cache` for `/index.html`, the service worker file and the web manifest, and a long immutable cache for the hashed files under `/assets/`.
@@ -135,13 +140,13 @@ owner's decision are in **Questions** at the end of this file. Where a question 
 #### Acceptance Criteria
 
 1. THE Real_Business_Files SHALL live in a folder the owner keeps outside the repository, with the same layout as `apps/` (`<industry>/businesses/<business>/profile.json`).
-2. THE owner SHALL seed them from the owner's own machine with `CONTENTBU_APPS_DIR=<that folder>` and `DATABASE_URL` set for the Production_Database, using the existing `python -m contentbu.seed`. THE Backend_Image and the Migration_Job SHALL NOT contain or read them. **[OWNER]**
-3. THE repository SHALL contain a Demo_Business for each industry, with fictional data only, in `apps/<industry>/businesses/<demo>/profile.json`, and no real name, phone, e-mail, license number or address.
+2. THE owner SHALL seed them from the owner's own machine with `AGENTBU_INDUSTRIES_DIR=<that folder>` and `DATABASE_URL` set for the Production_Database, using the existing `python -m agentbu.seed`. THE Backend_Image and the Migration_Job SHALL NOT contain or read them. **[OWNER]**
+3. THE repository SHALL contain a Demo_Business for each industry, with fictional data only, in `agentbu/industries/<industry>/businesses/<demo>/profile.json`, and no real name, phone, e-mail, license number or address.
 4. THE repository SHALL NOT keep the two real `profile.json` files after this spec's task 8. The existing tests that read them SHALL read the Demo_Business or fixtures instead (the design lists the tests).
 5. THE seed command SHALL stay idempotent: running it twice against the Production_Database makes no new rows (the existing behavior, verified again on the real provider).
 6. THE seed command SHALL refuse a profile that still contains a `TODO(owner)` marker when run with `--production` (a new flag), so a half-filled profile cannot reach production. The existing marker finder is reused.
 7. THE Demo_Business ids SHALL be read from the Production_Database after seeding and set in `PUBLIC_DEMO_BUSINESS_IDS` by a service update, because ids are generated on first insert. THE runbook SHALL give the command.
-8. THE tokens for the real businesses SHALL be issued by the owner with `python -m contentbu.token issue` against the Production_Database, shown once, and stored by the owner. They SHALL NOT be written to any file in the repository. **[OWNER]**
+8. THE tokens for the real businesses SHALL be issued by the owner with `python -m agentbu.token issue` against the Production_Database, shown once, and stored by the owner. They SHALL NOT be written to any file in the repository. **[OWNER]**
 9. THE Demo_Business MAY have a read-only public view (open `GET` endpoints) and SHALL NOT have a token published anywhere. A visitor who wants to try writing gets no token from this spec.
 
 ### Requirement 8: Cost and budget alert
@@ -182,7 +187,7 @@ owner's decision are in **Questions** at the end of this file. Where a question 
 
 1. **Database provider (decision for the owner).** Assumed: the design supports both; the cost table gives both; the first Release uses the one the owner picks in task 1. Cloud SQL costs about $10 to $13 a month and has no storage ceiling that matters. A free hosted PostgreSQL (Neon free plan) costs $0 but has a storage cap (Question 2) and wakes from sleep in a few hundred milliseconds.
 2. **Photo storage.** Photos live in the database and the app accepts up to 10 MiB each. Does the owner expect more than about 100 photos by January? On a 1 GB free database that is the limit. Assumed: construction photos are resized before storage (to be confirmed in task 3, which reads the photo code); if not, choose Cloud SQL or lower `PHOTO_MAX_BYTES`.
-3. **The real profiles are already in the public repository's history.** `apps/construction/businesses/master-of-the-fixes/profile.json` and `apps/professional-services/businesses/contabu/profile.json` are tracked today. Moving them out stops new commits from carrying them; it does not remove the old ones. Assumed: the owner reviews what they contain (the construction one still has `TODO(owner)` placeholders) and decides if a history rewrite is worth it. This spec does not rewrite history.
+3. **The real profiles are already in the public repository's history.** `agentbu/industries/construction/businesses/master-of-the-fixes/profile.json` and `agentbu/industries/professional-services/businesses/contabu/profile.json` are tracked today. Moving them out stops new commits from carrying them; it does not remove the old ones. Assumed: the owner reviews what they contain (the construction one still has `TODO(owner)` placeholders) and decides if a history rewrite is worth it. This spec does not rewrite history.
 4. **Region.** Assumed `us-west1` (Oregon) for Cloud Run, the Migration_Job and Cloud SQL, near the Bay Area owner of Master of the Fixes. A free hosted database should be in Oregon too (`aws-us-west-2` on Neon).
 5. **Public Service.** Hosting reaches Cloud Run through a public URL, so the Service allows unauthenticated invocation. Anyone who finds the `*.run.app` URL can call the API directly, bypassing Hosting. Assumed this is acceptable because the app has its own token check, rate limits and open reads only for the demo. A stricter setup (ingress limited to a load balancer) adds a fixed monthly cost and is not used.
 6. **App Check and Firebase web app.** The private-capture page needs a Firebase web app in contentbu-73210 and an App Check provider key (reCAPTCHA Enterprise or v3). The local file uses `debug`, which must never ship. Assumed: the owner creates the web app and the key in the console (task 2) and the build reads the config from a local file outside the repository.

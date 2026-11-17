@@ -26,3 +26,6 @@
 - Voice, video and transcription are phase 2 and 3; nothing in phase 1 depends on them.
 - ContentBu is **itself an MCP server** that Kiro calls during development to test capture end to end, and it is the
   phase-1 capture connector for ChatGPT and Claude.
+- **Packaging:** two Python projects. `agentbu` (`agentbu/backend`) is the base; `contentbu` (`apps/contentbu/backend`)
+  depends on it and registers through the entry-point group `agentbu.apps`. One backend process serves every installed
+  app. Production entry point: `uvicorn agentbu.api.app:create_default_app --factory`.

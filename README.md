@@ -1,0 +1,36 @@
+# AgentBu, ContentBu and SupportBu
+
+**AgentBu** is a base for agents that know one small business and never invent or leak anything. Two apps sit on it.
+
+| | What it does | Where |
+|---|---|---|
+| **AgentBu** (the base) | Memory per business, tokens and rate limits, honesty checks, industries, one FastAPI server that apps register on | [`agentbu/`](agentbu/) |
+| **ContentBu** (exists) | Turns what the owner researches and photographs into educational posts for the public, every claim linked to its source | [`apps/contentbu/`](apps/contentbu/) |
+| **SupportBu** (next) | Talks to one prospective customer, gathers what the owner needs to prepare a quote, hands it to the owner. It never gives prices. | [`apps/supportbu/`](apps/supportbu/) |
+
+Industries (construction, professional services) are shared: each has a half in `agentbu/industries/<industry>/` (rule
+data, languages, example business) and, for ContentBu, a half in `apps/contentbu/industries/<industry>/` (prompts,
+networks, rules).
+
+## Map
+
+```
+agentbu/        the base: backend/ (Python package agentbu) and industries/
+apps/
+  contentbu/    backend/, web/ (PWA), private-capture/, industries/, scripts/
+  supportbu/    placeholder
+.kiro/          specs, steering, hooks, agents (the build is documented here)
+docs/           briefs and the build log
+```
+
+Start with [`apps/contentbu/README.md`](apps/contentbu/README.md) to run the product, or
+[`agentbu/README.md`](agentbu/README.md) for the base.
+
+## Honesty rules
+
+Every post is built from material the owner captured and every claim links to its source. No invented projects, clients or
+numbers. No AI-generated images. The owner publishes; the apps never do.
+
+## License
+
+See [`LICENSE`](LICENSE).

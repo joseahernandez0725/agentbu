@@ -2,7 +2,7 @@
  * Honest_Summary_Check: every number in a summary also appears in the original text. Pure.
  *
  * A number is "as written": digit groups joined by `.` or `,` (a separator must be followed by a digit, so a sentence-ending period
- * is not part of the number), the way skeleton-core's number check reads them. A currency sign or a percent sign is not part of the
+ * is not part of the number), the way the base's number check reads them. A currency sign or a percent sign is not part of the
  * number. Digits are any Unicode decimal digit (Python's `\d` in the server does the same).
  *
  * Where this module is **stricter** than the server's check, on purpose: the server compares digit runs, so `1,200` and `1.200` both

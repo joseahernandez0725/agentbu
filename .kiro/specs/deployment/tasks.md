@@ -1,3 +1,5 @@
+> **Note (16 Nov 2026):** paths in this spec were updated to the new layout by `.kiro/specs/restructure/`.
+
 # Implementation Plan: deployment
 
 ## Overview
@@ -39,7 +41,7 @@ Working rules for every task:
   - [ ] 2.1 Create `deploy/check_config.py` and `deploy/service.env.yaml` (non-secret values, with `<...>` placeholders for the extension id and the demo ids).
     The check applies Requirements 6.2 to 6.4 and exits non-zero with a message that names the setting and never the value.
     - _Requirements: 6.1, 6.2, 6.3, 6.4_
-  - [ ] 2.2 Write property test **D1** (Hypothesis) for the config check, in `skeleton/backend/tests/test_deploy_config.py`.
+  - [ ] 2.2 Write property test **D1** (Hypothesis) for the config check, in `apps/contentbu/backend/tests/test_deploy_config.py`.
     - **Property D1: production settings are rejected exactly when they break the host, CORS or demo-id rules**
     - _Requirements: 6.2, 6.3, 6.4_
   - [ ] 2.3 Create `deploy/scan_secrets.py` (patterns: `cbt_` tokens, database URLs with a password, long key-like strings; ignores `.env.example`)
@@ -78,12 +80,12 @@ Working rules for every task:
   - [ ] 4.5 Checkpoint: run the full backend suite. Ask the owner if questions arise.
 
 - [ ] 5. Seed changes and the Demo_Business
-  - [ ] 5.1 Add the `--production` flag to `contentbu.seed`: refuses a profile with a `TODO(owner)` marker, naming the file. Example test **D7**.
+  - [ ] 5.1 Add the `--production` flag to `agentbu.seed`: refuses a profile with a `TODO(owner)` marker, naming the file. Example test **D7**.
     - _Requirements: 7.5, 7.6_
-  - [ ] 5.2 Create one fictional Demo_Business per industry (`apps/professional-services/businesses/demo-bookkeeping/profile.json`,
-    `apps/construction/businesses/demo-home-repairs/profile.json`) with invented names, an invented phone and an obviously fictional license number. Both pass the profile validation.
+  - [ ] 5.2 Create one fictional Demo_Business per industry (`agentbu/industries/professional-services/businesses/demo-bookkeeping/profile.json`,
+    `agentbu/industries/construction/businesses/demo-home-repairs/profile.json`) with invented names, an invented phone and an obviously fictional license number. Both pass the profile validation.
     - _Requirements: 7.3_
-  - [ ] 5.3 Search every test and script that reads the real profiles (`grep -rn "contabu\|master-of-the-fixes" skeleton apps docs`), list them for the owner, then move them
+  - [ ] 5.3 Search every test and script that reads the real profiles (`grep -rn "contabu\|master-of-the-fixes" agentbu apps docs`), list them for the owner, then move them
     to the Demo_Business or inline fixtures. The property tests keep the same strength. Run the full backend suite.
     - _Requirements: 7.4_
   - [ ] 5.4 **[OWNER]** Copy the two real `profile.json` files out of the repository to a private folder with the same layout (`<folder>/<industry>/businesses/<business>/profile.json`), and
@@ -94,10 +96,10 @@ Working rules for every task:
   - [ ] 5.6 Checkpoint: backend suite green. Ask the owner if questions arise.
 
 - [ ] 6. Static apps and Hosting config
-  - [ ] 6.1 Add the production build config to `skeleton/private-capture` (Vite multi-page input `page/index.html`, `base: "/private-capture/"`) and a `deploy/build_static.sh` that builds
+  - [ ] 6.1 Add the production build config to `apps/contentbu/private-capture` (Vite multi-page input `page/index.html`, `base: "/private-capture/"`) and a `deploy/build_static.sh` that builds
     the PWA and the page into `deploy/public/` (git-ignored). Run the web and private-capture tests and typecheck.
     - _Requirements: 2.1, 2.2_
-  - [ ] 6.2 Create `firebase.json` and `.firebaserc` (project `contentbu-73210`) as designed, after reading the real names of the service worker and manifest in `skeleton/web/dist`. Add example tests **D5**
+  - [ ] 6.2 Create `firebase.json` and `.firebaserc` (project `contentbu-73210`) as designed, after reading the real names of the service worker and manifest in `apps/contentbu/web/dist`. Add example tests **D5**
     and **D6** (rewrites, headers, no config files or source maps, no debug App Check provider in the output).
     - _Requirements: 2.3, 2.4, 2.5, 2.6, 2.8_
   - [ ] 6.3 **[OWNER]** In the Firebase console of contentbu-73210: register a web app, create the App Check key (reCAPTCHA provider), and fill the owner's local
@@ -134,10 +136,10 @@ Working rules for every task:
 - [ ] 9. First Release and checks
   - [ ] 9.1 Run the Release up to `verify` (build, migrate on the Production_Database, deploy with `--no-traffic`). Stop on any failure and report. Do not promote yet.
     - _Requirements: 5.1, 5.2, 5.3_
-  - [ ] 9.2 **[OWNER]** Seed production from the owner's machine: the real businesses with `CONTENTBU_APPS_DIR` set to the private folder and `--production`, and the two Demo_Businesses from the repository. Kiro gives the exact commands.
+  - [ ] 9.2 **[OWNER]** Seed production from the owner's machine: the real businesses with `AGENTBU_INDUSTRIES_DIR` set to the private folder and `--production`, and the two Demo_Businesses from the repository. Kiro gives the exact commands.
     Tell Kiro the demo business ids (not tokens). Then Kiro sets `PUBLIC_DEMO_BUSINESS_IDS` and updates `deploy/service.env.yaml`.
     - _Requirements: 7.2, 7.5, 7.7, 10.1_
-  - [ ] 9.3 **[OWNER]** Issue one token per real business with `python -m contentbu.token issue`. Store them. Tell Kiro "tokens issued".
+  - [ ] 9.3 **[OWNER]** Issue one token per real business with `python -m agentbu.token issue`. Store them. Tell Kiro "tokens issued".
     - _Requirements: 7.8, 10.1_
   - [ ] 9.4 Promote the revision, build and deploy Hosting, run the smoke check against `https://contentbu-73210.web.app`, and run the log-exclusion proof of task 7.5.
     - _Requirements: 2.1 to 2.6, 5.2, 6.7, 9.1_

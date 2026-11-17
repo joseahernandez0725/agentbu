@@ -1,17 +1,20 @@
-"""Verify a newly built industry app without touching the skeleton.
+"""Verify a newly built industry (both halves) without touching the base or the app code.
 
-Usage (from ``skeleton/backend``, with its virtualenv)::
+Usage (from ``apps/contentbu/backend``, with its virtualenv)::
 
-    .venv/bin/python ../../.kiro/scripts/verify_industry.py <slug>
+    .venv/bin/python ../../../.kiro/scripts/verify_industry.py <slug>
 
-For NEW apps only (apps built from an ``INDUSTRY.md``). On ``construction`` and ``professional-services`` it reports
+The two halves of an industry: ``agentbu/industries/<slug>/`` (``industry.py``, ``businesses/``, README, ``INDUSTRY.md``)
+and ``apps/contentbu/industries/<slug>/`` (``pack.py``, ``prompts/``, README).
+
+For NEW industries only (built from an ``INDUSTRY.md``). On ``construction`` and ``professional-services`` it reports
 leftovers by design: they have no ``INDUSTRY.md``, hold real business data instead of TODO markers, and legitimately use
 the wording the leftover scan looks for. Those failures are expected, not bugs.
 
-Exit code 0 when every check passes, 1 otherwise. The checks mirror what the pack tests of the existing apps assert,
-for any slug: the real loader loads the pack, the four prompts render with the variables the skeleton passes, a
-missing variable raises, the declared checks resolve, a text over the limit fails ``length_limit``, the example
-profile is refused while it holds TODO markers and is valid once they are filled, and no wording from another
+Exit code 0 when every check passes, 1 otherwise. The checks mirror what the pack tests of the existing industries
+assert, for any slug: the real loaders load the industry and the pack, the four prompts render with the variables the
+app passes, a missing variable raises, the declared checks resolve, a text over the limit fails ``length_limit``, the
+example profile is refused while it holds TODO markers and is valid once they are filled, and no wording from another
 industry was left behind. See ``.kiro/steering/new-industry.md``.
 """
 
@@ -34,7 +37,9 @@ from agentbu.style import AdvisoryRule
 from contentbu.pack import StylePack, load_style_pack
 from agentbu.style.capabilities import pack_languages, pack_required_lines, pack_rule_data_fields
 
-APPS = Path(__file__).resolve().parents[2] / "apps"
+REPO = Path(__file__).resolve().parents[2]
+INDUSTRIES = REPO / "agentbu" / "industries"  # the base's half: industry.py, businesses/, README.md, INDUSTRY.md
+PACKS = REPO / "apps" / "contentbu" / "industries"  # ContentBu's half: pack.py, prompts/, README.md
 SUPPORTED_LANGUAGES = {"en", "es"}
 # Wording of the two existing industries. It may appear in a new app only when its INDUSTRY.md uses it.
 LEFTOVERS = (
@@ -81,7 +86,7 @@ def prompt_variables(pack: StylePack) -> dict[str, dict]:
 
 def verify_pack(slug: str) -> StylePack | None:
     try:
-        pack = load_style_pack(slug, APPS, use_cache=False)
+        pack = load_style_pack(slug, PACKS, industries_dir=INDUSTRIES, use_cache=False)
     except Exception as exc:  # the loader's message names the problem
         check(False, f"the loader loads the pack: {exc}")
         return None
@@ -107,11 +112,11 @@ def verify_pack(slug: str) -> StylePack | None:
                 getattr(pack, name).render(**partial)
             except UndefinedError:
                 continue
-            # Optional variables (documented as optional in the header) may be absent; the skeleton always passes them.
+            # Optional variables (documented as optional in the header) may be absent; the app always passes them.
             if var not in ("owner_language", "business_facts"):
                 missing_ok = False
                 print(f"     {name}: variable {var!r} is not required by the template")
-        check(missing_ok, f"{name} requires the variables the skeleton passes")
+        check(missing_ok, f"{name} requires the variables the app passes")
     generation = pack.generation_prompt.render(**prompt_variables(pack)["generation_prompt"])
     for marker in ("VOICE", "ORIG", "EDITED", "REJECTED", "HARD-RULE", "cap-1", "1234", "source_capture_id", '"texts"'):
         check(marker in generation, f"generation prompt carries {marker!r}")
@@ -139,29 +144,32 @@ def verify_pack(slug: str) -> StylePack | None:
 
 
 def verify_files(slug: str) -> None:
-    root = APPS / slug
-    for rel in ("INDUSTRY.md", "README.md", "style/pack.py", "style/README.md", "style/prompts/classification.j2",
-                "style/prompts/idea.j2", "style/prompts/generation.j2", "style/prompts/review.j2"):
-        check((root / rel).is_file(), f"{rel} exists")
+    root = INDUSTRIES / slug
+    pack_root = PACKS / slug
+    for rel in ("INDUSTRY.md", "README.md", "industry.py"):
+        check((root / rel).is_file(), f"agentbu/industries/{slug}/{rel} exists")
+    for rel in ("README.md", "pack.py", "prompts/classification.j2", "prompts/idea.j2", "prompts/generation.j2",
+                "prompts/review.j2"):
+        check((pack_root / rel).is_file(), f"apps/contentbu/industries/{slug}/{rel} exists")
     readme = (root / "README.md").read_text(encoding="utf-8") if (root / "README.md").is_file() else ""
     check("## Open questions" in readme, "README.md has an 'Open questions' section")
     industry = (root / "INDUSTRY.md").read_text(encoding="utf-8").lower() if (root / "INDUSTRY.md").is_file() else ""
-    scanned = [p for p in (root / "style").rglob("*") if p.is_file() and "__pycache__" not in p.parts]
-    scanned += [p for p in (root / "businesses").rglob("*") if p.is_file()] + [root / "README.md"]
+    scanned = [p for p in pack_root.rglob("*") if p.is_file() and "__pycache__" not in p.parts]
+    scanned += [p for p in root.rglob("*") if p.is_file() and "__pycache__" not in p.parts and p.name != "INDUSTRY.md"]
     for word in LEFTOVERS:
         if word.lower() in industry:
             continue
         # Whole words only ("IRS" is not "first"). The README's open questions may name what the industry is silent on.
         pattern = re.compile(rf"\b{re.escape(word)}", re.IGNORECASE if len(word) > 3 else 0)
         hits = [
-            str(p.relative_to(root))
+            str(p.relative_to(REPO))
             for p in scanned
             if p.is_file() and pattern.search(p.read_text(encoding="utf-8").split("## Open questions")[0])
         ]
         check(not hits, f"no leftover {word!r}" + (f" in {hits}" if hits else ""))
     for p in scanned:
         if p.suffix == ".py" or p.suffix == ".j2":
-            check("TODO(owner)" not in p.read_text(encoding="utf-8"), f"no TODO(owner) in {p.relative_to(root)}")
+            check("TODO(owner)" not in p.read_text(encoding="utf-8"), f"no TODO(owner) in {p.relative_to(REPO)}")
 
 
 def fill_todos(value):
@@ -175,7 +183,7 @@ def fill_todos(value):
 
 
 def verify_profiles(slug: str) -> None:
-    businesses = sorted(p for p in (APPS / slug / "businesses").glob("*/profile.json"))
+    businesses = sorted(p for p in (INDUSTRIES / slug / "businesses").glob("*/profile.json"))
     check(bool(businesses), "at least one example business profile.json")
     for path in businesses:
         name = path.parent.name
@@ -184,14 +192,14 @@ def verify_profiles(slug: str) -> None:
         todos = find_todo_markers(raw)
         check(bool(todos), f"{name}: holds TODO(owner) markers ({len(todos)})")
         try:
-            read_seed_file(slug, name, APPS)
+            read_seed_file(slug, name, INDUSTRIES)
             check(False, f"{name}: the seed refuses a profile with TODO markers")
         except SeedError as exc:
             check("TODO markers" in str(exc), f"{name}: the seed refuses it for its TODO markers")
         # Fill every marker in a temporary copy: the profile must then be valid for this pack.
         with tempfile.TemporaryDirectory() as tmp:
             tmp_apps = Path(tmp)
-            shutil.copytree(APPS / slug, tmp_apps / slug, ignore=shutil.ignore_patterns("__pycache__"))
+            shutil.copytree(INDUSTRIES / slug, tmp_apps / slug, ignore=shutil.ignore_patterns("__pycache__"))
             target = tmp_apps / slug / "businesses" / name / "profile.json"
             target.write_text(json.dumps(fill_todos(copy.deepcopy(raw))), encoding="utf-8")
             try:
@@ -203,8 +211,8 @@ def verify_profiles(slug: str) -> None:
 
 USAGE = (
     "usage: verify_industry.py <slug>\n"
-    "Verifies a NEW industry app built from apps/<slug>/INDUSTRY.md. It is for new apps only: on the two existing\n"
-    "apps (construction, professional-services) it reports leftovers by design."
+    "Verifies a NEW industry (both halves) built from agentbu/industries/<slug>/INDUSTRY.md. It is for new industries\n"
+    "only: on the two existing ones (construction, professional-services) it reports leftovers by design."
 )
 
 
@@ -216,8 +224,8 @@ def main(argv: list[str]) -> int:
         print(USAGE, file=sys.stderr)
         return 2
     slug = argv[1]
-    if not (APPS / slug).is_dir():
-        print(f"no such app: {APPS / slug}", file=sys.stderr)
+    if not (INDUSTRIES / slug).is_dir():
+        print(f"no such industry: {INDUSTRIES / slug}", file=sys.stderr)
         return 2
     verify_files(slug)
     verify_pack(slug)

@@ -1,3 +1,8 @@
+> **Note (16 Nov 2026):** this spec is history. The repository was reorganized after it was written: `skeleton/` became
+> `agentbu/` (the base, Python package `agentbu`) and `apps/contentbu/` (the ContentBu app, package `contentbu`), and
+> `apps/<industry>/` became `agentbu/industries/<industry>/` plus `apps/contentbu/industries/<industry>/`. Paths and module
+> names below are the old ones. See `.kiro/specs/restructure/` for the mapping.
+
 # Implementation Plan: hybrid-capture
 
 ## Overview

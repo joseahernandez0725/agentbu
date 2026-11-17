@@ -1,7 +1,7 @@
 """Readers for the optional capabilities of a style pack, with defaults.
 
 A pack that predates a capability (professional-services declares none) is unaffected: every reader
-falls back to a default through ``getattr``. The skeleton never imports a pack module directly.
+falls back to a default through ``getattr``. The base never imports an industry or pack module directly.
 """
 
 from __future__ import annotations

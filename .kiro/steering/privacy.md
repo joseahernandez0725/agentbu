@@ -24,8 +24,9 @@ that any model is trained on it.** Learning must be demonstrable: the owner edit
 
 Rules live at both levels and are enforced by the rule-check step of the pipeline.
 
-- **Industry** (style pack in `apps/<industry>/style/`) defines the rule.
-- **Business** (`apps/<industry>/businesses/<business>/profile.json`) supplies the data the rule needs.
+- **Industry** (`agentbu/industries/<industry>/industry.py`, and ContentBu's pack in
+  `apps/contentbu/industries/<industry>/`) defines the rule.
+- **Business** (`agentbu/industries/<industry>/businesses/<business>/profile.json`) supplies the data the rule needs.
 
 Examples:
 

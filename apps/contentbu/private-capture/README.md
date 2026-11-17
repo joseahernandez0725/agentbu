@@ -22,3 +22,10 @@ You need desktop Chrome for the on-device model. Any other browser still works i
 
 `npm test` runs the automated tests (the on-device model is replaced by fakes there). `npm run typecheck` checks the types.
 The real-check page of task 1 is `npm run check` (`/check/`).
+
+## Standalone
+
+This folder is copied into a separate repository later, so nothing in it points outside it: no import, path or setting
+reaches `../backend` or `../web`. The PWA depends on it (`"private-capture": "file:../private-capture"` in
+`../web/package.json`), never the other way round. A test (`../backend/tests/test_private_capture_standalone.py`) copies the
+folder to a temporary directory, type-checks it and runs its tests there.

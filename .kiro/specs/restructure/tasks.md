@@ -48,7 +48,7 @@ similarity either way. The three suites were run at the end, not after each task
 - [x] 3.6 Base suite split from app suite (by imports); helpers go with their suite.
 - [x] 3.7 Web and private-capture: paths in comments, scripts and `.env.example`.
 - [x] 3.8 `apps/supportbu/README.md` placeholder.
-- [ ] 3.9 **[OWNER]** Move the `.env` (command in the checkpoint A report). Kiro cannot name that file.
+- [x] 3.9 **[OWNER]** Move the `.env` (command in the checkpoint A report). Kiro cannot name that file.
 
 ## Phase 4: new tests and verification
 
@@ -61,12 +61,20 @@ similarity either way. The three suites were run at the end, not after each task
 
 ## Phase 5: configs, hooks, steering, agents, scripts, READMEs, deployment spec
 
-- [ ] 5.1 Hooks `en-es-strings-check` and `new-industry` (new trigger path, two halves).
-- [ ] 5.2 Steering: `structure`, `testing`, `tech`, `product`, `new-industry`.
-- [ ] 5.3 Agent `honesty-reviewer` scope.
-- [ ] 5.4 `.kiro/scripts/verify_industry.py` and the root scripts now in `apps/contentbu/scripts/`.
-- [ ] 5.5 READMEs: base, ContentBu, backend of each, web, private-capture, industries, SupportBu; root `README.md`.
-- [ ] 5.6 `i18n-review.mjs` and its generated header; `.env.example` files.
-- [ ] 5.7 Deployment spec paths. Notes at the top of the five older specs. `.gitignore` reviewed.
-- [ ] 5.8 `docs/kiro-log.md` entry.
-- [ ] 5.9 **Checkpoint B.** Search for stale paths, a fresh clone run, report, commands that changed. Stop.
+- [x] 5.1 Hooks `en-es-strings-check` and `new-industry` (new trigger path, two halves).
+- [x] 5.2 Steering: `structure`, `testing`, `tech`, `product`, `new-industry`.
+- [x] 5.3 Agent `honesty-reviewer` scope.
+- [x] 5.4 `.kiro/scripts/verify_industry.py` and the root scripts now in `apps/contentbu/scripts/`.
+- [x] 5.5 READMEs: base, ContentBu, backend of each, web, private-capture, industries, SupportBu; root `README.md`.
+- [x] 5.6 `i18n-review.mjs` and its generated header; `.env.example` files.
+- [x] 5.7 Deployment spec paths. Notes at the top of the five older specs. `.gitignore` reviewed.
+- [x] 5.8 `docs/kiro-log.md` entry.
+- [x] 5.9 **Checkpoint B.** Search for stale paths, a fresh clone run, report, commands that changed. Stop.
+
+## Checkpoint B results (16 Nov 2026)
+
+Fresh copy of the tracked and new files (no `.env`, no `node_modules`, no venv) in a temporary folder, installed from
+scratch: base suite 200 passed (venv with only `agentbu`), app suite 718 passed and 1 skipped (the private-capture copy
+test skips until `npm ci` has run there; after it, it passes), private-capture `npm ci` + `tsc` + 413 tests, PWA `npm ci` +
+`tsc` + 223 tests. The PWA needs `private-capture` installed first (it type-checks against it); the ContentBu README says
+so. `.gitignore` reviewed: its patterns are unanchored or root-anchored and name no old folder; no change.

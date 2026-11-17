@@ -5,10 +5,10 @@
       "name": "EN/ES strings check",
       "trigger": "PostFileSave",
       "description": "When an i18n table is saved, run the parity test (same keys and placeholders in English and Spanish, no text outside the tables).",
-      "matcher": "skeleton/web/src/i18n/.*\\.ts$",
+      "matcher": "apps/contentbu/web/src/i18n/.*\\.ts$",
       "action": {
         "type": "command",
-        "command": "cd skeleton/web && npx vitest --run src/i18n.test.tsx",
+        "command": "cd apps/contentbu/web && npx vitest --run src/i18n.test.tsx",
         "timeout": 120
       }
     }

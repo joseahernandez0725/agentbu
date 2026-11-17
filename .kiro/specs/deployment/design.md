@@ -1,3 +1,5 @@
+> **Note (16 Nov 2026):** paths in this spec were updated to the new layout by `.kiro/specs/restructure/`.
+
 # Design Document: deployment
 
 ## Overview
@@ -40,9 +42,9 @@ Facts taken from this repository (read on the same day):
 - Alembic resolves its URL from `-x url=`, `ALEMBIC_DATABASE_URL` or `DATABASE_URL`, and does not need `NEBIUS_API_KEY`.
 - Rate limits are stored in the database, so they hold across instances.
 - The MCP endpoint is `/mcp/<secret>`; the app redacts that segment in its own logs.
-- `python -m contentbu.seed` reads `CONTENTBU_APPS_DIR` and is idempotent. `python -m contentbu.token issue` issues tokens.
-- Two real `profile.json` files are tracked in git today; `skeleton/private-capture/firebase-config.local.json` exists locally (git-ignored) with `appCheck.provider = "debug"`.
-- `skeleton/private-capture` has a dev server and a `build` script, but no multi-page build configuration for `page/index.html`.
+- `python -m agentbu.seed` reads `AGENTBU_INDUSTRIES_DIR` (the legacy `CONTENTBU_APPS_DIR` still works) and is idempotent. `python -m agentbu.token issue` issues tokens.
+- Two real `profile.json` files are tracked in git today; `apps/contentbu/private-capture/firebase-config.local.json` exists locally (git-ignored) with `appCheck.provider = "debug"`.
+- `apps/contentbu/private-capture` has a dev server and a `build` script, but no multi-page build configuration for `page/index.html`.
 - There is no `Dockerfile`, `firebase.json`, `.dockerignore` or `deploy/` folder yet.
 
 ## Architecture decisions
@@ -64,30 +66,42 @@ All new files live in `deploy/` (and a root `.dockerignore`). No application beh
 
 ### 1. Backend image: `deploy/backend.Dockerfile`
 
-The build context is the **repository root**, because the image needs both `skeleton/backend` and `apps/`. The file is therefore
-`deploy/backend.Dockerfile`, built with `-f deploy/backend.Dockerfile .`.
+> Paths updated by the `restructure` spec (the image is not built yet): the base is `agentbu/`, ContentBu is
+> `apps/contentbu/`, and the industries are split in two halves. The cloud names do not change.
+
+The build context is the **repository root**, because the image needs the base (`agentbu/backend`), the ContentBu backend
+(`apps/contentbu/backend`) and both halves of the industries. The file is therefore `deploy/backend.Dockerfile`, built with
+`-f deploy/backend.Dockerfile .`. One image, one process: ContentBu registers on the base through the entry point
+`agentbu.apps`, so the image installs both packages.
 
 ```
 FROM python:3.14-slim
 WORKDIR /srv
-COPY skeleton/backend/pyproject.toml skeleton/backend/alembic.ini ./
-COPY skeleton/backend/contentbu ./contentbu
-COPY skeleton/backend/alembic ./alembic
-COPY apps ./apps            # style packs and Demo_Business only (real files are gone, Req 7.4)
-RUN pip install --no-cache-dir .      # no [dev] extra
+COPY agentbu/backend/pyproject.toml ./agentbu/backend/pyproject.toml
+COPY agentbu/backend/agentbu ./agentbu/backend/agentbu
+COPY agentbu/backend/alembic.ini ./agentbu/backend/alembic.ini
+COPY agentbu/backend/alembic ./agentbu/backend/alembic
+COPY apps/contentbu/backend/pyproject.toml ./apps/contentbu/backend/pyproject.toml
+COPY apps/contentbu/backend/contentbu ./apps/contentbu/backend/contentbu
+COPY agentbu/industries ./agentbu/industries                 # industry.py and Demo_Business only (real files are gone, Req 7.4)
+COPY apps/contentbu/industries ./apps/contentbu/industries   # packs and prompts
+RUN pip install --no-cache-dir ./agentbu/backend ./apps/contentbu/backend      # no [dev] extra
 USER 10001
-ENV CONTENTBU_APPS_DIR=/srv/apps PYTHONUNBUFFERED=1
-CMD exec uvicorn contentbu.api.app:create_default_app --factory --host 0.0.0.0 --port ${PORT} --no-access-log --proxy-headers
+ENV AGENTBU_INDUSTRIES_DIR=/srv/agentbu/industries CONTENTBU_INDUSTRIES_DIR=/srv/apps/contentbu/industries PYTHONUNBUFFERED=1
+CMD exec uvicorn agentbu.api.app:create_default_app --factory --host 0.0.0.0 --port ${PORT} --no-access-log --proxy-headers
 ```
 
+(The migration job runs `alembic` from `/srv/agentbu/backend`, where `alembic.ini` lives, with the same environment variables.)
+
 `.dockerignore` (repository root) excludes `.git`, `.kiro`, `.local`, `docs`, every `.env*` except `.env.example`, `*.local.json`,
-`node_modules`, `dist`, `skeleton/web`, `skeleton/private-capture`, `tests`, `__pycache__`, `.venv`. The release script fails if an `.env`
+`node_modules`, `dist`, `apps/contentbu/web`, `apps/contentbu/private-capture`, `tests`, `__pycache__`, `.venv`. The release script fails if an `.env`
 file is in the context (Req 3.5).
 
-How the app finds the style packs: `contentbu/style/loader.py` calls `resolve_apps_dir` from `seed.py`, which uses the `CONTENTBU_APPS_DIR`
-environment variable when set and otherwise the repository's `apps/` next to `skeleton/`. After `pip install .` the package sits in site-packages,
-so the default path would be wrong; the image sets `CONTENTBU_APPS_DIR=/srv/apps`, which needs no code change. Task 4 proves it by starting the
-image and loading both packs. The pack folders are Python modules (`pack.py`) loaded from files, so the image keeps `apps/` as plain files.
+How the app finds the industries: `agentbu/style/loader.py` (`resolve_industries_dir`) uses `AGENTBU_INDUSTRIES_DIR` when set (then the
+legacy `CONTENTBU_APPS_DIR`, then the repository's `agentbu/industries`), and ContentBu's `contentbu/pack.py` uses `CONTENTBU_INDUSTRIES_DIR`
+(default: `apps/contentbu/industries` next to the package). After `pip install` the packages sit in site-packages, so the defaults would be
+wrong; the image sets both variables, which needs no code change. Task 4 proves it by starting the image and loading both packs. The industry
+files (`industry.py`, `pack.py`) are Python modules loaded from files, so the image keeps both `industries` folders as plain files.
 
 Resources: 1 vCPU, 512 MiB (Pillow card rendering and photo decoding may need 1 GiB; task 4 measures peak memory with the largest allowed photo
 and chooses), concurrency 20, timeout 300 s (Cloud Run side), max instances 2, min instances 0, CPU only during requests.
@@ -173,12 +187,12 @@ flag is added or removed, the data is moved with `pg_dump` and `pg_restore` (a r
 }
 ```
 
-Task 6 checks the real names of the service worker and manifest in `skeleton/web/dist` and adjusts the header rules to them.
+Task 6 checks the real names of the service worker and manifest in `apps/contentbu/web/dist` and adjusts the header rules to them.
 
 `deploy/public/` is assembled by a script from two builds and is git-ignored:
 
-- `skeleton/web` → `npm run build` → `dist/` copied to `deploy/public/`.
-- `skeleton/private-capture` → a new production build (Vite multi-page input `page/index.html`, `base: "/private-capture/"`) → `deploy/public/private-capture/`.
+- `apps/contentbu/web` → `npm run build` → `dist/` copied to `deploy/public/`.
+- `apps/contentbu/private-capture` → a new production build (Vite multi-page input `page/index.html`, `base: "/private-capture/"`) → `deploy/public/private-capture/`.
   The `vite.config.ts` of that module has no production build config today, so this is a **code change** (config only), tested by building it.
 
 The Firebase web config of contentbu-73210 and the App Check site key are read at build time from `firebase-config.local.json` (git-ignored, the owner's
@@ -218,22 +232,22 @@ The migration job image is the same tag as the Service (Req 5.6). Migration comp
 
 ```
 real files (owner, outside repo)        repo (public)
-~/contentbu-private/apps/               apps/<industry>/businesses/<demo>/profile.json   (fictional)
+~/contentbu-private/apps/               agentbu/industries/<industry>/businesses/<demo>/profile.json   (fictional)
    professional-services/businesses/contabu/profile.json
    construction/businesses/master-of-the-fixes/profile.json
 ```
 
 - **Real businesses:** from the owner's machine, with the production URL in the shell environment for that command only:
-  `CONTENTBU_APPS_DIR=~/contentbu-private/apps python -m contentbu.seed --industry construction --production`. The `--production` flag
+  `AGENTBU_INDUSTRIES_DIR=~/contentbu-private/industries python -m agentbu.seed --industry construction --production`. The `--production` flag
   (code change, small) refuses any `TODO(owner)` marker using the existing marker finder.
-- **Demo business:** `python -m contentbu.seed --industry <industry> --business <demo>` from the repository `apps/`. Demo names are fictional (for
+- **Demo business:** `python -m agentbu.seed --industry <industry> --business <demo>` from the repository `agentbu/industries/`. Demo names are fictional (for
   example "Demo Bookkeeping Co." and "Demo Home Repairs"), with an invented phone, a made-up license number labeled as an example, and no real address.
 - **Demo ids:** after seeding, the script prints the business ids; the runbook sets `PUBLIC_DEMO_BUSINESS_IDS` with
   `gcloud run services update contentbu-api --update-env-vars` and updates `deploy/service.env.yaml`.
-- **Tokens:** the owner runs `python -m contentbu.token issue` against the production URL. The token is shown once; the owner stores it. **[OWNER]**
+- **Tokens:** the owner runs `python -m agentbu.token issue` against the production URL. The token is shown once; the owner stores it. **[OWNER]**
 - **Moving the real profiles out of the repo (task 8):** `git rm` the two files and replace them by the demo files. These existing tests read the real
   profiles and move to the demo business or inline fixtures: `test_professional_services_languages.py` (`read_seed_file(... "contabu" ...)`,
-  one test), and any test that Task 8's search finds (`grep -rn "contabu\|master-of-the-fixes" skeleton/backend/tests`). The suite must stay green; the
+  one test), and any test that Task 8's search finds (`grep -rn "contabu\|master-of-the-fixes" apps/contentbu/backend/tests`). The suite must stay green; the
   property tests are not weakened.
   The history still holds the old files (Question 3).
 
@@ -307,17 +321,17 @@ Property-based where the input varies; the others are examples. No test calls Go
 - **D1 (Hypothesis):** for any generated production environment map, `deploy/check_config.py` rejects it exactly when `MCP_ALLOWED_HOSTS` is empty or contains `*`, when `CORS_ALLOWED_ORIGINS` contains `*`, or when a `PUBLIC_DEMO_BUSINESS_IDS` entry is not a UUID. (Requirements 6.2 to 6.4.)
 - **D2 (Hypothesis):** for any text containing a token-shaped string (`cbt_<32 hex>_<64 hex>`) or a `/mcp/<segment>` path, the redaction function removes the secret from what the production entry point's log handlers write. Extends the existing redaction tests to the entry point used in the image. (Requirement 6.6.)
 - **D3 (example):** the secret scanner flags a `postgresql+asyncpg://user:password@host/db` string and a `cbt_` token in a temporary tree, and ignores `.env.example`. (Requirement 3.4.)
-- **D4 (example):** the Dockerfile and `.dockerignore` exclude the paths of Requirement 1.3: the test parses `.dockerignore` and checks each pattern, and checks that the Dockerfile has no `COPY` of `.env`, `.kiro`, `.local` or `skeleton/web`.
+- **D4 (example):** the Dockerfile and `.dockerignore` exclude the paths of Requirement 1.3: the test parses `.dockerignore` and checks each pattern, and checks that the Dockerfile has no `COPY` of `.env`, `.kiro`, `.local` or `apps/contentbu/web`.
 - **D5 (example):** `firebase.json` has the `/api/**` and `/mcp/**` rewrites to `contentbu-api` in `us-west1`, the SPA fallback last, and no `**/firebase-config*.json` in `public`.
 - **D6 (example):** the built `deploy/public` has no file named `firebase-config.local.json`, no `.map` file, and no `"provider":"debug"` (the check script, run on a temporary fixture and on the real output in task 9).
-- **D7 (example):** `python -m contentbu.seed --production` exits non-zero with a message naming the file for a profile with a `TODO(owner)` marker, and exits zero for the demo profiles. Seeding twice makes no new rows (the existing idempotence test).
+- **D7 (example):** `python -m agentbu.seed --production` exits non-zero with a message naming the file for a profile with a `TODO(owner)` marker, and exits zero for the demo profiles. Seeding twice makes no new rows (the existing idempotence test).
 - **D8 (example, existing suites):** the full backend and web suites pass after the real profiles move out (task 8).
 
 ## Risks
 
 | Risk | Effect | Handling |
 |---|---|---|
-| Apps folder not found in the installed image | the Service cannot load style packs | `CONTENTBU_APPS_DIR=/srv/apps`; task 4 proves it before any deploy |
+| Apps folder not found in the installed image | the Service cannot load style packs | `AGENTBU_INDUSTRIES_DIR` and `CONTENTBU_INDUSTRIES_DIR`; task 4 proves it before any deploy |
 | Generation takes more than 60 s through Hosting | the PWA sees a 504 | task 9 measures; fallback: direct `run.app` URL for generation with CORS |
 | Neon pooled endpoint with asyncpg | prepared statement errors | use the direct host; confirmed in task 3 |
 | Free database fills with photos | writes fail | Question 2; keep `PHOTO_MAX_BYTES`, or choose Cloud SQL |
