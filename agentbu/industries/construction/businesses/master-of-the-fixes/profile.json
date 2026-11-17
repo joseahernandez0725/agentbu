@@ -1,0 +1,28 @@
+{
+  "style_pack": "construction",
+  "profile": {
+    "name": "Master of the Fixes",
+    "description": "Bilingual general contractor serving the Bay Area, California.",
+    "audience": [
+      "Bay Area homeowners who read English and Spanish"
+    ],
+    "topics": [
+      "TODO(owner): list the topics you want to teach homeowners about (for example the kinds of jobs you do)"
+    ],
+    "trusted_sources": [
+      "TODO(owner): list the sites you trust for rules and rebates (for example a government or utility site)"
+    ],
+    "voice_samples": [
+      "TODO(owner): paste one or two real posts you wrote yourself, in English or Spanish, so the app can match your voice"
+    ],
+    "hard_rules": [
+      "Only real projects: never invent a project, a client or a number"
+    ],
+    "timezone": "America/Los_Angeles",
+    "owner_language": "es",
+    "rule_data": {
+      "license_number": "TODO(owner): your contractor license number, digits only",
+      "license_state": "TODO(owner): the two-letter state code of your license (CA)"
+    }
+  }
+}

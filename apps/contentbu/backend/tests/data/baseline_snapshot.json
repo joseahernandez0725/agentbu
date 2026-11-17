@@ -1,0 +1,340 @@
+{
+ "openapi_paths_hash": "63890da06e897c127765602468b76cdc3c3ff951257171ce8fd339e67fcaba45",
+ "packs": {
+  "construction": {
+   "adv": [
+    [
+     "real_projects_only",
+     "The post must describe only real projects the owner captured.",
+     "Flag the post if it places the photographed job in a location, for a client, or with a brand that the captured material does not state, or describes a project the owner did not capture."
+    ],
+    [
+     "no_unsourced_claims_about_work_or_prices",
+     "The post must not claim work done, clients or prices the owner did not capture.",
+     "Flag the post if it states a price, a client name, a result or a piece of work that is not in the captured material."
+    ],
+    [
+     "research_not_presented_as_own_work",
+     "General research must not be presented as work the owner did.",
+     "Flag the post if any sentence says or suggests that the owner did, built, installed or used something (in any wording, with or without words like we, our, nosotros) when that fact appears only in research material and not in the owner's photo, note or own text. General advice such as \"a wall on a slope needs drainage\" is fine."
+    ]
+   ],
+   "checks": [
+    "length_limit",
+    "number_coverage",
+    "required_lines",
+    "own_voice"
+   ],
+   "default": [
+    "en",
+    "es"
+   ],
+   "fields": [
+    [
+     "license_line",
+     "\"on\" (default) to require the license line on every post, \"off\" to not require it"
+    ],
+    [
+     "license_number",
+     "the contractor license number, digits only"
+    ],
+    [
+     "license_state",
+     "two-letter state code of the license (only CA has a line today)"
+    ]
+   ],
+   "fpw": {
+    "en": [
+     "we",
+     "we're",
+     "we've",
+     "we'll",
+     "our",
+     "ours",
+     "ourselves",
+     "us",
+     "i",
+     "i'm",
+     "i've",
+     "my",
+     "mine",
+     "me"
+    ],
+    "es": [
+     "nosotros",
+     "nosotras",
+     "nuestro",
+     "nuestra",
+     "nuestros",
+     "nuestras",
+     "nos",
+     "yo",
+     "mi",
+     "mis",
+     "m\u00edo",
+     "m\u00eda",
+     "hicimos",
+     "hemos",
+     "usamos",
+     "instalamos",
+     "construimos",
+     "colamos",
+     "vaciamos",
+     "terminamos",
+     "reparamos",
+     "cambiamos",
+     "pusimos",
+     "colocamos",
+     "levantamos",
+     "remodelamos",
+     "trabajamos",
+     "reemplazamos",
+     "sellamos",
+     "pintamos",
+     "armamos",
+     "dise\u00f1amos",
+     "excavamos",
+     "demolimos",
+     "agregamos",
+     "a\u00f1adimos",
+     "dejamos",
+     "revisamos",
+     "hice",
+     "us\u00e9",
+     "instal\u00e9",
+     "constru\u00ed",
+     "termin\u00e9",
+     "repar\u00e9",
+     "cambi\u00e9",
+     "puse",
+     "coloqu\u00e9"
+    ]
+   },
+   "hard": [
+    "Every post shows the contractor license line exactly as given, in every language of the post.",
+    "Describe only real projects the owner captured: no invented projects, clients, prices or numbers.",
+    "Facts from research are general advice, never work the owner did. Only the owner's own photo, note or unsourced text can support a sentence about the owner's work."
+   ],
+   "hard_off": [
+    "Describe only real projects the owner captured: no invented projects, clients, prices or numbers.",
+    "Facts from research are general advice, never work the owner did. Only the owner's own photo, note or unsourced text can support a sentence about the owner's work."
+   ],
+   "inputs": [
+    "photo",
+    "text"
+   ],
+   "languages": [
+    "en",
+    "es"
+   ],
+   "nets": {
+    "facebook": [
+     63206,
+     "Facebook",
+     "https://www.facebook.com/",
+     "",
+     [
+      "facebook.com",
+      "fb.com",
+      "fb.watch"
+     ]
+    ],
+    "instagram": [
+     2200,
+     "Instagram",
+     "https://www.instagram.com/",
+     "",
+     [
+      "instagram.com",
+      "instagr.am"
+     ]
+    ]
+   },
+   "prompts": {
+    "classification": "e943eb894f6774dd1ad42b5599843b8fedb00ad9137cf8acd2704333b14b557a",
+    "generation": "3ab4cb5845211d849216881172a41ad5a7541ee0eb2de75fd508f965f397480d",
+    "idea": "d24951b5c86315944795fca9763f886f11dfc94cd79e06569b8fcbb7c05a8447",
+    "review": "3f3742c24f6d25ff8f289da3f4f7e5caae901d54f504939cc8b8b328038a4158"
+   },
+   "required": [
+    "CSLB Lic. #123456"
+   ],
+   "trade": [
+    "ABS",
+    "ADU",
+    "AFCI",
+    "CPVC",
+    "DIY",
+    "GFCI",
+    "HVAC",
+    "LED",
+    "LVP",
+    "MDF",
+    "OSB",
+    "PEX",
+    "PVC"
+   ]
+  },
+  "professional-services": {
+   "adv": [
+    [
+     "no_personalized_tax_advice",
+     "The post must not give personalized tax advice.",
+     "Flag the post if it tells a specific reader or business what to do with their own taxes (for example 'you should deduct X' or 'file as an S corp'). General explanations of a rule, ending with a pointer to a tax professional for the reader's own case, are fine. Apply the rule to every language of the post: in Spanish, for example, 'debe deducir X' or 'presente como S corp' is the same violation."
+    ]
+   ],
+   "checks": [
+    "length_limit",
+    "number_coverage"
+   ],
+   "default": [
+    "en"
+   ],
+   "fields": [],
+   "fpw": {},
+   "hard": [
+    "No personalized tax advice: explain the rule and tell readers to check their own case with a tax professional, in every language of the post.",
+    "Every number cites its source, and each language of the post carries the same numbers."
+   ],
+   "hard_off": [
+    "No personalized tax advice: explain the rule and tell readers to check their own case with a tax professional, in every language of the post.",
+    "Every number cites its source, and each language of the post carries the same numbers."
+   ],
+   "inputs": [
+    "text"
+   ],
+   "languages": [
+    "en",
+    "es"
+   ],
+   "nets": {
+    "linkedin": [
+     3000,
+     "LinkedIn",
+     "https://www.linkedin.com/feed/",
+     "",
+     [
+      "linkedin.com",
+      "lnkd.in"
+     ]
+    ],
+    "x": [
+     280,
+     "X",
+     "https://x.com/intent/tweet",
+     "text",
+     [
+      "x.com",
+      "twitter.com"
+     ]
+    ]
+   },
+   "prompts": {
+    "classification": "b1cc199a9e5ddfc3a2efc1faa9bb9d3498473e60e751e394c9c4d7b313c73de8",
+    "generation": "4ab87305dd3f44ffaf61c767fdba198b55b393f52c71d320a685c5dbdada70a8",
+    "idea": "b407ae9dc99507ccef50c6a68cb75ae063b1437c7f291e1b9dc583a482b0788e",
+    "review": "b16b95263765703f1b8948ecbbc9ad3da8b9c3b30808771d7186c391b4e220ed"
+   },
+   "required": [],
+   "trade": []
+  }
+ },
+ "routes": [
+  [
+   "get",
+   "/api/businesses/{business_id}"
+  ],
+  [
+   "get",
+   "/api/businesses/{business_id}/app"
+  ],
+  [
+   "get",
+   "/api/businesses/{business_id}/captures"
+  ],
+  [
+   "get",
+   "/api/businesses/{business_id}/captures/{capture_id}/photo"
+  ],
+  [
+   "get",
+   "/api/businesses/{business_id}/discarded-count"
+  ],
+  [
+   "get",
+   "/api/businesses/{business_id}/ideas"
+  ],
+  [
+   "get",
+   "/api/businesses/{business_id}/nebius-logs"
+  ],
+  [
+   "get",
+   "/api/businesses/{business_id}/networks"
+  ],
+  [
+   "get",
+   "/api/businesses/{business_id}/posts"
+  ],
+  [
+   "get",
+   "/api/businesses/{business_id}/posts/{post_id}"
+  ],
+  [
+   "get",
+   "/api/businesses/{business_id}/profile"
+  ],
+  [
+   "get",
+   "/api/demo-businesses"
+  ],
+  [
+   "get",
+   "/api/me"
+  ],
+  [
+   "post",
+   "/api/businesses/{business_id}/captures"
+  ],
+  [
+   "post",
+   "/api/businesses/{business_id}/captures/photo"
+  ],
+  [
+   "post",
+   "/api/businesses/{business_id}/captures/{capture_id}/sources"
+  ],
+  [
+   "post",
+   "/api/businesses/{business_id}/ideas/{idea_id}/captures"
+  ],
+  [
+   "post",
+   "/api/businesses/{business_id}/ideas/{idea_id}/generate"
+  ],
+  [
+   "post",
+   "/api/businesses/{business_id}/ideas/{idea_id}/reject"
+  ],
+  [
+   "post",
+   "/api/businesses/{business_id}/posts/{post_id}/approve"
+  ],
+  [
+   "post",
+   "/api/businesses/{business_id}/posts/{post_id}/post"
+  ],
+  [
+   "post",
+   "/api/extension/captures"
+  ],
+  [
+   "put",
+   "/api/businesses/{business_id}/posts/{post_id}"
+  ],
+  [
+   "put",
+   "/api/businesses/{business_id}/profile"
+  ]
+ ]
+}

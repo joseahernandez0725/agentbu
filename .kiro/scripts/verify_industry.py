@@ -27,11 +27,12 @@ from pathlib import Path
 
 from jinja2 import UndefinedError
 
-from contentbu.profile_rules import find_todo_markers
-from contentbu.seed import SeedError, read_seed_file
-from contentbu.services.postcheck import run_post_checks
-from contentbu.style import AdvisoryRule, StylePack, load_style_pack
-from contentbu.style.capabilities import pack_languages, pack_required_lines, pack_rule_data_fields
+from agentbu.profile_rules import find_todo_markers
+from agentbu.seed import SeedError, read_seed_file
+from agentbu.postcheck import run_post_checks
+from agentbu.style import AdvisoryRule
+from contentbu.pack import StylePack, load_style_pack
+from agentbu.style.capabilities import pack_languages, pack_required_lines, pack_rule_data_fields
 
 APPS = Path(__file__).resolve().parents[2] / "apps"
 SUPPORTED_LANGUAGES = {"en", "es"}
