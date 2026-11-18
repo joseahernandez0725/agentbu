@@ -39,6 +39,10 @@ migration job ran 0001 to 0007 on the production database, service `contentbu-ap
 deployed (three sites), smoke check passes (empty demo list allowed until seeding), and the `/mcp/` log exclusion is proven. **Stopped before 9.2 (seeding, owner).**
 Still open: the MCP Host header proof needs a real `mcp` token (after seeding), `MCP_ALLOWED_HOSTS` may need the legacy `*.a.run.app` name too.
 
+Fourth round (18 Nov 2026): demo ids set (ContaBu and Demo Home Repairs only; Master of the Fixes is private), revision 00002 promoted, strict smoke check passes (9.2 done by the owner,
+9.3 tokens issued). The owner's MCP check returned 421; the app log named the Host Hosting sends (`contentbu-api-y2uwtmcgxq-uw.a.run.app`); `MCP_ALLOWED_HOSTS` now lists both run.app names
+(revision 00004 promoted); the owner repeats the check. 9.5 done: capture 4 to 7 s and generation 9 to 16 s through Hosting, far under 45 s, so no fallback is needed.
+
 ## Tasks
 
 - [x] 1. Decisions and price check
@@ -140,15 +144,15 @@ Still open: the MCP Host header proof needs a real `mcp` token (after seeding), 
 - [ ] 9. First Release and checks
   - [x] 9.1 Run the Release up to `verify` (build, migrate on the Production_Database, deploy with `--no-traffic`). Stop on any failure and report. Do not promote yet.
     - _Requirements: 5.1, 5.2, 5.3_
-  - [ ] 9.2 **[OWNER]** Seed production from the owner's machine (commands in the runbook): Master of the Fixes from the private folder, ContaBu and Demo Home Repairs from the repository.
+  - [x] 9.2 **[OWNER]** Seed production from the owner's machine (commands in the runbook): Master of the Fixes from the private folder, ContaBu and Demo Home Repairs from the repository.
     Tell Kiro the demo business ids (not tokens). Then Kiro sets `PUBLIC_DEMO_BUSINESS_IDS` and `MCP_ALLOWED_HOSTS` (the `run.app` host) and updates `deploy/service.env.yaml`.
     - _Requirements: 7.2, 7.5, 7.7, 10.1_
-  - [ ] 9.3 **[OWNER]** Issue one token per real business with `python -m agentbu.token issue`. Store them. Tell Kiro "tokens issued".
+  - [x] 9.3 **[OWNER]** Issue one token per real business with `python -m agentbu.token issue`. Store them. Tell Kiro "tokens issued".
     - _Requirements: 7.8, 10.1_
   - [ ] 9.4 Promote the revision, build and deploy Hosting (three sites), run the smoke check against `https://contentbu.web.app`, prove a real `/mcp/<secret>` call through Hosting is accepted
     (the Host header check), and run the log-exclusion proof of task 7.5.
     - _Requirements: 2.1 to 2.6, 5.2, 6.7, 9.1_
-  - [ ] 9.5 Measure a real generation in each industry through Hosting (a Demo_Business and a throwaway token the owner issues and deletes). If it is over 45 s, stop and propose the fallback in the design; do not build it unasked.
+  - [x] 9.5 Measure a real generation in each industry through Hosting (a Demo_Business and a throwaway token the owner issues and deletes). If it is over 45 s, stop and propose the fallback in the design; do not build it unasked.
     - _Requirements: 9.3_
   - [ ] 9.6 **[OWNER]** The manual check of Requirement 9.3 with a real token: capture a note, generate a post in each industry, read the Nebius call log. Report the result.
     - _Requirements: 9.3, 10.1_
