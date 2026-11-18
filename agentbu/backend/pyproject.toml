@@ -19,6 +19,8 @@ dependencies = [
     "jinja2>=3.1",
     "uvicorn>=0.30",
     "Pillow==13.0.0",
+    # App Check tokens of public routes (agentbu.tools.app_check): RS256 JWTs checked against Firebase's public keys.
+    "PyJWT[crypto]>=2.10",
 ]
 
 [project.optional-dependencies]

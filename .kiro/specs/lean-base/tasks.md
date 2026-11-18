@@ -124,10 +124,18 @@ Working rules for every task:
   - [x] 5.3 Access log and customer data
     - Test that a customer's message and a Handoff's `details` never reach the access log or any captured record on a public route.
     - _Requirements: 4.8_
-  - [ ]* 5.4 The real App Check verifier
-    - **Blocked until Team A accepts the JWT dependency** (Question 8). Then: a Firebase JWT verifier behind `AppCheckGate` with a
-      cached key set, and a test with a locally signed token.
+  - [x] 5.4 The real App Check verifier (accepted after Checkpoint 1)
+    - `agentbu/tools/app_check.py`: `FirebaseAppCheckGate` behind `AppCheckGate`, keys from the JWKS endpoint in a cache (at most
+      6 hours; an unknown `kid` refetches at most once a minute), RS256 and type JWT only, `iss` and `aud` against
+      `FIREBASE_PROJECT_NUMBER`, `exp` and `sub` required. `create_default_app` sets it when the setting is present. Dependency
+      `PyJWT[crypto]>=2.10`.
+    - `tests/test_app_check.py`: keys generated per run, a fake key set, `urlopen` patched to fail; valid, every kind of bad token,
+      caching, rotation, fetch failures.
     - _Requirements: 4.4_
+  - [x] 5.5 Limits of every installed app (Question 21)
+    - `agentbu.plugin.combine_limits`: one object that is an instance of every app's limits class; a shared limit with different
+      values stops the start naming the field and the apps, never the value. `tests/test_plugin_limits.py` with two fake plugins.
+    - _Requirements: 4.1_
 
 - [x] 6. Tool 5: the judges' code and demo mode (owner said YES to Question 14; built after task 5)
   - [x] 6.1 `resolve_mode`, the hash and the second cap
@@ -300,6 +308,17 @@ Given on 19 Nov 2026 after reviewing the spec.
   5192 only (stop only what was started), no commit.
 - **Checkpoint 1 report** (task 9): the four suites' counts against the baseline by failure name, `git status`, and a short demo of the
   new-app hook creating and deleting a throwaway app.
+
+### After Checkpoint 1 (Team A's review)
+
+- **Checkpoint 1 approved.**
+- **Question 8: build the real App Check verifier now.** Team A and the owner accept PyJWT with `cryptography` as dependencies of the
+  base. Keys from `https://firebaseappcheck.googleapis.com/v1/jwks` with a cache, RS256, `iss` and `aud` checked against the Firebase
+  project number read from settings (`FIREBASE_PROJECT_NUMBER`, named in the handover note). The fake stays for tests; no test calls
+  the network. Done as task 5.4.
+- **Question 21: the base combines the limits of every installed app** instead of reading only the first plugin's, with a test of two
+  fake plugins. Done as task 5.5.
+- **Task 10 (the move) is not started.** SupportBu comes first, built with the new-app hook, from a separate brief.
 
 ## Notes for review
 

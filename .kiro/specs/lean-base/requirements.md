@@ -167,7 +167,10 @@ a stranger from spending my AI budget, and with nothing of mine exposed.
    for public spend so that strangers cannot use up the owner's own budget (Question 13).
 4. A Public_Route SHALL require an **App Check** token in a header, verified on the server. The gate is a protocol with a real
    implementation and a fake for tests; with no gate configured **in production** the routes are closed (fail closed). The real
-   verification needs a library the base does not have (Question 8).
+   verifier (Question 8, accepted) uses PyJWT with `cryptography`: Firebase's public keys from
+   `https://firebaseappcheck.googleapis.com/v1/jwks`, cached for at most 6 hours, RS256 and type JWT only, `iss` equal to
+   `https://firebaseappcheck.googleapis.com/<FIREBASE_PROJECT_NUMBER>`, `aud` containing `projects/<FIREBASE_PROJECT_NUMBER>`, `exp`
+   in the future. Keys that cannot be fetched close the route (503); a bad token is a 401. No test calls the network.
 5. A Public_Route SHALL set **no cookie** and read none. A test asserts that no response has `Set-Cookie`.
 6. A Public_Route SHALL return only explicit allowlist response models. No owner token, no token hash, no business id other than
    the one in the path, no Private_Value, no profile field outside Public_Facts. A test walks the OpenAPI schema of every
@@ -446,7 +449,8 @@ brief's questions") has the long form of 1 to 4.
    `cryptography`). The base has no JWT dependency, and the product rules say "no new dependency" only for the web theme, but a
    new runtime dependency in the base is a change Team A should accept. Alternatives: verify in front of the service (Cloud
    Endpoints or the Firebase Hosting rewrite), or ship the gate as a protocol with a fake and leave the real verifier for the
-   SupportBu spec. *Recommendation:* the protocol and the fake now; the real verifier after Team A agrees to the dependency.
+   SupportBu spec. *Answer:* the protocol and the fake at Checkpoint 1; after it, Team A and the owner accepted PyJWT with
+   `cryptography`, and the real verifier is built (task 5.4).
 9. **Public notes.** Public_Facts today are only a name, a phone, a website and an email (there is deliberately no address). That
    is enough for "answer with the business's public facts" only for contact questions. Hours, services and areas need a public
    field. *Recommendation:* decide with SupportBu's spec; adding a `public_notes` list means a column on `business_profiles` and a
@@ -486,4 +490,6 @@ brief's questions") has the long form of 1 to 4.
     hooks give both forms. Should the old hook be fixed too (a change outside this spec)?
 21. **`plugin_limits` uses only the first plugin's limits.** With ContentBu and SupportBu installed, only the first by name gets its
     `build_limits()` read; the other's limits object is ignored. The public settings therefore live in the base `AppLimits`. Should
-    the base merge the limits of every app (a change to `plugin.py`)? *Recommendation:* not now; SupportBu's spec decides.
+    the base merge the limits of every app (a change to `plugin.py`)? *Answer (Team A, after Checkpoint 1):* yes, now. The base
+    combines the limits of every installed app into one object that is an instance of each app's class; a shared limit set to
+    different values by two apps stops the start (task 5.5).

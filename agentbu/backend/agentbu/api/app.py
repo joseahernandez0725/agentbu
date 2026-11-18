@@ -42,6 +42,7 @@ from agentbu.plugin import AgentApp, AppContext, discover_plugins, plugin_limits
 from agentbu.repository import NotFoundError
 from agentbu.style.capabilities import InvalidLanguagesError
 from agentbu.style.loader import UnknownStylePackError
+from agentbu.tools.app_check import build_app_check_gate
 from agentbu.tools.public import check_public_settings
 
 NEBIUS_FAILURE_MESSAGE = "Content generation failed. Please try again."
@@ -181,11 +182,14 @@ def create_default_app() -> FastAPI:
     check_public_settings(settings)  # PUBLIC_APP_CHECK=off only with a local database
     plugins = discover_plugins()
     engine = create_async_engine(settings.DATABASE_URL, pool_pre_ping=True)
-    return create_app(
+    app = create_app(
         async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False),
         plugins=plugins,
         limits=plugin_limits(plugins, settings),
     )
+    # The App Check gate of public routes (None without FIREBASE_PROJECT_NUMBER: those routes stay closed).
+    app.state.app_check_gate = build_app_check_gate(settings)
+    return app
 
 
 __all__ = ["NEBIUS_FAILURE_MESSAGE", "create_app", "create_default_app", "json_error"]

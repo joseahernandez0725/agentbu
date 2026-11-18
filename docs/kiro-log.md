@@ -454,3 +454,9 @@ Built in the brief's order: baseline, the tools SupportBu needs, the new-app hoo
 - **Startup site:** skeleton wording, "Build your agent on AgentBu", "and, soon, its money" removed, English and Spanish, checked at
   390 and 1280 px with Edge (the downloaded Chromium is not installed here): no horizontal overflow, no external request.
 
+
+- **After Checkpoint 1 (Team A's review):** the real App Check verifier (`agentbu/tools/app_check.py`, PyJWT with `cryptography`,
+  keys from Firebase's JWKS endpoint cached up to 6 hours, `iss` and `aud` against `FIREBASE_PROJECT_NUMBER`), tested with keys made
+  per run and `urlopen` patched to fail. The base now combines the limits of every installed app (`combine_limits`), tested with two
+  fake apps. Task 10 (the move) waits: SupportBu comes first.
+

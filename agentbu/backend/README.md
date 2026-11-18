@@ -61,6 +61,7 @@ Public access and the judges' code (`agentbu/tools/public.py`; all fail closed):
 | `PUBLIC_BUSINESS_IDS` | empty | Comma-separated business ids that public routes may serve; any other id is a 404 |
 | `PUBLIC_IP_HASH_KEY` | empty | **Secret.** Key of the hash that stands for an address in the limits. Empty: public routes answer 503 |
 | `PUBLIC_APP_CHECK` | `required` | `required`: no App Check gate configured means closed. `off` is refused at start unless the database is local |
+| `FIREBASE_PROJECT_NUMBER` | empty | The Firebase project number whose App Check tokens public routes accept (RS256, keys from `https://firebaseappcheck.googleapis.com/v1/jwks`, cached up to 6 h). Empty: no gate, closed |
 | `PUBLIC_PER_IP_PER_HOUR` / `PUBLIC_PER_BUSINESS_PER_HOUR` | `30` / `300` | Sliding-hour limits of public routes |
 | `NEBIUS_PUBLIC_DAILY_COST_CAP_USD` | `0.25` | Daily cap on Nebius calls made for strangers, on top of `NEBIUS_DAILY_COST_CAP_USD` |
 | `JUDGES_CODE_HASHES` | empty | **Secret.** Comma-separated SHA-256 hashes (hex) of the judges' codes. Never the code; without a hash every request is demo |

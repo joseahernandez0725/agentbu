@@ -24,20 +24,27 @@ as agreed. This note says what the release will need. It grows as the plan advan
 | `PUBLIC_BUSINESS_IDS` | no | Business ids public routes may serve. Empty: none |
 | **`PUBLIC_IP_HASH_KEY`** | **yes, Secret Manager** | Key of the hash that stands for an address in the public limits. Empty: public routes answer 503 |
 | `PUBLIC_APP_CHECK` | no | `required` (default) or `off` (refused at start unless the database is local) |
+| **`FIREBASE_PROJECT_NUMBER`** | no | The Firebase project number whose App Check tokens are accepted (`iss`, `aud`). Empty: public routes closed |
 | `PUBLIC_PER_IP_PER_HOUR`, `PUBLIC_PER_BUSINESS_PER_HOUR` | no | `30`, `300` |
 | `NEBIUS_PUBLIC_DAILY_COST_CAP_USD` | no | `0.25`; calls for strangers are capped apart from the owner's own use |
 | **`JUDGES_CODE_HASHES`** | **yes, Secret Manager** | Comma-separated SHA-256 hashes (hex) of the judges' codes. **Only the hash**; the code goes in the Devpost form and is never in the repository. Empty: every request is demo |
 | `NEBIUS_JUDGES_DAILY_COST_CAP_USD`, `JUDGES_GUESSES_PER_HOUR` | no | `0.5`, `10` |
 
-Until `PUBLIC_IP_HASH_KEY` and an App Check gate exist, **no public route is open** and nothing changes for the owner's routes. Demo mode
+Until `PUBLIC_IP_HASH_KEY` and `FIREBASE_PROJECT_NUMBER` are set, **no public route is open** and nothing changes for the owner's routes. Demo mode
 of the first app (a business in `PUBLIC_DEMO_BUSINESS_IDS` shows a post generated earlier without the code) is active as soon as the code
 is deployed, because it only needs `PUBLIC_DEMO_BUSINESS_IDS`, which already exists.
 
-## 3. The App Check verifier waits for you
+## 3. The App Check verifier (accepted after Checkpoint 1)
 
-The App Check gate is a protocol with a fake; there is **no real verifier yet**. Verifying a Firebase App Check token needs a JWT
-library (for example PyJWT with `cryptography`), which the base does not depend on. No dependency was added. Please say yes or no.
-Without it, no public route can open in production (by design).
+- **New dependency of the base:** `PyJWT[crypto]>=2.10` (PyJWT and `cryptography`) in `agentbu/backend/pyproject.toml`. The image
+  installs it with the package, so the Dockerfile needs no change. Versions on this computer: PyJWT 2.15.1, cryptography 50.0.2 (the
+  same ones the ContentBu venv already had through `mcp`).
+- **New setting: `FIREBASE_PROJECT_NUMBER`** (not a secret; digits only). The Firebase project **number**, not its id: the token's
+  `iss` must be `https://firebaseappcheck.googleapis.com/<number>` and its `aud` must contain `projects/<number>`. Empty: no gate,
+  so public routes answer 503.
+- `agentbu/tools/app_check.py` fetches the keys from `https://firebaseappcheck.googleapis.com/v1/jwks` (outbound HTTPS from Cloud Run),
+  caches them for at most 6 hours (Firebase's limit), refetches on an unknown `kid` at most once a minute, and accepts only RS256 with
+  type JWT. Keys that cannot be fetched close the route for that request (503); a bad token is a 401.
 
 ## 4. When an app gets its own tables (not yet)
 
@@ -49,6 +56,12 @@ and an app's migration folder lives inside its installed package. At that point:
 - `check_database.py` runs `upgrade head`.
 
 The image needs no new `COPY` for this (the branch is inside the installed package).
+
+## 4b. Limits of several apps
+
+`create_default_app` now combines the limits every installed app offers (`agentbu.plugin.combine_limits`) instead of using only the
+first app's. With one app nothing changes. With two apps, a shared limit set to different values by the two apps stops the start,
+naming the limit and the apps (never the value).
 
 ## 5. CORS is one list
 

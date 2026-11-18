@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from contextlib import AbstractAsyncContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, make_dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
@@ -49,13 +49,46 @@ class AgentApp(Protocol):
         ...
 
 
+def combine_limits(base: AppLimits, offered: Sequence[tuple[str, AppLimits]]) -> AppLimits:
+    """One limits object that has the fields of the base and of every app.
+
+    Each app may offer its own ``AppLimits`` subclass. The result is an instance of **every** offered class (one class that
+    inherits them all), so each app reads its own fields from ``app.state.limits`` as before and ``isinstance`` holds for each.
+
+    * No app offers limits: the base's.
+    * One class: that class (an app alone on the base runs exactly as before).
+    * A field that several apps' limits have (every base field, at least) must have the same value in all of them; otherwise the
+      start stops, naming the field and the apps, never the values (a value can be a secret). Every app builds its limits from the
+      same environment, so the base fields agree unless an app overrides one, which is then a decision to make on purpose.
+    """
+    if not offered:
+        return base
+    for name, limits in offered:
+        if not isinstance(limits, AppLimits):
+            raise TypeError(f"the limits of app {name!r} must be an AppLimits")
+    classes: list[type[AppLimits]] = []
+    for _, limits in offered:
+        if type(limits) not in classes:
+            classes.append(type(limits))
+    combined_class = classes[0] if len(classes) == 1 else make_dataclass(
+        "CombinedLimits", [], bases=tuple(classes), frozen=True
+    )
+    values: dict[str, object] = {f.name: getattr(base, f.name) for f in fields(base)}
+    owners: dict[str, str] = {}
+    for name, limits in offered:
+        for f in fields(limits):
+            value = getattr(limits, f.name)
+            if f.name in owners and values[f.name] != value:
+                raise RuntimeError(f"apps {owners[f.name]!r} and {name!r} set different values for the limit {f.name!r}")
+            values[f.name] = value
+            owners.setdefault(f.name, name)
+    return combined_class(**values)
+
+
 def plugin_limits(plugins: Sequence[AgentApp], settings: Settings) -> AppLimits:
-    """The limits for a default start: the first plugin that offers its own, else the base's."""
-    for plugin in plugins:
-        build = getattr(plugin, "build_limits", None)
-        if build is not None:
-            return build()
-    return AppLimits.from_settings(settings)
+    """The limits for a default start: the base's, combined with the limits every installed app offers (``build_limits``)."""
+    offered = [(p.name, p.build_limits()) for p in plugins if getattr(p, "build_limits", None) is not None]
+    return combine_limits(AppLimits.from_settings(settings), offered)
 
 
 def discover_plugins() -> list[AgentApp]:

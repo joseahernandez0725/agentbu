@@ -42,6 +42,8 @@ PUBLIC_IP_HASH_KEY                no  Secret key of the hash that stands for an 
                                       routes are closed (503).
 PUBLIC_APP_CHECK                  no  ``required`` (default: no App Check gate configured means closed) or ``off``
                                       (refused at startup unless the database is local).
+FIREBASE_PROJECT_NUMBER           no  The Firebase project number whose App Check tokens public routes accept (``iss`` and
+                                      ``aud`` are checked against it). Empty: no App Check gate, so public routes are closed.
 PUBLIC_PER_IP_PER_HOUR            no  ``30``. Calls to public routes per address per sliding hour.
 PUBLIC_PER_BUSINESS_PER_HOUR      no  ``300``. Calls to public routes per business per sliding hour.
 NEBIUS_PUBLIC_DAILY_COST_CAP_USD  no  ``0.25``. Daily cap on calls whose purpose starts with ``public_`` (UTC day).
@@ -186,6 +188,8 @@ class Settings(DatabaseTestSettings):
     PUBLIC_IP_HASH_KEY: SecretStr = SecretStr("")
     # ``required``: a public route needs an App Check gate (none configured: closed). ``off`` is for a local database only.
     PUBLIC_APP_CHECK: Literal["required", "off"] = "required"
+    # The Firebase project whose App Check tokens public routes accept (its number, not its id). Empty: no gate, routes closed.
+    FIREBASE_PROJECT_NUMBER: str = Field(default="", pattern=r"^\d*$")
     PUBLIC_PER_IP_PER_HOUR: int = Field(default=30, ge=1)
     PUBLIC_PER_BUSINESS_PER_HOUR: int = Field(default=300, ge=1)
     # Cap on the Nebius cost of calls whose purpose starts with ``public_`` (UTC day), on top of NEBIUS_DAILY_COST_CAP_USD.

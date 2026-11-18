@@ -4,8 +4,8 @@
 :class:`agentbu.config.Settings`, or from the limits an app offers (an app subclasses ``AppLimits`` to add its own
 fields). Tests pass their own values (for example a small rate limit), so no test needs the real environment.
 
-The public-access fields live here, not in an app's subclass: only the first installed app's limits object is used, and the
-public routes belong to the base's tools.
+With several apps installed, ``agentbu.plugin.combine_limits`` builds one object that is an instance of every app's subclass, so
+each app reads its own fields. The public-access fields live here because the public routes belong to the base's tools.
 """
 from __future__ import annotations
 

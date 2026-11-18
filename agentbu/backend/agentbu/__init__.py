@@ -56,6 +56,7 @@ PUBLIC_MODULES: tuple[str, ...] = (
     "agentbu.testing.nebius_support",
     "agentbu.testing.number_oracle",
     "agentbu.timeutil",
+    "agentbu.tools.app_check",
     "agentbu.tools.facts",
     "agentbu.tools.guard",
     "agentbu.tools.handoff",
