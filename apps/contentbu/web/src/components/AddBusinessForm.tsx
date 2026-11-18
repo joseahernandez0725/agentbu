@@ -46,7 +46,7 @@ export function AddBusinessForm() {
         placeholder={t.businesses.tokenPlaceholder}
       />
       <div className="row">
-        <button type="submit" disabled={pending || !value.trim()}>
+        <button type="submit" className="primary" disabled={pending || !value.trim()}>
           {pending ? t.businesses.adding : t.businesses.add}
         </button>
       </div>

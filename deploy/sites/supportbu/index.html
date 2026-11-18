@@ -3,20 +3,65 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>SupportBu</title>
+    <title>SupportBu: coming soon</title>
+    <meta name="description" content="SupportBu, the next app on AgentBu. Coming soon." />
+    <meta name="theme-color" content="#121016" />
+    <link rel="icon" href="/logo.svg" type="image/svg+xml" />
     <style>
-      body { font: 16px/1.5 system-ui, sans-serif; margin: 0; background: #1f1b2e; color: #f1eef8; }
-      main { max-width: 36rem; margin: 0 auto; padding: 3rem 1.25rem; }
-      a { color: #c9b8ff; }
-      p.es { opacity: 0.85; }
+      /* The same tokens as the ContentBu PWA (apps/contentbu/web/src/styles.css); a web test keeps them equal. */
+      :root {
+        color-scheme: dark;
+        --bg: #121016;
+        --surface: #1B1822;
+        --line: #3A3445;
+        --edge: #776F82;
+        --text: #EDE6D3;
+        --muted: #B3AA95;
+        --green: #7BC79A;
+        --accent: var(--green);
+        --on-accent: var(--bg);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.55; }
+      h1, h2 { font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 700; line-height: 1.25; }
+      a { color: var(--accent); }
+      :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .wrap { max-width: 44rem; margin: 0 auto; padding: 0 1.25rem; }
+      header.top { display: flex; align-items: center; gap: 1rem; padding: 1rem 0; }
+      .brand { display: inline-flex; align-items: center; gap: 0.6rem; color: var(--text); text-decoration: none; font-weight: 700; font-size: 1.15rem; min-height: 44px; }
+      .brand img { width: 1.6rem; height: auto; }
+      main { padding: 2rem 0 1rem; }
+      h1 { font-size: 2rem; margin: 0 0 1rem; }
+      .card { background: var(--surface); border: 1px solid var(--line); border-radius: 0.75rem; padding: 1.25rem; }
+      .card p { margin: 0 0 0.75rem; }
+      .card p:last-child { margin: 0; }
+      .muted { color: var(--muted); }
+      .soon { display: inline-block; font-size: 0.8rem; padding: 0.1rem 0.6rem; border: 1px solid var(--edge); border-radius: 1rem; color: var(--muted); vertical-align: middle; }
+      footer { border-top: 1px solid var(--line); margin-top: 1.5rem; padding: 1.25rem 0 2rem; }
+      footer nav { display: flex; flex-wrap: wrap; gap: 1rem; }
+      footer a { min-height: 44px; display: inline-flex; align-items: center; }
     </style>
   </head>
   <body>
-    <main>
-      <h1>SupportBu</h1>
-      <p>Coming soon. It will talk to one prospective customer, gather what the owner needs for a quote, and never give prices.</p>
-      <p class="es" lang="es">Próximamente. Hablará con un cliente potencial, reunirá lo que el dueño necesita para cotizar y nunca dará precios.</p>
-      <p><a href="https://agentbu.web.app/">AgentBu</a></p>
-    </main>
+    <div class="wrap">
+      <header class="top">
+        <a class="brand" href="https://agentbu.web.app/"><img src="/logo.svg" alt="" width="26" height="33" />AgentBu</a>
+      </header>
+      <main>
+        <h1>SupportBu <span class="soon">Coming soon</span></h1>
+        <div class="card">
+          <p>Coming soon. It will talk to one prospective customer, gather what the owner needs for a quote, and never give prices.</p>
+          <p class="muted" lang="es">Próximamente. Hablará con un cliente potencial, reunirá lo que el dueño necesita para cotizar y nunca dará precios.</p>
+        </div>
+      </main>
+      <footer>
+        <nav aria-label="AgentBu apps">
+          <a href="https://agentbu.web.app/">AgentBu</a>
+          <a href="https://contentbu.web.app">ContentBu</a>
+          <a href="https://supportbu.web.app">SupportBu</a>
+        </nav>
+      </footer>
+    </div>
   </body>
 </html>

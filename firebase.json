@@ -23,7 +23,11 @@
       "site": "agentbu",
       "public": "deploy/public/agentbu",
       "ignore": ["**/.*", "**/*.map", "**/firebase-config*.json", "**/node_modules/**"],
-      "headers": [{ "source": "/index.html", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }]
+      "headers": [
+        { "source": "/index.html", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+        { "source": "/es/index.html", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+        { "source": "/logo.svg", "headers": [{ "key": "Cache-Control", "value": "max-age=300" }] }
+      ]
     },
     {
       "site": "supportbu",

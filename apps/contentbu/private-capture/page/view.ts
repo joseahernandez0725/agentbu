@@ -290,7 +290,7 @@ export function mountApp(root: HTMLElement, deps: ViewDeps): { text: HTMLTextAre
         result.replaceChildren(
           h("div", { class: "state", role: "status" },
             h("p", {}, h("strong", {}, state.outcome === "saved" ? t.sentTitle(state.title) : t.sentDiscarded)),
-            h("div", { class: "row" }, h("button", { type: "button", onclick: startOver }, t.startOver)),
+            h("div", { class: "row" }, h("button", { type: "button", class: "secondary", onclick: startOver }, t.startOver)),
           ),
         );
         break;
@@ -354,6 +354,7 @@ export function mountApp(root: HTMLElement, deps: ViewDeps): { text: HTMLTextAre
                 "button",
                 {
                   type: "button",
+                  class: "secondary",
                   onclick: () => {
                     copy(note.value).then(
                       () => { feedback.textContent = t.copied; },

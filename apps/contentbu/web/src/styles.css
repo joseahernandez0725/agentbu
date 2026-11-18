@@ -64,8 +64,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .notice { border-left: 3px solid var(--warn); }
 .state { margin: 1rem 0; }
 .state.error { border-left: 3px solid var(--danger); }
-.state > p:first-child { margin-top: 0; }
-.state > :last-child { margin-bottom: 0; }
+.card > :first-child, .state > :first-child, .notice > :first-child, .checks > :first-child { margin-top: 0; }
+.card > :last-child, .state > :last-child, .notice > :last-child, .checks > :last-child { margin-bottom: 0; }
 .fail { color: var(--danger); }
 .ok { color: var(--ok); }
 .muted, .origin { color: var(--muted); font-size: 0.9rem; }
@@ -83,6 +83,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .capture-switch a { min-height: 44px; display: inline-flex; align-items: center; }
 .language-title { margin: 1rem 0 0.25rem; font-size: 1rem; }
 input[type="file"] { width: 100%; font: inherit; color: inherit; }
+input[type="file"]::file-selector-button { font: inherit; min-height: 44px; margin-right: 0.75rem; padding: 0.5rem 1rem; cursor: pointer;
+  border-radius: 0.5rem; background: transparent; color: var(--text); border: 1px solid var(--edge); }
 .mode { color: var(--accent); margin: 0.25rem 0; }
 .problem { color: var(--danger); margin: 0.5rem 0; }
 .ledger { list-style: none; padding: 0; display: grid; gap: 0.4rem; }

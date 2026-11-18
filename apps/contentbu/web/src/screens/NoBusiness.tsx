@@ -1,5 +1,6 @@
 import { useBusinesses } from "../BusinessProvider";
 import { AddBusinessForm } from "../components/AddBusinessForm";
+import { Brand } from "../components/Brand";
 import { useT } from "../i18n";
 
 /** What the app shows when no business is chosen and none is the default: add one by its token, or look at a demo. */
@@ -9,8 +10,8 @@ export function NoBusiness() {
   const demos = items.filter((i) => i.demo);
   return (
     <div className="app">
-      <header>
-        <h1>ContentBu</h1>
+      <header className="app-header">
+        <Brand />
       </header>
       <main>
         <section aria-labelledby="no-business-title">

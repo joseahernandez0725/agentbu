@@ -9,6 +9,7 @@ import { PhotoCapture } from "./screens/PhotoCapture";
 import { Settings } from "./screens/Settings";
 import { PostView } from "./screens/PostView";
 import { SubmitCapture } from "./screens/SubmitCapture";
+import { accentFor, THEMES } from "./theme/accent";
 
 /** `/` opens the first capture screen the industry offers: text stays here, photo redirects to its screen. */
 function CaptureHome() {
@@ -18,12 +19,12 @@ function CaptureHome() {
 
 /** Mobile-first shell with the screens: capture (photo and/or text), Idea Board, Post View, Settings. */
 export function App() {
-  const { capture_inputs: inputs } = useAppSetup();
+  const { capture_inputs: inputs, industry } = useAppSetup();
   const { pathname } = useLocation();
   const t = useT();
   const { viewOnly } = useBusinesses();
   return (
-    <div className="app">
+    <div className="app" data-accent={accentFor(industry, THEMES)}>
       <header className="app-header">
         <Brand />
         <BusinessSwitcher />

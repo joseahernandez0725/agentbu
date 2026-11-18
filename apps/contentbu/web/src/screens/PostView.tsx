@@ -11,6 +11,8 @@ import { formatDate, photoAbout, snippet } from "../format";
 import { capitalize, languageName, useLocale, useT, type Locale, type Strings } from "../i18n";
 import { composeCaption, numbersDiffer } from "../numbers";
 import { publishOffer } from "../publish";
+import { boneOf } from "../bones";
+import { Bone, BrokenBone } from "../components/Bones";
 import { linkText, safeHttpUrl } from "../safeUrl";
 
 /**
@@ -36,6 +38,7 @@ export function ClaimSources({
   const t = useT();
   const { locale } = useLocale();
   const src = claim.source;
+  const broken = boneOf(claim) === "broken";
   const photo = captures?.find((c) => c.id === claim.source_capture_id && c.media_type === "photo" && c.photo_url);
   const first = safeHttpUrl(src?.source_url);
   const also = (src?.sources ?? [])
@@ -46,14 +49,20 @@ export function ClaimSources({
       {photo?.photo_url && (
         <img className="photo-thumb" src={photoSrc(photo.photo_url)} alt={t.post.claimPhotoAlt} loading="lazy" />
       )}
-      <p className="muted">
+      <p className="muted source-line">
+        {/* Bones are sources: a whole bone for a claim that stands on one, a broken bone for a capture with no source. */}
+        {broken && <BrokenBone />}
         {t.post.sourcePrefix}{" "}
         {first ? (
           <a href={first.href} target="_blank" rel="noopener noreferrer">
+            {!broken && <Bone />}
             {linkText(first, src?.source_title)}
           </a>
         ) : (
-          sourceLabel(claim.source_capture_id, captures, t, locale)
+          <>
+            {!broken && <Bone />}
+            {sourceLabel(claim.source_capture_id, captures, t, locale)}
+          </>
         )}
       </p>
       {also.length > 0 && (
@@ -201,6 +210,7 @@ function PostBody({ post, dropped }: { post: ContentPost; dropped: DroppedClaim[
                 <div className="row">
                   <button
                     type="button"
+                    className="primary"
                     disabled={save.isPending || !draft.trim()}
                     onClick={() => save.mutate()}
                   >
@@ -258,7 +268,10 @@ function PostBody({ post, dropped }: { post: ContentPost; dropped: DroppedClaim[
             {dropped.map((d, i) => (
               <li key={i}>
                 <p>{d.text}</p>
-                <p className="muted">{droppedReason(t, d)}</p>
+                <p className="muted">
+                  <BrokenBone />
+                  {droppedReason(t, d)}
+                </p>
               </li>
             ))}
           </ul>
@@ -294,6 +307,7 @@ function PostBody({ post, dropped }: { post: ContentPost; dropped: DroppedClaim[
         {post.status === "draft" && (
           <button
             type="button"
+            className={editing === null ? "primary" : undefined}
             disabled={approve.isPending || !post.deterministic_compliant}
             aria-describedby={post.deterministic_compliant ? undefined : "non-compliance"}
             onClick={() => approve.mutate()}

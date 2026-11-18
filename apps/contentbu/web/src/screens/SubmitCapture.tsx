@@ -52,7 +52,7 @@ function PlainCapture() {
           onChange={(e) => setContent(e.target.value)}
           placeholder={t.textCapture.placeholder}
         />
-        <button type="submit" disabled={submit.isPending || !content.trim()}>
+        <button type="submit" className="primary" disabled={submit.isPending || !content.trim()}>
           {submit.isPending ? t.textCapture.submitting : t.textCapture.submit}
         </button>
       </form>

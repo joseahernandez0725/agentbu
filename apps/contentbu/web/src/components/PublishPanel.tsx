@@ -131,7 +131,8 @@ export function PublishPanel({ post, onPosted }: { post: ContentPost; onPosted: 
       <h3 id="publish-title">{t.publish.title}</h3>
       <p className="muted">{t.publish.intro}</p>
       <div className="row">
-        <button type="button" onClick={() => void onCopy("copied")}>
+        {/* Copy is the main action of an approved post; while the "posted" form is open, its Confirm is. */}
+        <button type="button" className={marking ? undefined : "primary"} onClick={() => void onCopy("copied")}>
           {t.publish.copy}
         </button>
         {canShare && !photo.isError && (
@@ -199,7 +200,7 @@ export function PublishPanel({ post, onPosted }: { post: ContentPost; onPosted: 
             {domains === "" ? "" : linkInvalid ? t.publish.linkInvalid(domains) : t.publish.linkHelp(domains)}
           </p>
           <div className="row">
-            <button type="submit" disabled={markPosted.isPending}>
+            <button type="submit" className="primary" disabled={markPosted.isPending}>
               {markPosted.isPending ? t.publish.savingPosted : t.publish.confirmPosted}
             </button>
             <button type="button" className="secondary" onClick={() => setMarking(false)}>

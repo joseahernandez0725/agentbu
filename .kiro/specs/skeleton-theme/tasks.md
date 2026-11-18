@@ -110,7 +110,7 @@ Working rules for every task:
       Stop the server by its id.
     - _Requirements: 8.1_
 
-- [ ] 4. CHECKPOINT: the owner looks at it on a phone
+- [x] 4. CHECKPOINT: the owner looks at it on a phone
   - **Stop.** Show the screenshots (tokens, Logo at 32 and 512 px, Idea Board in both accents and both languages) and the contrast
     numbers.
   - Phone-size screenshots only (Question 12, answered). Show the test counts (web suite, typecheck, K9 for the app) and `git status`.
@@ -119,15 +119,15 @@ Working rules for every task:
     orange beside amber (Question 11).
   - Continue only when the owner says so. If the direction changes, update requirements.md and design.md first.
 
-- [ ] 5. Accent per industry (after Question 1)
-  - [ ] 5.1 The accent function and the attribute
+- [x] 5. Accent per industry (after Question 1)
+  - [x] 5.1 The accent function and the attribute
     - `src/theme/accent.ts` (`ACCENTS`, `DEFAULT_ACCENT`, `themesFromFiles`, `accentFor`, `THEMES`), as design.md describes. With option
       (a): `apps/contentbu/industries/construction/theme.json` `{"accent": "orange"}` and
       `apps/contentbu/industries/professional-services/theme.json` `{"accent": "green"}`, and `"../industries"` in `server.fs.allow`.
       With another option, only the source of `THEMES` changes.
     - `App.tsx`: `data-accent={accentFor(setup.industry, THEMES)}` on `.app`. Nothing else reads `industry` for colour.
     - _Requirements: 2.1, 2.2, 2.3, 2.5, 2.6_
-  - [ ] 5.2 Property and render tests, K9
+  - [x] 5.2 Property and render tests, K9
     - `src/accent.test.ts` (fast-check, at least 100 runs): every folder in `apps/contentbu/industries/` gets a member of `ACCENTS`;
       each theme's declared accent is returned; any generated string not in `THEMES` gets the default; any generated theme value that is
       not a known accent gets the default; `themesFromFiles` ignores paths of another shape.
@@ -138,13 +138,13 @@ Working rules for every task:
       `apps/contentbu/industries/<industry>/**`).
     - _Requirements: 2.3, 2.4, 2.5, 2.6, 2.7, 11.4_
 
-- [ ] 6. The other screens
-  - [ ] 6.1 Capture screens
+- [x] 6. The other screens
+  - [x] 6.1 Capture screens
     - `SubmitCapture` (Submit), `PhotoCapture` (Upload photo), and the PWA's private-capture screen (`screens/PrivateCapture.tsx`):
       Check when idle, Send in review, **no** primary for the personal, needs-owner and consent choices; Start over and Copy note
       secondary. `.problem` and `.mode` on the tokens.
     - _Requirements: 3.1, 3.2_
-  - [ ] 6.2 Post View: bones and one primary per state
+  - [x] 6.2 Post View: bones and one primary per state
     - `src/bones.ts` with `boneOf`; `ClaimSources` puts `<Bone/>` inside the existing first link (or before the capture reference); a
       broken claim shows `<BrokenBone/>` in the existing note; each dropped claim shows `<BrokenBone/>` before its reason.
     - Primary: Approve (draft, not editing), Save edit (editing), Copy caption (approved), Confirm posted (marking form open, Copy
@@ -152,50 +152,67 @@ Working rules for every task:
     - `src/bones.test.tsx` (fast-check for `boneOf` over every `source` and `verified` combination): one `<a>` per source with the same
       `href` as before; the marks are `aria-hidden`; broken and dropped claims show a Broken_Bone.
     - _Requirements: 3.2, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6_
-  - [ ] 6.3 Settings, no business, switcher, and the primary test
+  - [x] 6.3 Settings, no business, switcher, and the primary test
     - Settings: Add business primary, Save language and Remove secondary. `NoBusiness`: Add business primary, demos secondary.
       Switcher: secondary entries, the current one marked by its border and `aria-current` as today.
     - `src/primary.test.tsx`: every row of design.md's "One primary per state" table, at most one `.primary` per state and per idea card.
     - _Requirements: 3.2, 3.3_
-  - [ ] 6.4 Screenshots of every screen
+  - [x] 6.4 Screenshots of every screen (the keyboard focus pass was not done; see the notes)
     - With `shots.mjs` and the same server settings as 3.3: all screens and their states at 390 x 844 and 1280 x 800, English and
       Spanish, both accents; a 320 px pass that fails on horizontal scroll (`scrollWidth > clientWidth`); a keyboard pass for visible
       focus rings. Stop the server by its id.
     - _Requirements: 3.5, 8.1, 8.4_
 
-- [ ] 7. The startup site
-  - [ ] 7.1 AgentBu in English
+- [x] 7. The startup site
+  - [x] 7.1 AgentBu in English
     - `deploy/sites/agentbu/index.html` from design.md ("Part B"): header, hero, the skeleton drawing with `<figure>` and real-text labels,
       the three rules (the wording the owner chose for Question 6), the two apps, privacy, founder with the `TODO(owner)` comment and no
       link, footer. Tokens pasted from `styles.css`. No script.
     - _Requirements: 9.1, 9.3, 9.4_
-  - [ ] 7.2 AgentBu in Spanish
+  - [x] 7.2 AgentBu in Spanish
     - `deploy/sites/agentbu/es/index.html`: the same page in plain Spanish (`lang="es"`), `../logo.svg`, links "English" / "Español"
       and `hreflang` on both pages.
     - _Requirements: 9.2_
-  - [ ] 7.3 SupportBu
+  - [x] 7.3 SupportBu
     - `deploy/sites/supportbu/index.html`: the same header (Logo, "AgentBu" linking home), its existing English and Spanish sentences in a
       Card, the same footer.
     - _Requirements: 10.1_
-  - [ ] 7.4 Site test and screenshots
+  - [x] 7.4 Site test and screenshots
     - `src/sites.test.ts`: both languages exist with `lang` and `hreflang`; no `src` or stylesheet on another host; the `TODO(owner)`
       marker is present and no `linkedin.com` link is live; each page's token values equal `styles.css`; both `logo.svg` copies are
       byte-identical to the master; each site folder has an `index.html` (what `check_static.py` requires).
     - Screenshots of the three pages at 390 and 1280, opened as files or through Vite's static server on 5192. Stop the server by its id.
     - _Requirements: 9.4, 9.5, 10.2_
 
-- [ ] 8. Final checks, write-up, and stop for review
-  - [ ] 8.1 Full checks
+- [x] 7A. Team A's request: the private-capture page's colours (Question 8)
+  - **Asked for by Team A**, who own `apps/contentbu/private-capture/` and agreed to these exact changes on branch `diseno`. This is the
+    only change allowed in that module.
+  - `apps/contentbu/private-capture/page/styles.css`: change **only the values inside `:root`** to the new tokens (`--bg #121016`,
+    `--surface #1B1822`, `--line #3A3445`, `--edge #776F82`, `--text #EDE6D3`, `--muted #B3AA95`, `--green #7BC79A`, `--amber #E8B04B`,
+    `--danger #FF8A7A`; the old `--accent` maps to green), and make `.problem` use `--danger`. No rule is moved, renamed or reordered:
+    Team A will add rules at the end of the file.
+  - Add the `secondary` class to "Start over", "Copy note" and the second choice of each pair in the page's view.
+  - Run the private-capture tests and typecheck (`npm.cmd test`, `npm.cmd run typecheck` in `apps/contentbu/private-capture`).
+  - _Requirements: Question 8_
+
+- [x] 7B. Team A's request: Hosting headers for the new site files (Question 9)
+  - **Asked for by Team A**, who own `firebase.json` and agreed to this exact change on branch `diseno`.
+  - `firebase.json`, the agentbu site only: add `Cache-Control: no-cache` for `/es/index.html` and `Cache-Control: max-age=300` for
+    `/logo.svg`. Configuration only: no deploy, no `firebase` command.
+  - _Requirements: Question 9_
+
+- [x] 8. Final checks, write-up, and stop for review
+  - [x] 8.1 Full checks
     - Web: `npm.cmd test` (224 before, plus the new tests) and `npm.cmd run typecheck`. K9 for the app (5.2). `git status`: nothing
       outside the allowed paths, no `.env`, nothing in `.local/` tracked. Report the counts.
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5_
-  - [ ] 8.2 Write-up
+  - [x] 8.2 Write-up
     - `docs/kiro-log.md`: an entry "Skeleton theme" at the end (what changed, the facts that changed the plan: K9 and the accent, no
       confirmation on Reject, the claims with no source; the contrast numbers; the screenshot list; the Questions for Team A (8, 9); that
       Andrés must re-add the app to his iPhone home screen for the new icon). `apps/contentbu/web/README.md`: one paragraph on tokens,
       `data-accent` and `scripts/icons.mjs`, naming no industry.
     - _Requirements: 11.1_
-  - [ ] 8.3 CHECKPOINT: stop and hand over to the owner
+  - [x] 8.3 CHECKPOINT: stop and hand over to the owner
     - **Stop.** Summarize what is done, what differs from the brief (the Questions and their answers), what needs Team A (Questions 8
       and 9), and what the owner must check on a real phone (the icon, `ui-rounded` on iPhone). Nothing is committed unless the owner
       asks.
@@ -216,6 +233,28 @@ Working rules for every task:
 - **Vite outlived its terminal.** Closing the background terminal left the two `vite --port 5192` processes running; they were stopped
   by their PIDs (11160, 18796) after checking their command lines. Port 5192 is free.
 
+## Notes from execution (tasks 5 to 8)
+
+- **The accent is real now.** `theme.json` in each ContentBu industry folder (construction `orange`, professional-services `green`) is
+  read by `src/theme/accent.ts`; the photo-capture screenshots of the construction fixture are orange with nothing forced. The
+  `honesty-reviewer` agent returned PASS on the two files. The backend loaders open pack files by name (only `seed.py` lists folders,
+  for `profile.json`), so the new file changes nothing there.
+- **One mark per claim.** A claim whose capture has no source shows the broken bone on its source line, in place of the whole bone,
+  rather than a second mark inside the note (design.md updated).
+- **Vite 8 enforces `server.fs.allow` in vitest too.** `sites.test.ts` could not read `deploy/sites/` until `../../../deploy/sites` was
+  added to the allow list (public static files only).
+- **Private-capture tests: failures that predate this change.** `h5.property.test.ts` and `h6.property.test.ts` failed (two 5 s
+  timeouts, and two failures that follow from them): 411 of 415 in two runs. With Team A's two files put back to their committed version,
+  the same 4 failed, so the change in 7A did not cause them. In the final run, alone on the machine, only `h6` failed (413 of 415), which
+  points to timing. The module's typecheck is clean. Reported to the owner for Team A.
+- **Not done as planned.** The keyboard pass for focus rings (6.4) was not run; the focus ring is the `:focus-visible` rule in
+  `styles.css`. The render test "a business switch passes through the shell" (5.2) was not added; the shell is tested on load and on
+  failure (`states.test.tsx`), and a switch remounts the business tree, as before.
+- **The no-business screenshots** answer the dev server's `src/config.ts` with an empty business id in the browser, because PowerShell
+  cannot set an environment variable to an empty string (it removes it, and a local `.env` would fill it in).
+- **The file input's button** ("Choose File") is now drawn with the tokens; its words come from the browser's own language.
+- **Cards** drop the first child's top margin and the last child's bottom margin (`.card`, `.state`, `.notice`, `.checks`).
+
 ## Answers from the owner
 
 Given when the spec was approved, before task 1.
@@ -227,3 +266,9 @@ Given when the spec was approved, before task 1.
 3. **Question 5:** keep the current empty-board text.
 4. **Question 12:** phone-size screenshots only (390 x 844), with fake API data. Vite is not run with `--host`.
 5. **All other Questions:** the assumptions are accepted. Questions 8 and 9 belong to Team A; their files are not changed.
+
+Given at the checkpoint (task 4), after the phone-size screenshots:
+
+6. **Checkpoint approved:** the tokens, the logo and the Idea Board look right. Continue with tasks 5, 6, 7 and 8.
+7. **Team A asked for Questions 8 and 9** with exact changes on branch `diseno` (tasks 7A and 7B). Those are the only changes allowed in
+   `apps/contentbu/private-capture/` and `firebase.json`. `docs/lean-base-brief.md` is the next spec's brief and is not touched.

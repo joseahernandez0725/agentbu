@@ -198,7 +198,8 @@ export function PrivateCapture({ config, overrides }: { config: FlowParts["confi
         />
         <label htmlFor="capture-link">{p.linkLabel}</label>
         <input id="capture-link" type="url" autoComplete="off" inputMode="url" value={link} readOnly={!editable} onChange={(e) => setLink(e.target.value)} />
-        <button type="submit" disabled={!editable || !text.trim()}>{p.check}</button>
+        {/* The main action only while the text can be checked; later states have their own (or none). */}
+        <button type="submit" className={editable ? "primary" : undefined} disabled={!editable || !text.trim()}>{p.check}</button>
       </form>
       {result()}
       <section aria-labelledby="pc-ledger-title">
@@ -275,6 +276,7 @@ function ReviewPanel({
         <button
           type="button"
           id="pc-send"
+          className="primary"
           disabled={sending}
           onClick={() => {
             const trimmed = link.trim(); // what is sent is what is shown, so the field shows it too

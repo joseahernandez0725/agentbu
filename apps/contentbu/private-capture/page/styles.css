@@ -1,11 +1,16 @@
 :root {
   color-scheme: dark;
-  --bg: #1f1b2e;
-  --surface: #2a2540;
-  --text: #ece9f7;
-  --muted: #a8a2c4;
-  --accent: #9b8cff;
-  --ok: #7be0a6;
+  --bg: #121016;
+  --surface: #1B1822;
+  --text: #EDE6D3;
+  --muted: #B3AA95;
+  --accent: var(--green);
+  --ok: var(--green);
+  --line: #3A3445;
+  --edge: #776F82;
+  --green: #7BC79A;
+  --amber: #E8B04B;
+  --danger: #FF8A7A;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 * { box-sizing: border-box; }
@@ -34,7 +39,7 @@ progress { width: 100%; height: 0.9rem; }
 .ledger li { display: flex; justify-content: space-between; background: var(--surface); border-radius: 0.5rem; padding: 0.5rem 0.75rem; }
 #ledger { margin-top: 1.5rem; }
 footer { margin-top: 2rem; }
-.problem { color: #ffb4a8; margin: 0.5rem 0; }
+.problem { color: var(--danger); margin: 0.5rem 0; }
 label.check { display: flex; gap: 0.5rem; align-items: center; margin: 0.5rem 0; }
 label.check input { width: auto; }
 details { margin: 1rem 0; }

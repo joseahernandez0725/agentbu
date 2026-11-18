@@ -19,8 +19,14 @@ export default defineConfig(({ mode }) => {
   const proxyTarget = loadEnv(mode, ".", "VITE_").VITE_PROXY_TARGET || "http://localhost:8001";
   return {
     plugins: [react(), productionFirebaseConfig()],
-    // The dev server may serve this folder and the linked private-capture module (and its configuration file), and nothing else.
-    server: { port: 5174, strictPort: true, fs: { allow: [".", "../private-capture"] }, proxy: { "/api": proxyTarget } },
+    // The dev server (and vitest, which uses it) may read this folder, the linked private-capture module (and its configuration
+    // file), the industries' theme files (the accent) and the public static sites (read by src/sites.test.ts), and nothing else.
+    server: {
+      port: 5174,
+      strictPort: true,
+      fs: { allow: [".", "../private-capture", "../industries", "../../../deploy/sites"] },
+      proxy: { "/api": proxyTarget },
+    },
     test: {
       environment: "jsdom",
       setupFiles: ["./src/test-setup.ts"],

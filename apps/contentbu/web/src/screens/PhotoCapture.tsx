@@ -82,7 +82,7 @@ export function PhotoCapture() {
         <p id="photo-note-hint" className="muted">
           {t.photo.noteHint}
         </p>
-        <button type="submit" disabled={submit.isPending || !file}>
+        <button type="submit" className="primary" disabled={submit.isPending || !file}>
           {submit.isPending ? t.photo.submitting : t.photo.submit}
         </button>
       </form>

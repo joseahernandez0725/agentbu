@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AgentBu: agentes que conocen un negocio pequeño</title>
+    <meta name="description" content="Una base para agentes que conocen un negocio pequeño y nunca inventan ni filtran nada." />
+    <meta name="theme-color" content="#121016" />
+    <link rel="icon" href="/logo.svg" type="image/svg+xml" />
+    <link rel="alternate" hreflang="en" href="https://agentbu.web.app/" />
+    <link rel="alternate" hreflang="es" href="https://agentbu.web.app/es/" />
+    <style>
+      /* Los mismos tokens que la PWA de ContentBu (apps/contentbu/web/src/styles.css); una prueba web los mantiene iguales. */
+      :root {
+        color-scheme: dark;
+        --bg: #121016;
+        --surface: #1B1822;
+        --line: #3A3445;
+        --edge: #776F82;
+        --text: #EDE6D3;
+        --muted: #B3AA95;
+        --green: #7BC79A;
+        --accent: var(--green);
+        --on-accent: var(--bg);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.55; }
+      h1, h2, h3 { font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 700; line-height: 1.25; }
+      a { color: var(--accent); }
+      :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .wrap { max-width: 44rem; margin: 0 auto; padding: 0 1.25rem; }
+      header.top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 0; }
+      .brand { display: inline-flex; align-items: center; gap: 0.6rem; color: var(--text); text-decoration: none; font-weight: 700; font-size: 1.15rem; min-height: 44px; }
+      .brand img { width: 1.6rem; height: auto; }
+      .lang { min-height: 44px; display: inline-flex; align-items: center; padding: 0 0.5rem; }
+      .hero { padding: 2.5rem 0 1.5rem; }
+      .hero img { width: 4.5rem; height: auto; }
+      .hero h1 { font-size: 2.25rem; margin: 1rem 0 0.5rem; }
+      .lead { font-size: 1.2rem; margin: 0 0 1.5rem; max-width: 34rem; }
+      .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+      .button { display: inline-flex; align-items: center; min-height: 44px; padding: 0.5rem 1.1rem; border-radius: 0.5rem; text-decoration: none;
+        color: var(--text); border: 1px solid var(--edge); }
+      .button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+      section { padding: 1.5rem 0; }
+      h2 { font-size: 1.4rem; margin: 0 0 0.75rem; }
+      .card { background: var(--surface); border: 1px solid var(--line); border-radius: 0.75rem; padding: 1.25rem; }
+      .muted { color: var(--muted); }
+      figure { margin: 0; display: grid; grid-template-columns: 9rem 1fr; gap: 1.25rem; align-items: center; }
+      figure svg { width: 100%; height: auto; color: var(--text); }
+      figcaption ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.75rem; }
+      .rules { padding-left: 1.25rem; display: grid; gap: 0.5rem; }
+      .apps { display: grid; gap: 1rem; }
+      @media (min-width: 640px) { .apps { grid-template-columns: 1fr 1fr; } }
+      .apps h3 { margin: 0 0 0.5rem; }
+      .soon { display: inline-block; font-size: 0.8rem; padding: 0.1rem 0.6rem; border: 1px solid var(--edge); border-radius: 1rem; color: var(--muted); }
+      footer { border-top: 1px solid var(--line); margin-top: 1.5rem; padding: 1.25rem 0 2rem; }
+      footer nav { display: flex; flex-wrap: wrap; gap: 1rem; }
+      footer a { min-height: 44px; display: inline-flex; align-items: center; }
+      @media (max-width: 420px) { figure { grid-template-columns: 6rem 1fr; } .hero h1 { font-size: 1.9rem; } }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <a class="brand" href="/es/"><img src="../logo.svg" alt="" width="26" height="33" />AgentBu</a>
+        <a class="lang" href="/" hreflang="en" lang="en">English</a>
+      </header>
+
+      <main>
+        <section class="hero" aria-labelledby="hero-title">
+          <img src="../logo.svg" alt="" width="72" height="91" />
+          <h1 id="hero-title">AgentBu</h1>
+          <p class="lead">Una base para agentes que conocen un negocio pequeño y nunca inventan ni filtran nada.</p>
+          <div class="actions">
+            <a class="button primary" href="https://contentbu.web.app">Ver ContentBu</a>
+            <a class="button" href="https://supportbu.web.app">SupportBu, muy pronto</a>
+          </div>
+        </section>
+
+        <section aria-labelledby="how-title">
+          <h2 id="how-title">Cómo funciona</h2>
+          <div class="card">
+            <figure>
+              <svg viewBox="0 0 160 240" role="img" aria-labelledby="skeleton-title">
+                <title id="skeleton-title">Una columna, la memoria de un negocio, con una costilla por cada app</title>
+                <g fill="currentColor">
+                  <rect x="66" y="22" width="28" height="196" rx="8" />
+                  <circle cx="68" cy="20" r="13" /><circle cx="92" cy="20" r="13" />
+                  <circle cx="68" cy="220" r="13" /><circle cx="92" cy="220" r="13" />
+                </g>
+                <g fill="none" stroke-width="12" stroke-linecap="round">
+                  <path d="M94 70 C130 66 146 82 150 104" stroke="#7BC79A" />
+                  <path d="M66 70 C30 66 14 82 10 104" stroke="#7BC79A" />
+                  <path d="M94 140 C130 136 146 152 150 174" stroke="#B3AA95" stroke-dasharray="4 14" />
+                  <path d="M66 140 C30 136 14 152 10 174" stroke="#B3AA95" stroke-dasharray="4 14" />
+                </g>
+              </svg>
+              <figcaption>
+                <ul>
+                  <li><strong>La columna</strong> es la memoria de un negocio: su perfil y, muy pronto, su dinero.</li>
+                  <li><strong>Cada costilla es una app.</strong> ContentBu es la primera; SupportBu (punteada) viene después.</li>
+                </ul>
+              </figcaption>
+            </figure>
+          </div>
+          <p>La base le da a cada app tres reglas:</p>
+          <ol class="rules">
+            <li><strong>Nada se inventa:</strong> cada afirmación lleva a su fuente.</li>
+            <li><strong>Lo personal se queda fuera:</strong> lo que es personal se descarta, y la captura privada se lee en tu computadora.</li>
+            <li><strong>Una persona aprueba:</strong> nada se publica por ti.</li>
+          </ol>
+        </section>
+
+        <section aria-labelledby="apps-title">
+          <h2 id="apps-title">Las dos apps</h2>
+          <div class="apps">
+            <article class="card">
+              <h3>ContentBu</h3>
+              <p>Publicaciones escritas con lo que el dueño ya investiga, cada afirmación con su fuente.</p>
+              <a href="https://contentbu.web.app">Abrir ContentBu</a>
+            </article>
+            <article class="card">
+              <h3>SupportBu <span class="soon">Muy pronto</span></h3>
+              <p class="muted">Hablará con un cliente usando solo información pública, y nunca dará precios.</p>
+            </article>
+          </div>
+        </section>
+
+        <section aria-labelledby="privacy-title">
+          <h2 id="privacy-title">Privacidad</h2>
+          <p>Captura privada en Chrome: se lee en tu computadora; solo sale la parte del negocio.</p>
+        </section>
+
+        <section aria-labelledby="founder-title">
+          <h2 id="founder-title">Fundador</h2>
+          <p>Jose Hernandez, fundador de ContaBu.</p>
+          <!-- TODO(owner): agrega aquí el enlace de LinkedIn, por ejemplo:
+               <p><a href="https://www.linkedin.com/in/TU-PERFIL/">LinkedIn</a></p>
+               No se muestra nada en su lugar hasta entonces. -->
+        </section>
+      </main>
+
+      <footer>
+        <nav aria-label="Apps de AgentBu">
+          <a href="/es/">AgentBu</a>
+          <a href="https://contentbu.web.app">ContentBu</a>
+          <a href="https://supportbu.web.app">SupportBu</a>
+        </nav>
+      </footer>
+    </div>
+  </body>
+</html>

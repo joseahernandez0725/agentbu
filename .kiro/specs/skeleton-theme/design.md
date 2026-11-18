@@ -223,7 +223,9 @@ export function boneOf(claim: Claim): BoneMark;
 
 - `ClaimSources` puts `<Bone/>` inside the existing first link (same `href`, same text, so one link per source). With no safe link
   the Bone sits before the capture reference, not as a link.
-- A claim with `boneOf(claim) === "broken"` shows `<BrokenBone/>` in `--danger` at the start of the existing `unverifiedNote` block.
+- A claim with `boneOf(claim) === "broken"` shows `<BrokenBone/>` in `--danger` at the start of its source line, in place of the whole
+  bone, so each claim carries exactly one mark; the existing `unverifiedNote` block follows unchanged. (Built this way: one mark per claim
+  reads more clearly than a second mark in the note.)
 - Each dropped claim gets `<BrokenBone/>` before its existing reason.
 - `source` absent or `null` gives `"bone"`: the claim still points to a capture, and the screen already shows that capture's date and
   topic. This matches today's rule, which shows the note only for `verified === false`.
