@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useApi } from "../api/ApiContext";
 import { photoSrc } from "../api/client";
@@ -30,10 +30,26 @@ function IdeaCard({ idea, networks }: { idea: Idea; networks: Network[] | undefi
   // The first network of the style pack until the owner picks another.
   const network = chosen ?? networks?.[0]?.slug;
 
-  const reject = useMutation({
+  // "Bury" asks first, inside the card; Keep is the safe default (it takes the focus, and Escape keeps too).
+  const bury = useMutation({
     mutationFn: () => api.rejectIdea(idea.id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["ideas"] }),
   });
+  const [asking, setAsking] = useState(false);
+  const keepRef = useRef<HTMLButtonElement>(null);
+  const buryRef = useRef<HTMLButtonElement>(null);
+  const backToBury = useRef(false);
+  useEffect(() => {
+    if (asking) keepRef.current?.focus();
+    else if (backToBury.current) {
+      backToBury.current = false;
+      buryRef.current?.focus();
+    }
+  }, [asking]);
+  const keep = () => {
+    backToBury.current = true;
+    setAsking(false);
+  };
 
   const generate = useMutation({
     // An industry with one language sends exactly the request it always did.
@@ -47,7 +63,7 @@ function IdeaCard({ idea, networks }: { idea: Idea; networks: Network[] | undefi
     },
   });
 
-  const busy = reject.isPending || generate.isPending;
+  const busy = bury.isPending || generate.isPending;
 
   return (
     <li className="card">
@@ -77,41 +93,63 @@ function IdeaCard({ idea, networks }: { idea: Idea; networks: Network[] | undefi
         <p className="origin">{provenanceLine(idea.captures, new Date(), locale)}</p>
       )}
       {photo && <AddResearch idea={idea} disabled={busy} />}
-      <div className="row">
-        <label>
-          <span className="visually-hidden">{t.ideas.networkFor(snippet(idea.title, 30))}</span>
-          <select
-            value={network ?? ""}
-            onChange={(e) => setChosen(e.target.value)}
-            disabled={busy || !networks}
-          >
-            {(networks ?? []).map((n) => (
-              <option key={n.slug} value={n.slug}>
-                {n.display_name}
-              </option>
-            ))}
-          </select>
-        </label>
-        {languages.length > 1 && (
-          <LanguageChoice
-            languages={languages}
-            value={postLanguages}
-            onChange={setPostLanguages}
-            disabled={busy}
-            label={t.ideas.postLanguages}
-          />
-        )}
-        <button type="button" disabled={busy || !network} onClick={() => generate.mutate()}>
-          {generate.isPending ? t.ideas.generating : t.ideas.generate}
-        </button>
-        <button type="button" className="secondary" disabled={busy} onClick={() => reject.mutate()}>
-          {t.ideas.reject}
-        </button>
-      </div>
+      {asking ? (
+        <div
+          className="bury-ask"
+          role="group"
+          aria-labelledby={`bury-question-${idea.id}`}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.preventDefault();
+              keep();
+            }
+          }}
+        >
+          <p id={`bury-question-${idea.id}`}>{t.ideas.buryQuestion}</p>
+          <button type="button" ref={keepRef} disabled={bury.isPending} onClick={keep}>
+            {t.ideas.keep}
+          </button>
+          <button type="button" disabled={bury.isPending} onClick={() => bury.mutate()}>
+            {t.ideas.bury}
+          </button>
+        </div>
+      ) : (
+        <div className="row">
+          <label>
+            <span className="visually-hidden">{t.ideas.networkFor(snippet(idea.title, 30))}</span>
+            <select
+              value={network ?? ""}
+              onChange={(e) => setChosen(e.target.value)}
+              disabled={busy || !networks}
+            >
+              {(networks ?? []).map((n) => (
+                <option key={n.slug} value={n.slug}>
+                  {n.display_name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {languages.length > 1 && (
+            <LanguageChoice
+              languages={languages}
+              value={postLanguages}
+              onChange={setPostLanguages}
+              disabled={busy}
+              label={t.ideas.postLanguages}
+            />
+          )}
+          <button type="button" className="primary" disabled={busy || !network} onClick={() => generate.mutate()}>
+            {generate.isPending ? t.ideas.generating : t.ideas.generate}
+          </button>
+          <button type="button" className="secondary" ref={buryRef} disabled={busy} onClick={() => setAsking(true)}>
+            {t.ideas.bury}
+          </button>
+        </div>
+      )}
       {generate.isError && (
         <ErrorState error={generate.error} onRetry={() => generate.mutate()} />
       )}
-      {reject.isError && <ErrorState error={reject.error} onRetry={() => reject.mutate()} />}
+      {bury.isError && <ErrorState error={bury.error} onRetry={() => bury.mutate()} />}
     </li>
   );
 }

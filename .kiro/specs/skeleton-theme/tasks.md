@@ -36,15 +36,15 @@ Working rules for every task:
 
 ## Tasks
 
-- [ ] 1. Tokens and base styles
-  - [ ] 1.1 Tokens and the contrast test
+- [x] 1. Tokens and base styles
+  - [x] 1.1 Tokens and the contrast test
     - Replace `:root` in `src/styles.css` with the tokens of design.md ("Tokens"), including `--line`, `--edge`, `--accent`, `--on-accent`,
       `--ok`, `--warn`, and the `data-accent` rules for `orange` and `none`. Replace the raw colours `#14101f` and `#ffb4a8`.
     - `src/theme.test.ts`: parse `:root`, compute each pair of the design's Contrast table with the WCAG formula, assert its threshold;
       assert no purple token remains (`#1f1b2e`, `#2a2540`, `#9b8cff`, `#a8a2c4`, `#ece9f7`); assert no `#rrggbb` outside `:root` in
       `styles.css` and none in `src/**/*.tsx`.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
-  - [ ] 1.2 Buttons, cards, focus, type and motion
+  - [x] 1.2 Buttons, cards, focus, type and motion
     - `button` and `a.button` secondary by default (`--edge` border); `.primary` filled in `--accent` with `--on-accent`; `.secondary`
       kept as an alias. Inputs on `--edge`. Cards (`.card`, `.state`, `.notice`, `.checks`, `.publish`) with the `--line` border and
       `--pad`. `.notice` with the `--warn` edge, `.state.error` with the `--danger` edge. Nav with the `--line` top border and the
@@ -55,12 +55,12 @@ Working rules for every task:
     - Run the whole web suite (`npm.cmd test`); fix any test that relied on the old classes without changing what it checks.
     - _Requirements: 2.4, 3.1, 3.4, 3.5, 3.6, 4.3_
 
-- [ ] 2. The bone "B" logo and the icons
-  - [ ] 2.1 Draw the master
+- [x] 2. The bone "B" logo and the icons
+  - [x] 2.1 Draw the master
     - `public/icons/logo.svg` by hand from the starting geometry in design.md: even knobs, two bowls with clear joints, the outline.
       No `<text>`, no `<image>`, no external `href`. It has a `<title>` "ContentBu" for when it is opened on its own.
     - _Requirements: 7.1_
-  - [ ] 2.2 The icon script and the PNGs
+  - [x] 2.2 The icon script and the PNGs
     - Check that the Playwright Chromium is installed (`npx.cmd playwright --version` and a one-line launch). If it is missing, ask.
     - `scripts/icons.mjs`: write `icon.svg` (the master on a `--bg` rounded square), render `icon-192.png`, `icon-512.png`,
       `icon-maskable-512.png` (mark at 64 % of the height on a full `--bg` square), copy the master to `deploy/sites/agentbu/logo.svg`
@@ -69,7 +69,7 @@ Working rules for every task:
     - Look at the 32 px and 16 px previews. If the gap between the bowls or the knobs blur, adjust the master (or give `icon.svg` the
       simplified variant without the outline) and run the script again.
     - _Requirements: 7.1, 7.2, 7.5_
-  - [ ] 2.3 Manifest, `index.html`, header, and the icon test
+  - [x] 2.3 Manifest, `index.html`, header, and the icon test
     - `manifest.json`: `#121016` for `theme_color` and `background_color`; 192 and 512 as `any`, the new file as `maskable`.
       `index.html`: `theme-color` `#121016`. Header: `<h1 className="brand">` with `<img src="/icons/logo.svg" alt="" …/>` before
       "ContentBu"; the Neutral_Shell shows the same header.
@@ -77,8 +77,8 @@ Working rules for every task:
       separate; colours equal `--bg`; SVGs have no `<text>`, `<image>` or external `href`; `icon.svg` contains the master's shapes.
     - _Requirements: 7.2, 7.3, 7.4, 7.6_
 
-- [ ] 3. One finished screen: the Idea Board
-  - [ ] 3.1 States with the Spine
+- [x] 3. One finished screen: the Idea Board
+  - [x] 3.1 States with the Spine
     - `src/components/Bones.tsx`: `Spine`, `Bone`, `BrokenBone` as inline SVG in `currentColor`, `aria-hidden="true"`,
       `focusable="false"`.
     - `States.tsx`: `Loading` with a pulsing Spine and `role="status"`; `Empty` with a still Spine; `ErrorState` unchanged in markup
@@ -86,31 +86,37 @@ Working rules for every task:
     - `src/states.test.tsx`: roles and texts kept; a Spine in Loading and Empty; no Broken_Bone in ErrorState; the reduced-motion rule
       is in `styles.css`.
     - _Requirements: 4.1, 4.2, 4.4, 4.5, 4.6_
-  - [ ] 3.2 "Bury" and one primary per card
-    - Rename `ideas.reject` to `ideas.bury` in `en.ts` ("Bury") and `es.ts` ("Enterrar"); the mutation keeps `api.rejectIdea` and is
-      renamed `bury`. "Generate post" gets `className="primary"`; Bury and Add research stay secondary.
+  - [x] 3.2 "Bury" and one primary per card
+    - Rename `ideas.reject` to `ideas.bury` in `en.ts` ("Bury") and `es.ts` ("Enterrar"); add `ideas.buryQuestion` ("Bury this idea?" /
+      "¿Enterrar esta idea?") and `ideas.keep` ("Keep" / "Conservar"). The mutation keeps `api.rejectIdea` and is renamed `bury`.
+      "Generate post" gets `className="primary"`; Bury and Add research stay secondary.
+    - The guard (design.md, "Bury"): the first tap opens the question in the card, Keep has the focus, Escape keeps, only the second
+      "Bury" calls the API.
     - Regenerate `docs/es-review.md`: `node scripts/i18n-review.mjs` from `apps/contentbu/web`.
-    - `src/bury.test.tsx`: "Bury" in English and "Enterrar" in Spanish; one tap calls `rejectIdea` once with the idea's id; no value in
-      either table contains "Reject" or "Rechazar"; each idea card has exactly one `.primary`.
+    - `src/bury.test.tsx`: "Bury" in English and "Enterrar" in Spanish; the first tap calls nothing and shows the question with Keep
+      focused; Keep and Escape close it with no call; the second "Bury" calls `rejectIdea` once with the idea's id; no value in either
+      table contains "Reject" or "Rechazar"; each idea card has exactly one `.primary` (none while the question is open).
     - _Requirements: 3.2, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6_
-  - [ ] 3.3 Screenshots of the first screen
+  - [x] 3.3 Screenshots of the first screen
     - The existing e2e setup (`tests/e2e/pwa.spec.ts`) has one manifest test and no API mocks, so the screenshots get their own
-      git-ignored script, `.local/skeleton-theme/shots.mjs`: Chromium from `@playwright/test`, `page.route("**/api/**")` answering
-      fictional fixtures (one fictional business, no real data), viewports 390 x 844 and 1280 x 800.
+      git-ignored script, `.local/skeleton-theme/shots.mjs`: Chromium from `@playwright/test`, `page.route` on paths under `/api/` answering
+      fictional fixtures (one fictional business, no real data), viewport 390 x 844 (the owner's answer to Question 12; 1280 x 800
+      comes in task 6.4).
     - Vite on 5192 started with `VITE_BUSINESS_ID` set to the fixture's id and `VITE_PROXY_TARGET=http://127.0.0.1:9`, so that even a
       request the mocks miss can never reach the owner's backend on 8001 (variables in the environment win over any `.env`, which is
       not read).
-    - Idea Board with ideas, empty, loading and error, English and Spanish, plus the board with `data-accent="orange"` forced by
-      `page.evaluate` (Question 1 is still open). The icon previews from 2.2. Stop the server by its id.
+    - Idea Board with ideas, with the Bury question open, empty, loading and error, English and Spanish, in green and with
+      `data-accent="orange"` forced by `page.evaluate` (the theme files come in task 5). A token sheet. The icon previews from 2.2.
+      Stop the server by its id.
     - _Requirements: 8.1_
 
 - [ ] 4. CHECKPOINT: the owner looks at it on a phone
   - **Stop.** Show the screenshots (tokens, Logo at 32 and 512 px, Idea Board in both accents and both languages) and the contrast
     numbers.
-  - Ask how the owner wants to see it on the phone (Question 12): Vite on 5192 with `--host` and `VITE_PROXY_TARGET=http://localhost:8001`,
-    or screenshots only. Start a server only if the owner says so, and stop it by its id when the owner is done.
-  - Ask for answers to Questions 1 (where the accent comes from), 2 (a confirmation for Bury), 4 (primary per card), 5 (empty-board
-    words), 6 (the site's three rules), 7 (`--edge`) and 11 (orange beside amber). Record the answers at the end of this file.
+  - Phone-size screenshots only (Question 12, answered). Show the test counts (web suite, typecheck, K9 for the app) and `git status`.
+    The Vite server this work started is stopped. Nothing is committed.
+  - The Questions were answered when the spec was approved (end of this file); ask only about what the screenshots raise, such as
+    orange beside amber (Question 11).
   - Continue only when the owner says so. If the direction changes, update requirements.md and design.md first.
 
 - [ ] 5. Accent per industry (after Question 1)
@@ -194,6 +200,30 @@ Working rules for every task:
       and 9), and what the owner must check on a real phone (the icon, `ui-rounded` on iPhone). Nothing is committed unless the owner
       asks.
 
+## Notes from execution (tasks 1 to 3)
+
+- **Vitest empties CSS it does not include**, so `styles.css?raw` read as `""` and the first contrast run failed on undefined
+  tokens. `vite.config.ts` now lists the stylesheet in `test.css.include`.
+- **No Playwright Chromium on this computer.** Instead of downloading it, `scripts/icons.mjs` (and the screenshot script) fall back to
+  Playwright's `channel: "msedge"`, the Edge that Windows already has. Nothing was installed.
+- **The logo's joints.** The first render merged the bowls into the spine. The spine is now drawn after the bowls with its own outline,
+  so a dark seam marks each joint. At 32 px it still reads as a "B"; at 16 px it is soft but holds the shape.
+- **PNG icons are full squares.** The rounded corners are only on `icon.svg` (the favicon). iOS adds its own mask and would paint
+  transparent corners black.
+- **A route glob caught source files.** `page.route("**/api/**")` also matched `/src/api/client.ts`, so the app never loaded. The
+  screenshot script now matches the path prefix `/api/` only.
+- **The error card** had the paragraph's top margin inside its padding; `.state > p:first-child` and `.state > :last-child` remove it.
+- **Vite outlived its terminal.** Closing the background terminal left the two `vite --port 5192` processes running; they were stopped
+  by their PIDs (11160, 18796) after checking their command lines. Port 5192 is free.
+
 ## Answers from the owner
 
-(Filled in at task 4.)
+Given when the spec was approved, before task 1.
+
+1. **Question 1:** option (a). `theme.json` per industry in `apps/contentbu/industries/<industry>/`: construction `orange`,
+   professional-services `green`. Team A has been told. Built in task 5, after the checkpoint, as planned.
+2. **Question 2:** add the guard. "Bury" asks inside the card: "Bury this idea?" with "Bury" and "Keep" (Spanish: "¿Enterrar esta
+   idea?", "Enterrar", "Conservar"). Keep is the safe default; no API change. Built in task 3.
+3. **Question 5:** keep the current empty-board text.
+4. **Question 12:** phone-size screenshots only (390 x 844), with fake API data. Vite is not run with `--host`.
+5. **All other Questions:** the assumptions are accepted. Questions 8 and 9 belong to Team A; their files are not changed.

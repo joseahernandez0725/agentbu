@@ -172,8 +172,9 @@ before I approve it.
 1. THE Idea Board button that discards an idea SHALL read **"Bury"** in English and **"Enterrar"** in Spanish.
 2. THE string key SHALL be renamed from `ideas.reject` to `ideas.bury` in both tables. The client call `rejectIdea`, the route
    `POST .../ideas/{id}/reject` and the stored status `rejected` SHALL stay as they are.
-3. THE behaviour SHALL stay as it is today: one tap buries the idea and the board refreshes (Question 2; there is no confirmation
-   today).
+3. A tap on "Bury" SHALL ask inside the card, "Bury this idea?" ("¿Enterrar esta idea?"), with "Bury" ("Enterrar") and "Keep"
+   ("Conservar"). Only the second "Bury" calls `rejectIdea`; "Keep" closes the question and changes nothing. Keep is the safe
+   default: it receives the focus when the question opens, and Escape also keeps. No API change (Question 2, answered).
 4. No owner-facing string in either table SHALL contain "Reject" or "Rechazar" afterwards (a test scans the tables).
 5. `docs/es-review.md` SHALL be regenerated with `node scripts/i18n-review.mjs` (from `apps/contentbu/web`), not edited by hand.
 6. THE EN/ES strings hook and the parity tests in `i18n.test.tsx` SHALL pass.
@@ -211,8 +212,9 @@ direction early.
    `.local/screenshots-skeleton-theme/` (git-ignored).
 2. THE work SHALL stop at the Checkpoint after the Tokens (Requirement 1), the Logo and icons (Requirement 7) and one screen, the
    Idea Board with "Bury" and its states (Requirements 3, 4, 6), and SHALL continue only when the owner says so.
-3. FOR the Checkpoint, a Vite dev server SHALL run on port **5192** (reachable from the owner's phone on the same network only if the
-   owner agrees), and SHALL be stopped by this work and by no one else's process. Ports 8001, 5174, 5175 and 5191 are not touched.
+3. FOR the Checkpoint, a Vite dev server SHALL run on port **5192**, on localhost only (no `--host`), with fake API data, for
+   phone-size screenshots (390 x 844). This work stops it; no one else's process is touched. Ports 8001, 5174, 5175 and 5191 are not
+   touched (Question 12, answered).
 4. No horizontal scrolling SHALL appear at 320 px wide on any screen.
 
 ### Requirement 9: The AgentBu startup site (Part B)
@@ -267,6 +269,10 @@ guards are untouched.
 5. `.env` SHALL never be read. No cloud command SHALL be run.
 
 ## Questions
+
+**Answered by the owner when the spec was approved** (see the end of `tasks.md`): Question 1 option (a), built in task 5;
+Question 2, the guard is added (Requirement 6.3); Question 5, the text stays; Question 12, phone-size screenshots only with fake data;
+every other assumption accepted; Questions 8 and 9 belong to Team A.
 
 Points where this spec disagrees with the brief, or where the code makes something harder than the brief assumes. The requirements
 above follow the brief; the assumption each question uses is stated.

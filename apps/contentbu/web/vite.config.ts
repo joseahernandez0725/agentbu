@@ -24,6 +24,8 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: "jsdom",
       setupFiles: ["./src/test-setup.ts"],
+      // The theme tests read the stylesheet's tokens (`styles.css?raw`); vitest empties CSS it does not include.
+      css: { include: [/styles\.css/] },
       include: ["src/**/*.test.{ts,tsx}"],
       globals: false,
     },

@@ -1,42 +1,76 @@
+/* Skeleton theme (spec .kiro/specs/skeleton-theme). Colours live only in :root; the contrast of every pair in use is tested
+   (src/theme.test.ts). --line is decorative (card outlines); controls use --edge, which reaches 3:1. */
 :root {
   color-scheme: dark;
-  --bg: #1f1b2e;
-  --surface: #2a2540;
-  --text: #ece9f7;
-  --muted: #a8a2c4;
-  --accent: #9b8cff;
-  --danger: #ff8a8a;
-  --ok: #7be0a6;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bg: #121016;
+  --surface: #1B1822;
+  --line: #3A3445;
+  --edge: #776F82;
+  --text: #EDE6D3;
+  --muted: #B3AA95;
+  --green: #7BC79A;
+  --amber: #E8B04B;
+  --danger: #FF8A7A;
+  --orange: #F08A3C;
+  --accent: var(--green);
+  --on-accent: var(--bg);
+  --ok: var(--green);
+  --warn: var(--amber);
+  --radius: 0.75rem;
+  --pad: 1rem;
+  --pulse: 1.6s;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
+/* The accent follows the industry's theme (data-accent on .app); "none" is the shell shown before the business's setup arrives. */
+.app[data-accent="orange"] { --accent: var(--orange); }
+.app[data-accent="none"] { --accent: var(--text); }
+@media (min-width: 600px) { :root { --pad: 1.25rem; } }
+
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); }
+body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5; }
+h1, h2, h3, h4 { font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 700;
+  line-height: 1.25; }
+h2 { font-size: 1.35rem; margin: 1.25rem 0 0.75rem; }
+h3 { font-size: 1.1rem; }
+a { color: var(--accent); }
 .app { max-width: 40rem; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column;
   padding: env(safe-area-inset-top) 1rem env(safe-area-inset-bottom); }
 header h1 { font-size: 1.25rem; margin: 1rem 0 0; }
-main { flex: 1; padding-bottom: 5rem; }
+.brand { display: inline-flex; align-items: center; gap: 0.5rem; letter-spacing: 0.01em; }
+.brand img { display: block; width: 1.5rem; height: auto; }
+main { flex: 1; padding-bottom: 5.5rem; }
 nav { position: fixed; bottom: 0; left: 0; right: 0; display: flex; justify-content: center; gap: 1rem;
-  background: var(--surface); padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom)); }
-nav a { color: var(--muted); text-decoration: none; padding: 0.5rem 1rem; min-height: 44px; display: inline-flex; align-items: center; }
-nav a.active { color: var(--accent); font-weight: 600; }
+  background: var(--surface); border-top: 1px solid var(--line);
+  padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom)); }
+nav a { color: var(--muted); text-decoration: none; padding: 0.5rem 1rem; min-height: 44px; display: inline-flex; align-items: center;
+  border-bottom: 2px solid transparent; }
+nav a.active { color: var(--accent); font-weight: 600; border-bottom-color: var(--accent); }
 label { display: block; margin: 0.75rem 0 0.25rem; }
 textarea, select, input[type="url"] { width: 100%; font: inherit; color: inherit; background: var(--surface);
-  border: 1px solid var(--muted); border-radius: 0.5rem; padding: 0.75rem; }
-select { width: auto; }
-button { font: inherit; min-height: 44px; padding: 0.5rem 1rem; border-radius: 0.5rem; border: 0;
-  background: var(--accent); color: #14101f; cursor: pointer; }
-button.secondary { background: transparent; color: var(--text); border: 1px solid var(--muted); }
+  border: 1px solid var(--edge); border-radius: 0.5rem; padding: 0.75rem; }
+select { width: auto; min-height: 44px; }
+/* Every button is secondary (outlined) unless it is the one primary action of its state. */
+button, a.button { font: inherit; min-height: 44px; padding: 0.5rem 1rem; border-radius: 0.5rem; cursor: pointer;
+  background: transparent; color: var(--text); border: 1px solid var(--edge); }
+a.button { display: inline-flex; align-items: center; text-decoration: none; }
+button.primary, a.button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+button.secondary, a.button.secondary { background: transparent; color: var(--text); border: 1px solid var(--edge); }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.75rem 0; }
 .list { list-style: none; padding: 0; display: grid; gap: 0.75rem; }
-.card, .state, .notice, .checks { background: var(--surface); border-radius: 0.75rem; padding: 1rem; }
+.card, .state, .notice, .checks { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: var(--pad); }
+.notice { border-left: 3px solid var(--warn); }
 .state { margin: 1rem 0; }
-.state.error, .fail { color: var(--danger); }
+.state.error { border-left: 3px solid var(--danger); }
+.state > p:first-child { margin-top: 0; }
+.state > :last-child { margin-bottom: 0; }
+.fail { color: var(--danger); }
 .ok { color: var(--ok); }
 .muted, .origin { color: var(--muted); font-size: 0.9rem; }
 .post-text { white-space: pre-wrap; margin: 0.75rem 0; padding: 1rem; background: var(--surface);
-  border-left: 4px solid var(--accent); border-radius: 0.5rem; }
+  border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 0.5rem; }
 .badge { padding: 0.15rem 0.6rem; border-radius: 1rem; background: var(--surface); border: 1px solid var(--accent); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .idea-title { margin: 0 0 0.25rem; font-size: 1.05rem; }
@@ -45,33 +79,31 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .photo-thumb { display: block; width: 100%; max-height: 12rem; object-fit: cover; border-radius: 0.5rem; margin: 0.5rem 0; }
 .post-photo { margin: 0.75rem 0; }
 .post-photo figcaption { margin-top: -0.25rem; }
-.post-photo a { color: var(--accent); }
 .capture-switch { display: flex; gap: 1rem; margin: 0 0 0.5rem; }
-.capture-switch a { color: var(--accent); min-height: 44px; display: inline-flex; align-items: center; }
+.capture-switch a { min-height: 44px; display: inline-flex; align-items: center; }
 .language-title { margin: 1rem 0 0.25rem; font-size: 1rem; }
 input[type="file"] { width: 100%; font: inherit; color: inherit; }
 .mode { color: var(--accent); margin: 0.25rem 0; }
-.problem { color: #ffb4a8; margin: 0.5rem 0; }
+.problem { color: var(--danger); margin: 0.5rem 0; }
 .ledger { list-style: none; padding: 0; display: grid; gap: 0.4rem; }
 .ledger li { display: flex; justify-content: space-between; }
-progress { width: 100%; }
-a.button { display: inline-flex; align-items: center; min-height: 44px; padding: 0.5rem 1rem; border-radius: 0.5rem;
-  background: var(--accent); color: #14101f; text-decoration: none; }
-a.button.secondary { background: transparent; color: var(--text); border: 1px solid var(--muted); }
+progress { width: 100%; accent-color: var(--accent); }
 textarea[readonly] { resize: vertical; }
 input[type="password"], input[type="text"] { width: 100%; font: inherit; color: inherit; background: var(--surface);
-  border: 1px solid var(--muted); border-radius: 0.5rem; padding: 0.75rem; }
+  border: 1px solid var(--edge); border-radius: 0.5rem; padding: 0.75rem; }
 .app-header { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 1rem 0 0; }
 .app-header h1 { margin: 0; }
 .switcher { position: relative; min-width: 0; }
 .switcher-button, .switcher-list button { display: inline-flex; align-items: center; gap: 0.5rem; max-width: 100%; text-align: left; }
 .switcher-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .switcher-list { position: absolute; right: 0; top: calc(100% + 0.25rem); z-index: 5; list-style: none; margin: 0; padding: 0.5rem;
-  display: grid; gap: 0.5rem; width: min(20rem, calc(100vw - 2rem)); background: var(--surface); border: 1px solid var(--muted); border-radius: 0.75rem; }
+  display: grid; gap: 0.5rem; width: min(20rem, calc(100vw - 2rem)); background: var(--surface); border: 1px solid var(--edge);
+  border-radius: var(--radius); }
 .switcher-list button, .switcher-list a { width: 100%; justify-content: flex-start; }
 .switcher-list [aria-current="true"] { border-color: var(--accent); }
 .badge { font-size: 0.8rem; white-space: nowrap; }
-.publish { background: var(--surface); border-radius: 0.75rem; padding: 0 1rem 0.5rem; margin: 1rem 0; }
+.publish { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 0 var(--pad) 0.5rem;
+  margin: 1rem 0; }
 .posted-info { margin: 0.25rem 0; }
 .switcher-list { grid-template-columns: minmax(0, 1fr); }
 .switcher-list li { min-width: 0; }
@@ -79,5 +111,23 @@ input[type="password"], input[type="text"] { width: 100%; font: inherit; color: 
 .switcher-list .switcher-name { flex: 1 1 auto; }
 .research-added { margin: 0 0 0.5rem; padding-left: 1.25rem; }
 .add-research { margin: 0.5rem 0; }
-.add-research .card { background: var(--bg, transparent); border: 1px solid var(--muted); }
+.add-research .card { background: var(--bg); border: 1px solid var(--line); }
 .add-research h4 { margin: 0.75rem 0 0.25rem; }
+
+/* States with the skeleton motif: a Spine beside the text (decorative; the text says everything). */
+.state.loading, .state.empty { display: flex; align-items: center; gap: 0.75rem; color: var(--muted); }
+.state.empty p { margin: 0; }
+.spine { flex: none; width: 1.25rem; height: 2rem; color: var(--muted); }
+.pulse { animation: pulse var(--pulse) ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+.bone-mark { display: inline-block; width: 1.1em; height: 1.1em; vertical-align: -0.2em; margin-right: 0.3em; color: var(--muted); }
+.bone-mark.broken { color: var(--danger); }
+
+/* The question before an idea is buried. */
+.bury-ask { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.75rem 0; padding-top: 0.75rem;
+  border-top: 1px solid var(--line); }
+.bury-ask p { flex: 1 1 100%; margin: 0; font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

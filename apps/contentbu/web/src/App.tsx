@@ -1,6 +1,7 @@
 import { Navigate, NavLink, Route, Routes, useLocation } from "react-router";
 import { useAppSetup } from "./AppSetup";
 import { useBusinesses } from "./BusinessProvider";
+import { Brand } from "./components/Brand";
 import { BusinessSwitcher } from "./components/BusinessSwitcher";
 import { useT } from "./i18n";
 import { IdeaBoard } from "./screens/IdeaBoard";
@@ -24,7 +25,7 @@ export function App() {
   return (
     <div className="app">
       <header className="app-header">
-        <h1>ContentBu</h1>
+        <Brand />
         <BusinessSwitcher />
       </header>
       <main>

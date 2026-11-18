@@ -1,1 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#1f1b2e"/><text x="256" y="330" font-size="240" text-anchor="middle" fill="#e8e3ff" font-family="sans-serif" font-weight="700">Cb</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="113" fill="#121016"/>
+  <g transform="translate(41.72 28.44) scale(1.8963)">
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M78 58 C178 52 178 120 78 114" stroke="#3A3226" stroke-width="36"/>
+        <path d="M78 132 C196 126 196 200 78 192" stroke="#3A3226" stroke-width="36"/>
+        <path d="M78 58 C178 52 178 120 78 114" stroke="#F1E8D2" stroke-width="26"/>
+        <path d="M78 132 C196 126 196 200 78 192" stroke="#F1E8D2" stroke-width="26"/>
+      </g>
+      <g fill="#3A3226" stroke="#3A3226" stroke-width="10" stroke-linejoin="round">
+        <rect x="52" y="40" width="34" height="160" rx="10"/>
+        <circle cx="54" cy="38" r="16"/>
+        <circle cx="84" cy="38" r="16"/>
+        <circle cx="54" cy="202" r="16"/>
+        <circle cx="84" cy="202" r="16"/>
+      </g>
+      <g fill="#F1E8D2">
+        <rect x="52" y="40" width="34" height="160" rx="10"/>
+        <circle cx="54" cy="38" r="16"/>
+        <circle cx="84" cy="38" r="16"/>
+        <circle cx="54" cy="202" r="16"/>
+        <circle cx="84" cy="202" r="16"/>
+      </g>
+  </g>
+</svg>

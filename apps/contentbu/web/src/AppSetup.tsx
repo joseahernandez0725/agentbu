@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { useApi } from "./api/ApiContext";
 import type { AppSetup } from "./api/types";
 import { useBusinesses } from "./BusinessProvider";
+import { Brand } from "./components/Brand";
 import { ErrorState, Loading } from "./components/States";
 import { LocaleProvider, readStoredLocale, tableFor } from "./i18n";
 
@@ -22,6 +23,21 @@ export const TEXT_ONLY_SETUP: AppSetup = {
 
 const AppSetupContext = createContext<AppSetup>(TEXT_ONLY_SETUP);
 
+/**
+ * The app's frame before the business's setup is known: no accent at all (`data-accent="none"`), so the colour of another
+ * industry can never show while `GET /app` loads or fails.
+ */
+export function NeutralShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="app" data-accent="none">
+      <header className="app-header">
+        <Brand />
+      </header>
+      <main>{children}</main>
+    </div>
+  );
+}
+
 export const APP_SETUP_KEY = ["app-setup"] as const;
 
 /** Reads `GET /app` once and shows it to every screen; renders nothing else until it arrives. */
@@ -36,8 +52,14 @@ export function AppSetupProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (currentId !== null && loadedName) noteName(currentId, loadedName);
   }, [currentId, loadedName, noteName]);
-  if (setup.isPending) return <Loading label={t.app.loadingSetup} />;
-  if (setup.isError) return <ErrorState error={setup.error} onRetry={() => void setup.refetch()} />;
+  if (setup.isPending) return <NeutralShell><Loading label={t.app.loadingSetup} /></NeutralShell>;
+  if (setup.isError) {
+    return (
+      <NeutralShell>
+        <ErrorState error={setup.error} onRetry={() => void setup.refetch()} />
+      </NeutralShell>
+    );
+  }
   return (
     <AppSetupContext.Provider value={setup.data}>
       <LocaleProvider defaultLanguage={setup.data.owner_language}>{children}</LocaleProvider>

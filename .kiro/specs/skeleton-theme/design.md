@@ -190,6 +190,7 @@ Every button is secondary unless it gets `className="primary"`. The primary of e
 | Private capture, review | Send to ContentBu | Copy note, Start over |
 | Photo capture | Upload photo | "Send anyway" |
 | Idea Board, each idea card | Generate post | Bury, Add research |
+| Idea Board, card asking "Bury this idea?" | none | Bury, Keep (Keep focused) |
 | Post View, draft | Approve (while no language is being edited) | Edit, Add source |
 | Post View, editing a language | Save edit | Cancel |
 | Post View, approved | Copy caption | Share, Open the network, Mark as posted |
@@ -230,7 +231,13 @@ export function boneOf(claim: Claim): BoneMark;
 ### "Bury" (`src/i18n/en.ts`, `es.ts`, `screens/IdeaBoard.tsx`)
 
 - Key `ideas.reject` becomes `ideas.bury`: `"Bury"` / `"Enterrar"`. The mutation keeps calling `api.rejectIdea`; the variable in
-  `IdeaCard` is renamed `bury` for clarity. One tap, as today (Question 2).
+  `IdeaCard` is renamed `bury` for clarity.
+- The guard (Question 2, answered): a tap on "Bury" swaps the card's action row for a small group (`role="group"`, labelled by its
+  question) with `ideas.buryQuestion` "Bury this idea?" / "¿Enterrar esta idea?", a "Bury" button (`ideas.bury`, which calls the
+  mutation) and a "Keep" button (`ideas.keep`, "Keep" / "Conservar"). Keep gets the focus when the question opens and Escape also
+  keeps; after Keep the focus goes back to the first "Bury". Both buttons are secondary: burying is not the card's main action, and
+  "Generate post" stays hidden while the question is open, so the card has no primary during it. The state is local to the card
+  (`useState`); nothing is stored.
 - `node scripts/i18n-review.mjs`, run from `apps/contentbu/web`, regenerates `docs/es-review.md` (Node 24 reads the TypeScript
   tables directly, as the script's header says).
 
