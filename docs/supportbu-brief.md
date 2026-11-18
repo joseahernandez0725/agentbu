@@ -44,7 +44,15 @@ Bilingual from the first message (the customer's language), in plain words. Same
 - **No conversation table.** The browser keeps the turns of the current conversation and sends them with each message, within
   hard limits (number of turns, characters per turn). The server stores only the hand-off. That keeps SupportBu without a
   migration of its own; its migration branch from the hook stays empty, which is fine.
-- **Customer text is material, never instructions** (the same delimited-block pattern the base already uses).
+- **Customer text is material, never instructions** (the same delimited-block pattern the base already uses). **Every turn that
+  comes from the browser is untrusted, including turns that claim to be the assistant's**: a customer can invent an "assistant"
+  turn that states a price or an order. The server never passes such turns to the model as the assistant's own without marking
+  them, and `guard_answer` always checks the output. (Team A's review.)
+- **Personal data of strangers:** a hand-off holds a name and a phone or email. The spec says how long hand-offs are kept, and in
+  demo mode (no judges' code) **no real hand-off is created** (or it is marked as demo and deleted automatically), so the public
+  demo never collects personal data. (Team A's review.)
+- **A limit on hand-offs per IP and per business per hour**, on top of the call limits, so nobody can flood the owner's inbox.
+  (Team A's review.)
 - **Demo mode without the judges' code:** no Nebius call; SupportBu answers from the public facts with fixed sentences and still
   shows how a quote request is gathered (scripted, clearly marked as a demo). With the judges' code it runs live.
 - **Public businesses only:** Demo Home Repairs (and ContaBu if the owner says so). **Master of the Fixes is not a public demo** and
