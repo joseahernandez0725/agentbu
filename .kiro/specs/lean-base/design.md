@@ -178,7 +178,9 @@ Two layers and one entry point.
 
 ### Tool 2: public versus private (`tools/facts.py`, `checks/no_private_facts.py`)
 
-- `public_facts(profile) -> PublicFacts` is an allowlist: `name` and the set `business_facts`. **Adding a profile field never
+- `public_facts(profile) -> PublicFacts` is an allowlist: `name`, the set `business_facts` and `public_info` (`services`, `hours`,
+  `areas`: owner-written lines for the public; a new JSONB column `business_profiles.public_info`, default `{}`, added by `0008`;
+  the profile update treats an absent value as "unchanged"). **Adding a profile field never
   adds it here**; a test lists the profile's fields and fails when one appears in `PublicFacts` without being named in the
   allowlist table.
 - `public_context(profile) -> str` renders Public_Facts in the language of the owner for use as model context. It is the only
@@ -249,9 +251,9 @@ stranger ──► /api/public/businesses/{id}/...
 - **Owner tokens.** A public route never looks at `Authorization`. CORS for it allows no `Authorization` header (the base's CORS
   list is global; the test asserts the preflight of a public route does not list it, see Risks).
 
-### Tool 5 (pending): the judges' code and demo mode (`tools/public.py`, `resolve_mode`)
+### Tool 5: the judges' code and demo mode (`tools/public.py`, `resolve_mode`)
 
-*Built only if the owner says yes to Question 14.* `resolve_mode(request, limits)` returns `live` when the header
+*Approved by the owner (Question 14: yes).* `resolve_mode(request, limits)` returns `live` when the header
 `X-Judges-Code` hashes (SHA-256) to a value in `JUDGES_CODE_HASHES` (an environment value from Secret Manager; no code is ever in the
 repository) compared with `hmac.compare_digest`, else `demo`. A wrong code counts a `code_guess` row in `public_rate_events` against the
 IP's limit (third scope value). Live mode has its own daily budget (`NEBIUS_JUDGES_DAILY_COST_CAP_USD`) on top of the Nebius cap, as a

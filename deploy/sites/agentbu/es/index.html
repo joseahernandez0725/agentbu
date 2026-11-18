@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>AgentBu: agentes que conocen un negocio pequeño</title>
-    <meta name="description" content="Una base para agentes que conocen un negocio pequeño y nunca inventan ni filtran nada." />
+    <title>AgentBu: un esqueleto para crear agentes sobre un negocio pequeño</title>
+    <meta name="description" content="Un esqueleto para crear agentes que conocen un negocio pequeño y nunca inventan ni filtran nada." />
     <meta name="theme-color" content="#121016" />
     <link rel="icon" href="/logo.svg" type="image/svg+xml" />
     <link rel="alternate" hreflang="en" href="https://agentbu.web.app/" />
@@ -71,7 +71,7 @@
         <section class="hero" aria-labelledby="hero-title">
           <img src="../logo.svg" alt="" width="72" height="91" />
           <h1 id="hero-title">AgentBu</h1>
-          <p class="lead">Una base para agentes que conocen un negocio pequeño y nunca inventan ni filtran nada.</p>
+          <p class="lead">Un esqueleto para crear agentes que conocen un negocio pequeño y nunca inventan ni filtran nada.</p>
           <div class="actions">
             <a class="button primary" href="https://contentbu.web.app">Ver ContentBu</a>
             <a class="button" href="https://supportbu.web.app">SupportBu, muy pronto</a>
@@ -98,7 +98,7 @@
               </svg>
               <figcaption>
                 <ul>
-                  <li><strong>La columna</strong> es la memoria de un negocio: su perfil y, muy pronto, su dinero.</li>
+                  <li><strong>La columna</strong> es la memoria de un negocio: su perfil y lo que puede decir en público.</li>
                   <li><strong>Cada costilla es una app.</strong> ContentBu es la primera; SupportBu (punteada) viene después.</li>
                 </ul>
               </figcaption>
@@ -125,6 +125,19 @@
               <p class="muted">Hablará con un cliente usando solo información pública, y nunca dará precios.</p>
             </article>
           </div>
+        </section>
+
+        <section aria-labelledby="build-title">
+          <h2 id="build-title">Crea tu agente sobre AgentBu</h2>
+          <p>Una app es un paquete pequeño sobre el esqueleto. Tú escribes solo lo que es propio de ella.</p>
+          <ol class="rules">
+            <li><strong>Descríbela</strong> en un <code>APP.md</code> corto: qué hace, quién habla con ella, qué herramientas usa.</li>
+            <li><strong>Kiro construye el esqueleto</strong> a partir de ese archivo: el plugin, una ruta de salud, pruebas y un lugar para sus propias tablas.</li>
+            <li><strong>Usa las herramientas de la base:</strong> verificaciones de que cada afirmación tiene fuente, un filtro de respuestas que nunca da un precio, datos públicos y privados, un traspaso al dueño y acceso público con límites.</li>
+            <li><strong>Escribe el resto:</strong> tus rutas y tus instrucciones.</li>
+          </ol>
+          <p class="muted">La guía completa para desarrolladores está en el repositorio: <code>.kiro/steering/new-app.md</code>. ContentBu fue primero, y el esqueleto se extrajo de ella.</p>
+          <!-- TODO(owner): enlaza "guía para desarrolladores" con la URL pública del repositorio de .kiro/steering/new-app.md cuando se conozca. -->
         </section>
 
         <section aria-labelledby="privacy-title">

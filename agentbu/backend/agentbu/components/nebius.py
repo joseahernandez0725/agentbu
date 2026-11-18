@@ -29,6 +29,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import time
+from contextvars import ContextVar
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Protocol
@@ -42,6 +43,22 @@ from agentbu.repository import NebiusLogInput
 
 ChatMessage = dict[str, Any]
 ResponseSchema = type[BaseModel] | dict[str, Any] | None
+
+# The budget group of the request being served: ``"public"`` on a public route, ``"judges"`` with a judges' code, else ``None``.
+# A dependency sets it for the request; the client reads it, logs the call with the group as the purpose prefix
+# (``public_generation``) and holds the group to its own daily cap. An app cannot forget to tag a call: the tag is not its choice.
+CALL_GROUP: ContextVar[str | None] = ContextVar("agentbu_nebius_call_group", default=None)
+GROUP_CAPS: dict[str, str] = {
+    "public": "NEBIUS_PUBLIC_DAILY_COST_CAP_USD",
+    "judges": "NEBIUS_JUDGES_DAILY_COST_CAP_USD",
+}
+
+
+def grouped_purpose(group: str | None, purpose: str) -> str:
+    """The purpose as logged: prefixed with the group (once) when the call belongs to one."""
+    if not group or purpose.startswith(f"{group}_"):
+        return purpose
+    return f"{group}_{purpose}"
 
 _ATTEMPTS = 2  # first try + one retry on timeout
 
@@ -123,7 +140,9 @@ class NebiusClient:
         purpose: str,
         business_id: UUID,
     ) -> NebiusResponse:
-        await self._ensure_under_daily_cap()
+        group = CALL_GROUP.get()
+        await self._ensure_under_daily_cap(group)
+        logged_purpose = grouped_purpose(group, purpose)
         response_format = self._response_format(response_schema, purpose)
         start = time.perf_counter()
         completion = await self._call_with_retry(
@@ -141,14 +160,14 @@ class NebiusClient:
             parsed = self._parse(raw, response_schema)
         except NebiusParseError:
             await self._log(
-                business_id, model_id, input_tokens, output_tokens, cost, latency_ms, purpose, usage
+                business_id, model_id, input_tokens, output_tokens, cost, latency_ms, logged_purpose, usage
             )
             raise
         except (AttributeError, IndexError, TypeError) as exc:
             raise NebiusParseError() from exc
 
         await self._log(
-            business_id, model_id, input_tokens, output_tokens, cost, latency_ms, purpose, usage
+            business_id, model_id, input_tokens, output_tokens, cost, latency_ms, logged_purpose, usage
         )
         return NebiusResponse(
             parsed=parsed,
@@ -171,11 +190,14 @@ class NebiusClient:
         ) / 1000
 
     # -- internals ---------------------------------------------------------
-    async def _ensure_under_daily_cap(self) -> None:
+    async def _ensure_under_daily_cap(self, group: str | None = None) -> None:
         """Refuse the call when today's logged cost (UTC day, all businesses) has reached the cap.
 
         Only a sink that can sum the log enforces it (the real repository); without one there is nothing to count.
         Concurrent calls can overshoot the cap by what is in flight, which is a few cents.
+
+        A call made for a **group** (public access, a judges' code: see ``CALL_GROUP``) is also held to the group's own cap, summed
+        over the calls logged with the group's purpose prefix, so strangers cannot use up the owner's own budget.
         """
         total_since = getattr(self._log_sink, "nebius_cost_since", None)
         if total_since is None:
@@ -183,6 +205,11 @@ class NebiusClient:
         midnight = dt.datetime.now(dt.UTC).replace(hour=0, minute=0, second=0, microsecond=0)
         if await total_since(midnight) >= self._settings.NEBIUS_DAILY_COST_CAP_USD:
             raise NebiusDailyLimitError()
+        cap_name = GROUP_CAPS.get(group) if group else None
+        if cap_name is not None:
+            group_total = await total_since(midnight, purpose_prefix=f"{group}_")
+            if group_total >= getattr(self._settings, cap_name):
+                raise NebiusDailyLimitError()
 
 
     @staticmethod
@@ -266,6 +293,8 @@ class NebiusClient:
 
 
 __all__ = [
+    "CALL_GROUP",
+    "GROUP_CAPS",
     "NebiusAPIError",
     "NebiusClient",
     "NebiusDailyLimitError",

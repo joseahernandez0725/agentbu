@@ -54,6 +54,19 @@ NEBIUS_MODEL_RATES={"my/model":{"input_per_1k":0.001,"output_per_1k":0.002}}
 ```
 
 
+Public access and the judges' code (`agentbu/tools/public.py`; all fail closed):
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PUBLIC_BUSINESS_IDS` | empty | Comma-separated business ids that public routes may serve; any other id is a 404 |
+| `PUBLIC_IP_HASH_KEY` | empty | **Secret.** Key of the hash that stands for an address in the limits. Empty: public routes answer 503 |
+| `PUBLIC_APP_CHECK` | `required` | `required`: no App Check gate configured means closed. `off` is refused at start unless the database is local |
+| `PUBLIC_PER_IP_PER_HOUR` / `PUBLIC_PER_BUSINESS_PER_HOUR` | `30` / `300` | Sliding-hour limits of public routes |
+| `NEBIUS_PUBLIC_DAILY_COST_CAP_USD` | `0.25` | Daily cap on Nebius calls made for strangers, on top of `NEBIUS_DAILY_COST_CAP_USD` |
+| `JUDGES_CODE_HASHES` | empty | **Secret.** Comma-separated SHA-256 hashes (hex) of the judges' codes. Never the code; without a hash every request is demo |
+| `NEBIUS_JUDGES_DAILY_COST_CAP_USD` | `0.5` | Daily cap on live work done with a judges' code |
+| `JUDGES_GUESSES_PER_HOUR` | `10` | Wrong codes per address per hour, then 429 |
+
 Other base variables: `RATE_LIMIT_CAPTURES_PER_HOUR` and `RATE_LIMIT_GENERATIONS_PER_HOUR` (30 each),
 `CORS_ALLOWED_ORIGINS` (comma-separated, empty: none), `PHOTO_STORE` (`db`), `PHOTO_MAX_BYTES` (10485760),
 `PHOTO_MAX_PIXELS` (40000000), `PHOTO_NOTE_MAX_CHARS` (2000), `AGENTBU_ENV_FILE`, `AGENTBU_INDUSTRIES_DIR` (see

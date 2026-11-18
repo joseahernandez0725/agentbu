@@ -158,6 +158,7 @@ async def load_business(
             owner_language=p.owner_language,
             business_facts=p.business_facts.as_dict(),
             default_languages=tuple(p.default_languages),
+            public_info=p.public_info.as_dict() if p.public_info is not None else None,
         ),
     )
     return SeedResult(industry, business, row.id, p.name, created)

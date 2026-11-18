@@ -30,7 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from starlette.middleware.cors import CORSMiddleware
 
 from agentbu.api.uploads import MULTIPART_OVERHEAD, UploadLimit
-from agentbu.auth.errors import AuthenticationError, ForbiddenError, RateLimitExceeded
+from agentbu.auth.errors import AuthenticationError, ForbiddenError, PublicClosedError, RateLimitExceeded
 from agentbu.components.nebius import NebiusDailyLimitError, NebiusError
 from agentbu.config import get_settings
 from agentbu.limits import AppLimits
@@ -42,6 +42,7 @@ from agentbu.plugin import AgentApp, AppContext, discover_plugins, plugin_limits
 from agentbu.repository import NotFoundError
 from agentbu.style.capabilities import InvalidLanguagesError
 from agentbu.style.loader import UnknownStylePackError
+from agentbu.tools.public import check_public_settings
 
 NEBIUS_FAILURE_MESSAGE = "Content generation failed. Please try again."
 
@@ -104,6 +105,10 @@ def create_app(
     @app.exception_handler(ForbiddenError)
     async def _forbidden(_: Request, exc: ForbiddenError) -> JSONResponse:
         return _json(403, detail=str(exc), code="forbidden")
+
+    @app.exception_handler(PublicClosedError)
+    async def _public_closed(_: Request, exc: PublicClosedError) -> JSONResponse:
+        return _json(503, detail=str(exc), code="public_closed")
 
     @app.exception_handler(RateLimitExceeded)
     async def _rate_limited(_: Request, exc: RateLimitExceeded) -> JSONResponse:
@@ -173,6 +178,7 @@ def create_default_app() -> FastAPI:
     """
     configure_logging()  # redaction on, our access log on, uvicorn's access log off
     settings = get_settings()
+    check_public_settings(settings)  # PUBLIC_APP_CHECK=off only with a local database
     plugins = discover_plugins()
     engine = create_async_engine(settings.DATABASE_URL, pool_pre_ping=True)
     return create_app(

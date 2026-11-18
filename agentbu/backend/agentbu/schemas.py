@@ -117,6 +117,45 @@ class BusinessFacts(ApiModel):
         return {k: v for k in ("phone", "website", "email") if (v := getattr(self, k))}
 
 
+PUBLIC_INFO_MAX_ITEMS = 20
+PUBLIC_INFO_MAX_CHARS = 200
+
+
+class PublicInfo(ApiModel):
+    """What the owner wrote for the public: services, hours and areas, one line each.
+
+    This is the only free text of the profile that may be said to a stranger (with the name and the contact facts). Each list is
+    bounded, each item is one line, and an unknown key (for example ``address``) is refused.
+    """
+
+    model_config = ConfigDict(extra="forbid", alias_generator=to_snake, populate_by_name=True, from_attributes=True)
+
+    services: list[str] = Field(default_factory=list, max_length=PUBLIC_INFO_MAX_ITEMS)
+    hours: list[str] = Field(default_factory=list, max_length=PUBLIC_INFO_MAX_ITEMS)
+    areas: list[str] = Field(default_factory=list, max_length=PUBLIC_INFO_MAX_ITEMS)
+
+    @field_validator("services", "hours", "areas", mode="before")
+    @classmethod
+    def _strip_and_drop_blanks(cls, value: Any) -> Any:
+        if isinstance(value, list):
+            return [v.strip() if isinstance(v, str) else v for v in value if not (isinstance(v, str) and not v.strip())]
+        return value
+
+    @field_validator("services", "hours", "areas")
+    @classmethod
+    def _one_short_line_each(cls, value: list[str]) -> list[str]:
+        for item in value:
+            if len(item) > PUBLIC_INFO_MAX_CHARS:
+                raise ValueError(f"each line must be at most {PUBLIC_INFO_MAX_CHARS} characters")
+            if any(ch in item for ch in "\r\n\t"):
+                raise ValueError("each line must be on one line")
+        return value
+
+    def as_dict(self) -> dict[str, list[str]]:
+        """The lists that are not empty, in a fixed order (services, hours, areas)."""
+        return {k: list(v) for k in ("services", "hours", "areas") if (v := getattr(self, k))}
+
+
 class ProfileFields(ApiModel):
     """Reusable profile field shapes (shared with the future seed-file schema)."""
 
@@ -139,6 +178,9 @@ class ProfileFields(ApiModel):
     # The languages new posts are written in unless a request names others, in order. Empty means every
     # language the style pack supports.
     default_languages: list[str] = Field(default_factory=list, max_length=8)
+    # What the owner wrote for the public. ``None`` (absent) means "leave it as it is": a client that does not know the field,
+    # such as an older app, never erases it. The response always carries it (see BusinessProfileOut).
+    public_info: PublicInfo | None = None
 
     @field_validator("timezone")
     @classmethod
@@ -151,7 +193,14 @@ class UpdateProfileIn(ProfileFields):
 
 
 class BusinessProfileOut(ProfileFields):
+    public_info: PublicInfo = Field(default_factory=PublicInfo)
     id: UUID
+
+    @field_validator("public_info", mode="before")
+    @classmethod
+    def _absent_is_empty(cls, value: Any) -> Any:
+        """A stored profile always has it; a value built from input that left it out shows it empty."""
+        return {} if value is None else value
     business_id: UUID
     created_at: dt.datetime
     updated_at: dt.datetime
@@ -380,7 +429,13 @@ class DroppedClaimOut(ApiModel):
 
 
 class GeneratedPostOut(ContentPostOut):
-    """``ContentPostOut`` plus the claims dropped during generation (Req 8.4, 8.6)."""
+    """``ContentPostOut`` plus the claims dropped during generation (Req 8.4, 8.6).
+
+    ``demo`` is true when the post was **not** generated for this request: a demo business, asked without the judges' code, shows
+    a post generated earlier and spends no Nebius call (lean-base spec).
+    """
+
+    demo: bool = False
 
     dropped_claims: list[DroppedClaimOut] = Field(default_factory=list)
 

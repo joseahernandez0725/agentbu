@@ -1,0 +1,61 @@
+# lean-base: handover note for Team A
+
+Nothing under `deploy/` (the Dockerfile, `release.sh`, `check_database.py`, `firebase.json`, `cloudbuild.yaml`) was edited by this work,
+as agreed. This note says what the release will need. It grows as the plan advances; this is the state at Checkpoint 1 (tasks 1 to 8).
+
+## 1. Migration `0008` (the next release)
+
+- **`0008_owner_handoffs_public_access`** is the base's own revision, on the same linear chain after `0007`. By the coordination rule the
+  first branch merged into `main` takes `0008`, and this one merges first. **Please confirm the number**; if it changes, only the
+  file name, `revision` and `down_revision` change.
+- It is **additive**: two new tables (`owner_handoffs`, `public_rate_events`) and one new column with a server default
+  (`business_profiles.public_info`, JSONB, default `{}`). No `DROP`, `RENAME` or `stamp`. Compatible with `0007`, so the running service
+  keeps working while the job runs. The downgrade drops only what `0008` created.
+- The chain still has **one head**, so the existing job (`alembic ... upgrade head`) is enough. Nothing in `deploy/` changes for `0008`.
+- `0001` to `0007` are untouched (a test compares their SHA-256). Production's `0007` rows are not touched by anything here.
+- Model-only alignment found on the way: `business_profiles.default_languages` has `server_default '[]'` in the database (revision
+  `0005`) but the model left it out, so `alembic check` reported a pending change on a correct database. The model now declares the
+  default. No DDL changes.
+
+## 2. New settings (all optional; all fail closed)
+
+| Setting | Secret | What it does |
+|---|---|---|
+| `PUBLIC_BUSINESS_IDS` | no | Business ids public routes may serve. Empty: none |
+| **`PUBLIC_IP_HASH_KEY`** | **yes, Secret Manager** | Key of the hash that stands for an address in the public limits. Empty: public routes answer 503 |
+| `PUBLIC_APP_CHECK` | no | `required` (default) or `off` (refused at start unless the database is local) |
+| `PUBLIC_PER_IP_PER_HOUR`, `PUBLIC_PER_BUSINESS_PER_HOUR` | no | `30`, `300` |
+| `NEBIUS_PUBLIC_DAILY_COST_CAP_USD` | no | `0.25`; calls for strangers are capped apart from the owner's own use |
+| **`JUDGES_CODE_HASHES`** | **yes, Secret Manager** | Comma-separated SHA-256 hashes (hex) of the judges' codes. **Only the hash**; the code goes in the Devpost form and is never in the repository. Empty: every request is demo |
+| `NEBIUS_JUDGES_DAILY_COST_CAP_USD`, `JUDGES_GUESSES_PER_HOUR` | no | `0.5`, `10` |
+
+Until `PUBLIC_IP_HASH_KEY` and an App Check gate exist, **no public route is open** and nothing changes for the owner's routes. Demo mode
+of the first app (a business in `PUBLIC_DEMO_BUSINESS_IDS` shows a post generated earlier without the code) is active as soon as the code
+is deployed, because it only needs `PUBLIC_DEMO_BUSINESS_IDS`, which already exists.
+
+## 3. The App Check verifier waits for you
+
+The App Check gate is a protocol with a fake; there is **no real verifier yet**. Verifying a Firebase App Check token needs a JWT
+library (for example PyJWT with `cryptography`), which the base does not depend on. No dependency was added. Please say yes or no.
+Without it, no public route can open in production (by design).
+
+## 4. When an app gets its own tables (not yet)
+
+Not needed for this release. When it is, the move of the first app's code (tasks 10 to 16) adds `python -m agentbu.migrate upgrade heads`
+and an app's migration folder lives inside its installed package. At that point:
+
+- the job must run `agentbu.migrate ... upgrade heads` instead of `alembic ... upgrade head` (two heads make `head` fail);
+- `release.sh` line 86 prints `alembic heads | head -1`, the first head only;
+- `check_database.py` runs `upgrade head`.
+
+The image needs no new `COPY` for this (the branch is inside the installed package).
+
+## 5. CORS is one list
+
+`CORS_ALLOWED_ORIGINS` applies to every route, including the owner's. A public page on its own origin (a later app) needs that origin in
+the list, which then also applies to the owner routes. Public routes ignore `Authorization` either way.
+
+## 6. The startup site
+
+`deploy/sites/agentbu/index.html` and `es/index.html` were edited (the skeleton wording and the "Build your agent on AgentBu" section;
+"and, soon, its money" removed). The developer guide link is a `TODO(owner)` comment: the public repository URL is not in the repository.

@@ -37,6 +37,17 @@ PHOTO_STORE                       no  ``db``. Where photo bytes live: the ``capt
 PHOTO_MAX_BYTES                   no  ``10485760``. Largest photo upload accepted, in bytes (413 above).
 PHOTO_MAX_PIXELS                  no  ``40000000``. Largest decoded photo, in pixels (a decompression-bomb guard).
 PHOTO_NOTE_MAX_CHARS              no  ``2000``. Longest note that goes with a photo.
+PUBLIC_BUSINESS_IDS               no  Comma-separated business ids that public routes may serve. Empty: none (404).
+PUBLIC_IP_HASH_KEY                no  Secret key of the hash that stands for an address in the public limits. Empty: public
+                                      routes are closed (503).
+PUBLIC_APP_CHECK                  no  ``required`` (default: no App Check gate configured means closed) or ``off``
+                                      (refused at startup unless the database is local).
+PUBLIC_PER_IP_PER_HOUR            no  ``30``. Calls to public routes per address per sliding hour.
+PUBLIC_PER_BUSINESS_PER_HOUR      no  ``300``. Calls to public routes per business per sliding hour.
+NEBIUS_PUBLIC_DAILY_COST_CAP_USD  no  ``0.25``. Daily cap on calls whose purpose starts with ``public_`` (UTC day).
+JUDGES_CODE_HASHES                no  Comma-separated SHA-256 hashes (hex) of the judges' codes. Never the code itself.
+NEBIUS_JUDGES_DAILY_COST_CAP_USD  no  ``0.5``. Daily cap on live work done with a judges' code (UTC day).
+JUDGES_GUESSES_PER_HOUR           no  ``10``. Wrong judges' codes per address per sliding hour, then 429.
 NEBIUS_MODEL_RATES     no        JSON map ``model_id -> {input_per_1k, output_per_1k}`` in USD
                                  per 1K tokens, used for cost estimation. Default:
                                  super-120b: 0.0003 in / 0.0009 out ($0.30 / $0.90 per 1M);
@@ -56,7 +67,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, Field, ValidationError, model_validator
+from pydantic import BaseModel, Field, SecretStr, ValidationError, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_FILE_VAR = "AGENTBU_ENV_FILE"
@@ -110,6 +121,7 @@ DEFAULT_REASONING_BY_PURPOSE: dict[str, bool] = {
     "classification": False,
     "idea": False,
     "llm_review": False,
+    "public_price_review": False,
     "vision": False,
     "generation": True,
 }
@@ -167,6 +179,23 @@ class Settings(DatabaseTestSettings):
     PHOTO_MAX_BYTES: int = Field(default=10_485_760, ge=1)
     PHOTO_MAX_PIXELS: int = Field(default=40_000_000, ge=1)
     PHOTO_NOTE_MAX_CHARS: int = Field(default=2000, ge=1)
+
+    # Public access (lean-base): routes open to strangers. A business is public only when its id is listed here; nothing else is.
+    PUBLIC_BUSINESS_IDS: str = ""
+    # Secret key of the hash that stands for an address or a business in the limits. Empty closes every public route.
+    PUBLIC_IP_HASH_KEY: SecretStr = SecretStr("")
+    # ``required``: a public route needs an App Check gate (none configured: closed). ``off`` is for a local database only.
+    PUBLIC_APP_CHECK: Literal["required", "off"] = "required"
+    PUBLIC_PER_IP_PER_HOUR: int = Field(default=30, ge=1)
+    PUBLIC_PER_BUSINESS_PER_HOUR: int = Field(default=300, ge=1)
+    # Cap on the Nebius cost of calls whose purpose starts with ``public_`` (UTC day), on top of NEBIUS_DAILY_COST_CAP_USD.
+    NEBIUS_PUBLIC_DAILY_COST_CAP_USD: Decimal = Field(default=Decimal("0.25"), ge=0)
+    # Judges' code: only the SHA-256 hashes (hex, comma separated) are read from the settings; the code is never in the repository.
+    JUDGES_CODE_HASHES: SecretStr = SecretStr("")
+    # Cap on the Nebius cost of live work done with a judges' code (UTC day), on top of NEBIUS_DAILY_COST_CAP_USD.
+    NEBIUS_JUDGES_DAILY_COST_CAP_USD: Decimal = Field(default=Decimal("0.5"), ge=0)
+    # Wrong judges' codes tried per address per sliding hour; after that the address is refused (429), even with the right code.
+    JUDGES_GUESSES_PER_HOUR: int = Field(default=10, ge=1)
 
     @model_validator(mode="after")
     def _review_defaults_to_fast(self) -> Settings:

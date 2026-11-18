@@ -1,0 +1,18 @@
+---
+inclusion: manual
+name: __NAME__
+description: What the __NAME__ app is, which AgentBu tools it uses and its rules. Use when working on apps/__NAME__/.
+---
+# __NAME__
+
+__DESCRIPTION__
+
+## Tools it uses
+
+__TOOLS__
+
+## Rules
+
+- It imports only the base's public tools (`agentbu.PUBLIC_MODULES`) and names no other app.
+- Its own tables go in its own Alembic branch (`__PKG__/migrations/versions/`), never in the base's chain.
+- Owner-facing strings exist in English and Spanish.

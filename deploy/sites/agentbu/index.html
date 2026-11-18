@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>AgentBu: agents that know one small business</title>
-    <meta name="description" content="A base for agents that know one small business, and never invent or leak anything." />
+    <title>AgentBu: a skeleton for building agents on one small business</title>
+    <meta name="description" content="A skeleton for building agents that know one small business, and never invent or leak anything." />
     <meta name="theme-color" content="#121016" />
     <link rel="icon" href="/logo.svg" type="image/svg+xml" />
     <link rel="alternate" hreflang="en" href="https://agentbu.web.app/" />
@@ -71,7 +71,7 @@
         <section class="hero" aria-labelledby="hero-title">
           <img src="/logo.svg" alt="" width="72" height="91" />
           <h1 id="hero-title">AgentBu</h1>
-          <p class="lead">A base for agents that know one small business, and never invent or leak anything.</p>
+          <p class="lead">A skeleton for building agents that know one small business, and never invent or leak anything.</p>
           <div class="actions">
             <a class="button primary" href="https://contentbu.web.app">See ContentBu</a>
             <a class="button" href="https://supportbu.web.app">SupportBu, coming soon</a>
@@ -98,7 +98,7 @@
               </svg>
               <figcaption>
                 <ul>
-                  <li><strong>The spine</strong> is the memory of one business: its profile and, soon, its money.</li>
+                  <li><strong>The spine</strong> is the memory of one business: its profile and what it may say in public.</li>
                   <li><strong>Each rib is an app.</strong> ContentBu is the first rib; SupportBu (dashed) comes next.</li>
                 </ul>
               </figcaption>
@@ -125,6 +125,19 @@
               <p class="muted">Will talk to one customer with public information only, and never give prices.</p>
             </article>
           </div>
+        </section>
+
+        <section aria-labelledby="build-title">
+          <h2 id="build-title">Build your agent on AgentBu</h2>
+          <p>An app is a small package on the skeleton. You write only what is specific to it.</p>
+          <ol class="rules">
+            <li><strong>Describe it</strong> in a short <code>APP.md</code>: what it does, who talks to it, which tools it uses.</li>
+            <li><strong>Kiro builds the skeleton</strong> from that file: the plugin, a health route, tests and a place for its own tables.</li>
+            <li><strong>Use the base's tools:</strong> checks that every claim has a source, an answer guard that never gives a price, public and private facts, a hand-off to the owner, and public access with limits.</li>
+            <li><strong>Write the rest:</strong> your routes and your prompts.</li>
+          </ol>
+          <p class="muted">The full developer guide is in the repository: <code>.kiro/steering/new-app.md</code>. ContentBu came first, and the skeleton was extracted from it.</p>
+          <!-- TODO(owner): link "developer guide" to the public repository URL of .kiro/steering/new-app.md once it is known. -->
         </section>
 
         <section aria-labelledby="privacy-title">

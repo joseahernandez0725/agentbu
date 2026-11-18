@@ -121,6 +121,10 @@ class CheckContext:
     business_facts: tuple[str, ...] = ()
     # language -> words that make a sentence first person, from the pack (``own_voice`` check). Empty: not checked.
     first_person_words: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    # For ``no_private_facts``: the business's private text by profile field name, and its public strings (a private value
+    # that is also public does not count). Both default to empty: an app that does not answer strangers is not affected.
+    private_values: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    public_values: tuple[str, ...] = ()
 
 
 @runtime_checkable

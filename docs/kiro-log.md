@@ -432,3 +432,25 @@ Date: 2026-11-23 and 2026-11-24. Branch `diseno`.
 - **Screenshots** (git-ignored, `.local/screenshots-skeleton-theme/`): tokens; the logo at 16, 32, 192 and 512 px and on white; the Idea Board (ideas, Bury question, empty, loading, error) in green and orange, English and Spanish, 390 px; capture (text and photo), Post View (draft with bones, approved with the publish panel), Settings and the no-business screen at 390 and 1280 px in both languages; the three site pages at 390 and 1280 px. No page error and no horizontal scroll at 320, 390 or 1280 px.
 - **For the owner.** Andrés will see the new icon only after removing ContentBu from his iPhone home screen and adding it again. The rounded heading face (`ui-rounded`) shows on Apple devices only; the screenshots are from Edge.
 - **Results.** Web 306 passed (224 before), typecheck clean; K9 for the app 2 passed; private-capture typecheck clean, tests 413 of 415 (`h6` timing failures that also fail on the committed files; reported to Team A). Nothing is committed.
+
+
+## lean-base, tasks 1 to 8 (19 Nov 2026, branch `esqueleto`)
+
+Built in the brief's order: baseline, the tools SupportBu needs, the new-app hook, the startup site. Stopped at Checkpoint 1.
+
+- **Baseline** (`docs/lean-base-baseline.md`): base 206, ContentBu 784 + 2 known Windows failures, web 306, private-capture 411 + 4 known
+  failures. The base suite has to be started from the ContentBu folder to find the settings; from its own folder 23 tests skip.
+- **Tools** (`agentbu/tools/`): never a price (`find_prices`, `guard_answer`, review stubbed in tests), public versus private facts
+  (allowlist projection, `public_info` in revision `0008`), the owner hand-off (`owner_handoffs`), public access (`public_router`,
+  limits per address and per business, App Check as a protocol with a fake, a `public_` budget group with its own cap), the judges'
+  code (`ModeDep`, only a hash is read) and ContentBu's minimal demo mode on `generate`.
+- **Found on the way:** `alembic check` was already reporting a pending change on a correct database (`default_languages` server
+  default missing from the model). Fixed in the model only; no DDL.
+- **New-app hook** (`.kiro/hooks/new-app.json`, `.kiro/steering/new-app.md`, `.kiro/templates/new-app/`, `new_app.py`, `verify_app.py`,
+  `agentbu.testing.app_shape`). The `new-industry` hook now names the Windows interpreter path too.
+- **Measured, throwaway app `zz-throwaway`:** from creating `APP.md` to a passing verification (shape, the app's own 3 tests, the base
+  guards) 9.7 s on this Windows computer, running the recipe's scripts by hand. The hook's agent run itself was not measured: a hook
+  fires on a file created in the IDE, and this session cannot watch one. The folder and its steering note were deleted afterwards.
+- **Startup site:** skeleton wording, "Build your agent on AgentBu", "and, soon, its money" removed, English and Spanish, checked at
+  390 and 1280 px with Edge (the downloaded Chromium is not installed here): no horizontal overflow, no external request.
+

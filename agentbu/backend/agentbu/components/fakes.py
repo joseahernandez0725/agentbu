@@ -205,9 +205,43 @@ def _dump(value: Any) -> str:
     return json.dumps(value, default=str)
 
 
+class FakeAppCheckGate:
+    """Stand-in for the App Check gate of the public routes: accepts exactly the tokens it was given, refuses anything else."""
+
+    def __init__(self, valid: Iterable[str] = ("valid-app-check-token",)) -> None:
+        self._valid = set(valid)
+        self.seen: list[str | None] = []
+
+    async def verify(self, token: str | None) -> None:
+        from agentbu.auth.errors import AuthenticationError
+
+        self.seen.append(token)
+        if token is None or token not in self._valid:
+            raise AuthenticationError()
+
+
+class FakePriceReviewer(ScriptedFake):
+    """Stand-in for the model review of ``guard_answer``: steps are ``True`` (a price), ``False`` or an exception to raise.
+
+    Records the language and business of each call, never the text (the real reviewer is not asked to keep it either).
+    """
+
+    _label = "FakePriceReviewer"
+
+    def __init__(self, script: Iterable[Any] = (), *, default: Any = False) -> None:
+        super().__init__(script, default=default)
+        self.calls: list[tuple[str, UUID]] = []
+
+    async def review(self, text: str, *, language: str, business_id: UUID) -> bool:
+        self.calls.append((language, business_id))
+        return bool(self._next(text, language=language, business_id=business_id))
+
+
 __all__ = [
     "CompleteCall",
+    "FakeAppCheckGate",
     "FakeNebiusClient",
+    "FakePriceReviewer",
     "FakeScriptExhaustedError",
     "ScriptedFake",
     "UNSET",

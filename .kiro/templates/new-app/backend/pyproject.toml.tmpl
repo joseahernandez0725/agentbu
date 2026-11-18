@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "__NAME__"
+version = "0.1.0"
+description = "__NAME__: an app on the AgentBu base"
+requires-python = ">=3.14"
+license = "MPL-2.0"
+dependencies = [
+    "agentbu",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+    "hypothesis>=6.100",
+    "httpx>=0.27",
+]
+
+[project.entry-points."agentbu.apps"]
+__NAME__ = "__PKG__.plugin:plugin"
+
+[tool.hatch.build.targets.wheel]
+packages = ["__PKG__"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

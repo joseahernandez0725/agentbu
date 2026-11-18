@@ -24,8 +24,11 @@ EXPECTED_TABLES = {
     "api_tokens",
     "rate_events",
     "capture_photos",
+    "owner_handoffs",
+    "public_rate_events",
 }
 BUSINESS_SCOPED = {
+    "owner_handoffs",
     "business_profiles",
     "discarded_counters",
     "captures",
@@ -54,7 +57,7 @@ def test_metadata_contains_all_tables() -> None:
 
 
 def test_uuid_primary_keys_and_jsonb_columns() -> None:
-    for name in EXPECTED_TABLES - {"idea_captures", "rate_events", "capture_photos"}:
+    for name in EXPECTED_TABLES - {"idea_captures", "rate_events", "capture_photos", "public_rate_events"}:
         pk = _table(name).c.id
         assert pk.primary_key and isinstance(pk.type, UUID)
     profile = _table("business_profiles")

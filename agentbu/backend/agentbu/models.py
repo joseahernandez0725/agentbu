@@ -132,7 +132,12 @@ class BusinessProfile(Base):
     # Public contact facts a post may use ({"phone", "website", "email"}, only those set).
     business_facts: Mapped[Any] = mapped_column(JSONB, nullable=False, default=dict, server_default="{}")
     # Languages of a new post unless a request names others, in order; [] means every language of the pack.
-    default_languages: Mapped[Any] = _jsonb_default(list)
+    # (``server_default`` mirrors revision 0005, which created the column with it; the model had left it out, so ``alembic check``
+    # reported a pending change on a database that was already correct. Model only: no DDL changes.)
+    default_languages: Mapped[Any] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
+    # What the owner wrote for the public: {"services": [...], "hours": [...], "areas": [...]} (lean-base, revision 0008).
+    # The only free text of the profile that may be said to a stranger (with the name and the contact facts).
+    public_info: Mapped[Any] = mapped_column(JSONB, nullable=False, default=dict, server_default="{}")
     created_at: Mapped[dt.datetime] = _created_at()
     updated_at: Mapped[dt.datetime] = _updated_at()
 
@@ -409,6 +414,45 @@ class RateEvent(Base):
     created_at: Mapped[dt.datetime] = _created_at()
 
 
+class OwnerHandoff(Base):
+    """An item an app leaves for the owner to see and act on (a quote request to call back, a post waiting for approval).
+
+    ``details`` may hold what a customer typed: it is never written to a log (see ``agentbu.tools.handoff``).
+    """
+
+    __tablename__ = "owner_handoffs"
+    __table_args__ = (
+        CheckConstraint("status IN ('open','seen','done')", name="status_valid"),
+        Index("ix_owner_handoffs_business_status_created", "business_id", "status", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    # The plugin name of the app that made it, and a kind the app chooses ("quote_request", ...).
+    app: Mapped[str] = mapped_column(String, nullable=False)
+    kind: Mapped[str] = mapped_column(String, nullable=False)
+    status: Mapped[str] = mapped_column(String, nullable=False, default="open", server_default="open")
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    details: Mapped[Any] = mapped_column(JSONB, nullable=False, default=dict, server_default="{}")
+    created_at: Mapped[dt.datetime] = _created_at()
+    updated_at: Mapped[dt.datetime] = _updated_at()
+
+
+class PublicRateEvent(Base):
+    """One call to a public route, for the sliding-hour limits. ``key_hash`` is a keyed hash: no address is stored as text."""
+
+    __tablename__ = "public_rate_events"
+    __table_args__ = (
+        CheckConstraint("scope IN ('ip','business','code_guess')", name="scope_valid"),
+        Index("ix_public_rate_events_scope_key_created", "scope", "key_hash", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    scope: Mapped[str] = mapped_column(String, nullable=False)
+    key_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[dt.datetime] = _created_at()
+
+
 __all__ = [
     "AdvisoryFlag",
     "ApiToken",
@@ -423,5 +467,7 @@ __all__ = [
     "IdeaCapture",
     "NebiusCallLog",
     "OwnerEdit",
+    "OwnerHandoff",
+    "PublicRateEvent",
     "RateEvent",
 ]

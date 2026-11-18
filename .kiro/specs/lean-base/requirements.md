@@ -50,8 +50,10 @@ the text says which assumption it uses. Nothing is built before the owner's revi
   "dólares", "USD"), a range of amounts, "from"/"desde" before an amount, "per hour"/"por hora", in English and Spanish.
 - **Fixed_Sentence**: the sentence sent in place of a refused answer: "The owner will send you the quote" / "El dueño te enviará
   la cotización".
-- **Public_Facts**: the part of a business's profile that may be said to a stranger: its name and its `business_facts` (phone,
-  website, email), and nothing else until Question 9 is answered. **Private_Value**: any other text stored in the profile.
+- **Public_Facts**: the part of a business's profile that may be said to a stranger: its name, its `business_facts` (phone,
+  website, email) and its `public_info` (services, hours and areas, written by the owner for the public; owner's answer to
+  Question 9), and nothing else. **Private_Value**: any other text stored in the profile (`description` stays private unless the
+  owner marks it public).
 - **Handoff**: an item the owner sees and acts on, created by an app (a quote request to call back, a post waiting for approval).
 - **Public_Route**: a route open to strangers (no owner token), under `/api/public/`.
 - **Judges_Code**: a secret that switches an app from demo mode (no Nebius spend) to live mode. Its design is pending (Requirement 5).
@@ -104,10 +106,10 @@ that a private fact never leaves.
 
 #### Acceptance Criteria
 
-1. THE base SHALL offer one function, `public_facts(profile)`, that returns Public_Facts as an **allowlist projection**: the name
-   and the `business_facts` that are set. Every other profile field (`description`, `audience`, `topics`, `trusted_sources`,
-   `voice_samples`, `hard_rules`, `rule_data`, `timezone`) is a Private_Value until Question 9 says otherwise. Adding a field to the
-   profile SHALL NOT add it to the projection.
+1. THE base SHALL offer one function, `public_facts(profile)`, that returns Public_Facts as an **allowlist projection**: the name,
+   the `business_facts` that are set and the `public_info` (lists of `services`, `hours` and `areas`). Every other profile field
+   (`description`, `audience`, `topics`, `trusted_sources`, `voice_samples`, `hard_rules`, `rule_data`, `timezone`) is a
+   Private_Value. Adding a field to the profile SHALL NOT add it to the projection.
 2. EVERY app that answers a stranger SHALL build the model's context from `public_facts` only. The base SHALL offer
    `public_context(profile)` (the text an answer may be written from) so no app builds its own.
 3. THE base SHALL offer a check with slug `no_private_facts` and a function `leaked_private_values(text, profile)`. A text fails
@@ -118,8 +120,12 @@ that a private fact never leaves.
 5. A **property test** SHALL generate a profile with arbitrary Private_Values and arbitrary Public_Facts and assert: (a) the
    output of `public_context` contains no Private_Value that is not also public; (b) an answer that contains a Private_Value never
    leaves `guard_answer`.
-6. NO new stored field is required by this requirement. Whether the profile gets a place for public notes (hours, services) is
-   Question 9, because it changes a table and the profile's API shape.
+6. THE profile SHALL get one new stored field, `public_info`, in the same base revision as the other new tables (`0008`): a JSON
+   object with the optional lists `services`, `hours` and `areas` (each item one line of text, bounded in count and length, no
+   unknown key). It defaults to empty. It is part of the profile's API shape, so: the profile's response carries it; the profile's
+   **update** treats an absent `public_info` as "leave it unchanged" (so a client that does not know the field, such as the ContentBu
+   PWA, never erases it); the seed reads it from `profile.json`. This is the one deliberate, additive change to ContentBu's profile
+   response in this spec; the snapshot is updated in the same commit if it moves.
 
 ### Requirement 3: The owner hand-off (priority a)
 
@@ -175,13 +181,13 @@ a stranger from spending my AI budget, and with nothing of mine exposed.
    app cannot mount a Public_Route without them.
 10. The **smallest design** that satisfies this requirement is Question 3's answer in `design.md`.
 
-### Requirement 5: Judges' access code (priority a, **PENDING the owner's decision**)
+### Requirement 5: Judges' access code (priority a, **approved by the owner: Question 14 is YES**)
 
 **User Story:** As a judge, I want to try the apps live without the project paying for strangers' traffic, so that the demo is
 safe to leave online.
 
-*Status: Team A's proposal. The owner has not said yes. Nothing in this requirement is built, and task 6 stays blocked (and task 5.4
-depends on Question 8), until the owner answers Question 14.* The criteria below say what would be built if the answer is yes.
+*Status: Team A's proposal, approved by the owner on 19 Nov (see "Answers from the owner" in `tasks.md`). Built in task 6, after
+task 5. The code itself is never in the repository; only its hash is read, from settings.*
 
 #### Acceptance Criteria
 
@@ -192,8 +198,11 @@ depends on Question 8), until the owner answers Question 14.* The criteria below
    Secret Manager. The comparison SHALL be constant time, the code SHALL be redacted from every log, and wrong guesses SHALL count
    against the per-IP limit of Requirement 4.
 4. THE base SHALL offer the mode as one function, `resolve_mode(request) -> "demo" | "live"`, so apps do not each invent it.
-5. ContentBu's demo mode changes ContentBu's behaviour. It is therefore a **separate decision** (Question 14) and is not part of
-   the move of Requirement 9.
+5. ContentBu's demo mode changes ContentBu's behaviour, so it is kept **minimal** (owner's answer): for a business the deployment
+   declares as a demo business, a generation request without the code returns a post generated earlier for that business,
+   clearly marked as such, and spends no Nebius; with the code it runs live. Every other business, and every request that is not a
+   generation for a declared demo business, behaves exactly as before. It is built in task 6, before the move, and its tests move
+   with the code.
 
 ### Requirement 6: The "new app" hook (priority b)
 
@@ -221,6 +230,8 @@ only what is specific to my app.
    the folder (and only that folder).
 7. THE recipe SHALL work on this Windows machine: paths with `.venv/Scripts/`, and the hook's command lines written for it as
    well as for Linux (the existing hook prompt names `.venv/bin/python`).
+9. IN the same task, THE `new-industry` hook's prompt SHALL be fixed to name the Windows interpreter path (`.venv/Scripts/python`)
+   as well as `.venv/bin/python` (owner's answer to Question 20). Nothing else in that hook or in its steering file changes.
 8. THE time from creating `APP.md` to a passing skeleton SHALL be **measured** in the throwaway run and recorded in
    `docs/kiro-log.md` as it was, not rounded.
 

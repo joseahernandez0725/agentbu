@@ -43,8 +43,8 @@ Working rules for every task:
 
 ## Tasks
 
-- [ ] 1. Baseline
-  - [ ] 1.1 Count and record
+- [x] 1. Baseline
+  - [x] 1.1 Count and record
     - Collect and run, one after the other, the base suite (`agentbu/backend`), the ContentBu backend suite (786 tests expected by the
       brief), the web suite (`apps/contentbu/web`, `npm.cmd test`) and the private-capture suite, each with output redirected to
       `.local/baseline-<suite>.txt`.
@@ -54,15 +54,15 @@ Working rules for every task:
     - A failure that is not on the known list is reported and **stops the plan**; it is not "fixed" here.
     - _Requirements: 8.2, 15.6_
 
-- [ ] 2. Tool 1: "never a price" (priority a)
-  - [ ] 2.1 `find_prices` and the word table
+- [x] 2. Tool 1: "never a price" (priority a)
+  - [x] 2.1 `find_prices` and the word table
     - `agentbu/tools/prices.py`: the rule table of the design (currency signs and words, spelled amounts, ranges, "from"/"desde" with
       a currency or unit, price units), normalization (case, accents, digits, thousands separators of both languages), `PriceMatch`.
       The false-positive policy of Question 10 as written in the design; `FIXED_SENTENCES` in both languages.
     - `tests/test_prices_examples.py`: the examples of Requirement 1.2 in both languages, and the not-a-price list (phone, street
       number, year, "from 9 to 5", "de 9 a 5", "3 bedrooms").
     - _Requirements: 1.2, 1.7, 1.8_
-  - [ ] 2.2 The check, the reviewer and `guard_answer`
+  - [x] 2.2 The check, the reviewer and `guard_answer`
     - `checks/never_a_price.py` (slug `never_a_price`, registered like the others; ignores the network). `tools/guard.py`:
       `PriceReviewer` protocol, `NebiusPriceReviewer` (purpose `price_review`, reasoning off, added to
       `DEFAULT_REASONING_BY_PURPOSE`), `GuardResult`, `guard_answer` (code layer, private-facts layer when task 3 lands, review layer,
@@ -70,41 +70,42 @@ Working rules for every task:
     - Tests: a refusal returns the Fixed_Sentence in the right language; a review error and the daily cap both refuse; the review
       cannot clear a code-layer match; demo mode skips the review but not the code layer.
     - _Requirements: 1.1, 1.3, 1.4, 1.5_
-  - [ ] 2.3 Property test (required)
+  - [x] 2.3 Property test (required)
     - `tests/test_prices_property.py` (Hypothesis): generated price text in both languages (formats, signs, words, ranges, unit
       phrases, surroundings, case, with and without accents) never survives `guard_answer` with the review stubbed to "no price";
       generated text with no amount and no price word passes the code layer unchanged.
     - _Requirements: 1.6_
 
-- [ ] 3. Tool 2: public versus private (priority a)
-  - [ ] 3.1 The projection and the leak check
+- [x] 3. Tool 2: public versus private (priority a)
+  - [x] 3.1 The projection and the leak check
     - `tools/facts.py`: `public_facts`, `public_context`, `leaked_private_values` (returns field names, not values). `CheckContext`
       gets the optional `private_values` field (default empty). `checks/no_private_facts.py` (slug `no_private_facts`).
     - `guard_answer` runs it. A test lists the profile's fields and fails when one appears in `PublicFacts` without being in the
       allowlist table.
     - _Requirements: 2.1, 2.2, 2.3, 2.4_
-  - [ ] 3.2 Property test (required)
+  - [x] 3.2 Property test (required)
     - `tests/test_public_facts_property.py`: for any generated profile, `public_context` holds no Private_Value that is not also a
       Public_Fact, and a text containing a Private_Value never leaves `guard_answer`.
     - _Requirements: 2.5_
 
-- [ ] 4. The revision `0008` and Tool 3: the owner hand-off (priority a)
-  - [ ] 4.1 Confirm the number, then write `0008`
-    - **Ask Team A (through the owner) that `0008` is free** (Question 16) before the file exists.
-    - `0008`: tables `owner_handoffs` and `public_rate_events` (design: "Tool 3", "Tool 4"), additive, with `downgrade`. Models in
+- [x] 4. The revision `0008` and Tool 3: the owner hand-off (priority a)
+  - [x] 4.1 Confirm the number, then write `0008`
+    - The owner decided: this spec uses `0008` (Team A has been asked to confirm; if they change it, only the number changes).
+    - `0008`: tables `owner_handoffs` and `public_rate_events` (design: "Tool 3", "Tool 4") and the column
+      `business_profiles.public_info` (JSONB, default `{}`), additive, with `downgrade`. Models in
       `agentbu/models.py` with the deterministic names. `alembic/README.md` documents "ContentBu's tables were born before the
       skeleton".
     - `tests/test_migrations_lean.py`: `0001` to `0007` hashes unchanged; an empty upgrade equals the baseline plus the two tables;
       no destructive operation in `0008`.
     - _Requirements: 3.4, 10.1, 10.3, 10.4, 10.5_
-  - [ ] 4.2 `HandoffRepository`
+  - [x] 4.2 `HandoffRepository`
     - `tools/handoff.py` as designed: business-scoped, status machine, no logging, `repr` with ids only.
     - `tests/test_handoff.py`: isolation by business (property), the transitions, a distinctive string in `details` appears in no log
       record, no exception text and no `repr`, a syntax-tree test that the module uses no `logging` or `print`.
     - _Requirements: 3.1, 3.2, 3.3, 3.5, 3.6_
 
-- [ ] 5. Tool 4: public access with limits (priority a)
-  - [ ] 5.1 Limits and settings
+- [x] 5. Tool 4: public access with limits (priority a)
+  - [x] 5.1 Limits and settings
     - `AppLimits` fields `public_business_ids`, `public_per_ip_per_hour`, `public_per_business_per_hour`; settings
       `PUBLIC_BUSINESS_IDS`, `PUBLIC_IP_HASH_KEY`, `PUBLIC_APP_CHECK`, the two hourly limits, `NEBIUS_PUBLIC_DAILY_COST_CAP_USD` (the
       defaults fail closed; `_base_fields` carries them so `ContentBuLimits` inherits them unchanged).
@@ -112,7 +113,7 @@ Working rules for every task:
       pruning; no address is stored in text.
     - The public cap in `NebiusClient`: purposes starting with `public_` are summed separately; the global cap still applies.
     - _Requirements: 4.2, 4.3_
-  - [ ] 5.2 The router and the gates
+  - [x] 5.2 The router and the gates
     - `public_router`: declared-business gate (404), `AppCheckGate` protocol with `FakeAppCheckGate`, `DisabledGate` only with
       `PUBLIC_APP_CHECK=off` and a local database, the two limits, `Cache-Control: no-store`, no cookies, allowlist response model.
       The real Firebase verifier is **not built here** (task 5.4).
@@ -120,7 +121,7 @@ Working rules for every task:
       no gate configured in production closes the routes, no `Set-Cookie`, an owner token makes no difference, a walk of the OpenAPI
       schema of every public route fails on a token-like field name.
     - _Requirements: 4.1, 4.4, 4.5, 4.6, 4.7, 4.9_
-  - [ ] 5.3 Access log and customer data
+  - [x] 5.3 Access log and customer data
     - Test that a customer's message and a Handoff's `details` never reach the access log or any captured record on a public route.
     - _Requirements: 4.8_
   - [ ]* 5.4 The real App Check verifier
@@ -128,34 +129,38 @@ Working rules for every task:
       cached key set, and a test with a locally signed token.
     - _Requirements: 4.4_
 
-- [ ] 6. Tool 5: the judges' code and demo mode (**BLOCKED: pending the owner's decision, Question 14**)
-  - [ ]* 6.1 `resolve_mode`, the hash and the second cap
-    - Only after the owner says yes: `resolve_mode`, hash comparison with `compare_digest`, `code_guess` counting against the IP
-      limit, the judges' budget as a second purpose-prefix cap, the header added to redaction. No code in the repository, only its hash
-      in the deployment's secret (a handover note, not a deploy).
-    - If the owner says no: the task is deleted and the public routes keep the defaults of task 5; Questions 13 and 8 become
-      mandatory before SupportBu goes online.
+- [x] 6. Tool 5: the judges' code and demo mode (owner said YES to Question 14; built after task 5)
+  - [x] 6.1 `resolve_mode`, the hash and the second cap
+    - `resolve_mode`, hash comparison with `compare_digest`, `code_guess` counting against the IP limit, the judges' budget as a second
+      purpose-prefix cap, the header added to redaction. No code in the repository: only its hash, read from settings
+      (`JUDGES_CODE_HASHES`); the handover note names the secret.
     - _Requirements: 5.1, 5.2, 5.3, 5.4_
+  - [x] 6.2 ContentBu's minimal demo mode
+    - For a business the deployment declares as a demo business (`public_demo_business_ids`): a generation request without the code
+      returns a post generated earlier for that business, marked `demo`, with no Nebius call; with the code it runs live. Any other
+      business or request is unchanged. Tests prove both modes and that nothing else changed.
+    - _Requirements: 5.1, 5.2, 5.5_
 
-- [ ] 7. The "new app" hook (priority b)
-  - [ ] 7.1 The checker
+- [x] 7. The "new app" hook (priority b)
+  - [x] 7.1 The checker
     - `agentbu/testing/app_shape.py`: `check_app(path) -> list[str]` of missing pieces, public-import scan (needs `PUBLIC_MODULES` in
       `agentbu/__init__.py`, Question 18), and the other-app-names scan. `tests/test_app_shape_checker.py`: accepts the template and
       rejects each mutation (no entry point, wrong name, a private import, another app's name in a file).
     - _Requirements: 6.3, 6.5, 6.6, 12.3_
-  - [ ] 7.2 The recipe, the script and the hook
+  - [x] 7.2 The recipe, the script and the hook
     - `.kiro/steering/new-app.md` (stop conditions, input, the exact tree, the generated file templates kept as files beside it, "after
       building: verify, then report", and the developer guide), `.kiro/scripts/verify_app.py`, `.kiro/hooks/new-app.json`
       (`PostFileCreate`, matcher `apps/[^/]+/APP\.md$`). Commands given for `.venv/Scripts/python` and `.venv/bin/python`.
+    - In the same task, fix the `new-industry` hook's prompt to name the Windows interpreter path too (owner's answer to Question 20).
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.7, 7.1_
-  - [ ] 7.3 Run it once on a throwaway app and measure
+  - [x] 7.3 Run it once on a throwaway app and measure
     - Create `apps/zz-throwaway/APP.md` and let the hook build the app. Run `verify_app.py` and the app's tests. Delete **only**
       `apps/zz-throwaway/` (and its steering note). Record the time from file creation to green, as it was, in `docs/kiro-log.md`.
     - `tests/test_migrations_lean.py::test_app_branch` (with a temporary plugin) is written in task 14, where the mechanism is built.
     - _Requirements: 6.6, 6.8_
 
-- [ ] 8. The startup site and the developer guide (priority b)
-  - [ ] 8.1 AgentBu as a skeleton
+- [x] 8. The startup site and the developer guide (priority b)
+  - [x] 8.1 AgentBu as a skeleton
     - `deploy/sites/agentbu/index.html` and `es/index.html`: the skeleton wording, a short "Build your agent on AgentBu" section
       linking to the guide, "and, soon, its money" removed from the spine caption in both languages. Same tokens, no script, no
       external request, no claim that is not true today. Nothing else in `deploy/`.
@@ -269,6 +274,32 @@ Working rules for every task:
       to Questions 1 to 4, and what is left for Team A (the handover note).
     - **The plan stops here for the owner's review. Nothing is pushed, merged or released.**
     - _Requirements: 15.1, 15.6_
+
+## Answers from the owner
+
+Given on 19 Nov 2026 after reviewing the spec.
+
+- **Question 14 (judges' code): YES.** Task 6 is built after task 5. ContentBu's demo mode is minimal: without the code, generation
+  shows posts generated earlier for the demo business, clearly marked; with the code it runs live. The code is never in the
+  repository: only its hash, read from settings.
+- **Question 9 (public notes): YES, in this spec.** A public field on the business profile for services, hours and areas
+  (`public_info`), in the same base revision (`0008`), part of the Public_Facts allowlist. `description` stays private unless the owner
+  marks it public.
+- **Question 16: `0008` is this spec's base revision.** By the coordination rule the first branch merged into `main` takes `0008`, and
+  this one merges first. Team A has been asked to confirm; if they say otherwise, only the number changes.
+- **Question 5: a handover note for Team A is enough.** Do not edit `deploy/` (Dockerfile, `release.sh`, `check_database.py`). The note
+  names the new secret `PUBLIC_IP_HASH_KEY` (and the judges' code hash setting).
+- **Question 8: the App Check gate as a protocol with a fake now; no new dependency.** The real verifier waits for Team A (task 5.4).
+- **Questions 6, 10, 11, 12, 13, 15, 17, 18 and 21: the recommendations are accepted** (`deploy/sites/agentbu/` in scope; "from"/"desde"
+  is a price word only with a currency or unit nearby; no retention code now; ContentBu keeps its status machine and does not use the
+  Handoff; a separate cap for `public_` spend; `Claim` moves with `ContentPost`; one health route for ContentBu; `PUBLIC_MODULES` in
+  `agentbu/__init__.py`; the public settings live in the base `AppLimits`).
+- **Question 19 (brand storage): accepted**, and it stays in task 18 (cut first).
+- **Question 20: yes**, fix the `new-industry` hook's Python path for Windows too, in the same task as the new hook (task 7.2).
+- **Rules unchanged:** branch `esqueleto`, never read `.env`, no cloud command, migrations only on the test database, ports 8101 and
+  5192 only (stop only what was started), no commit.
+- **Checkpoint 1 report** (task 9): the four suites' counts against the baseline by failure name, `git status`, and a short demo of the
+  new-app hook creating and deleting a throwaway app.
 
 ## Notes for review
 

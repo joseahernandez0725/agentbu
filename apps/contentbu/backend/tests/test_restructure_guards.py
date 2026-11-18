@@ -94,6 +94,8 @@ def test_the_tables_are_unchanged():
         [
             "advisory_flags", "api_tokens", "business_profiles", "businesses", "capture_photos", "captures", "claims",
             "content_posts", "discarded_counters", "idea_captures", "ideas", "nebius_call_logs", "owner_edits", "rate_events",
+            # Added on purpose by the base's revision 0008 (lean-base spec): the owner hand-off and the public-access limits.
+            "owner_handoffs", "public_rate_events",
         ]
     )
 

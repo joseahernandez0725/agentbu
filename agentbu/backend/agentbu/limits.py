@@ -3,11 +3,15 @@
 ``create_app`` stores one :class:`AppLimits` on ``app.state``; ``create_default_app`` builds it from
 :class:`agentbu.config.Settings`, or from the limits an app offers (an app subclasses ``AppLimits`` to add its own
 fields). Tests pass their own values (for example a small rate limit), so no test needs the real environment.
+
+The public-access fields live here, not in an app's subclass: only the first installed app's limits object is used, and the
+public routes belong to the base's tools.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
+from uuid import UUID
 
 if TYPE_CHECKING:
     from agentbu.config import Settings
@@ -29,6 +33,15 @@ class AppLimits:
     photo_max_bytes: int = 10_485_760
     photo_max_pixels: int = 40_000_000
     photo_note_max_chars: int = 2000
+    # Public access (agentbu.tools.public). A business is served only when listed; no key closes every public route.
+    public_business_ids: tuple[UUID, ...] = ()
+    public_per_ip_per_hour: int = 30
+    public_per_business_per_hour: int = 300
+    public_ip_hash_key: str = field(default="", repr=False)  # a secret: never in a repr or a log
+    public_app_check: str = "required"
+    # Judges' codes: SHA-256 hashes only (agentbu.tools.public.resolve_mode).
+    judges_code_hashes: tuple[str, ...] = field(default=(), repr=False)
+    judges_guesses_per_hour: int = 10
 
     def limit_for(self, kind: str) -> int:
         if kind == "capture":
@@ -51,6 +64,13 @@ class AppLimits:
             "photo_max_bytes": settings.PHOTO_MAX_BYTES,
             "photo_max_pixels": settings.PHOTO_MAX_PIXELS,
             "photo_note_max_chars": settings.PHOTO_NOTE_MAX_CHARS,
+            "public_business_ids": tuple(UUID(v) for v in split_csv(settings.PUBLIC_BUSINESS_IDS)),
+            "public_per_ip_per_hour": settings.PUBLIC_PER_IP_PER_HOUR,
+            "public_per_business_per_hour": settings.PUBLIC_PER_BUSINESS_PER_HOUR,
+            "public_ip_hash_key": settings.PUBLIC_IP_HASH_KEY.get_secret_value(),
+            "public_app_check": settings.PUBLIC_APP_CHECK,
+            "judges_code_hashes": tuple(h.lower() for h in split_csv(settings.JUDGES_CODE_HASHES.get_secret_value())),
+            "judges_guesses_per_hour": settings.JUDGES_GUESSES_PER_HOUR,
         }
 
 

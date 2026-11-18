@@ -87,6 +87,8 @@ class BusinessProfileInput:
     owner_language: str = "en"
     business_facts: Mapping[str, str] = field(default_factory=dict)
     default_languages: tuple[str, ...] = ()
+    # What the owner wrote for the public; ``None`` leaves the stored value as it is (a new profile starts empty).
+    public_info: Mapping[str, Sequence[str]] | None = None
 
 
 @dataclass(frozen=True)
@@ -237,6 +239,10 @@ class MemoryRepository:
             prof.owner_language = profile.owner_language
             prof.business_facts = dict(profile.business_facts)
             prof.default_languages = list(profile.default_languages)
+            if profile.public_info is not None:
+                prof.public_info = {k: list(v) for k, v in profile.public_info.items()}
+            elif created:
+                prof.public_info = {}
             await self._session.commit()
         except Exception:
             await self._session.rollback()
@@ -272,6 +278,8 @@ class MemoryRepository:
             prof.owner_language = profile.owner_language
             prof.business_facts = dict(profile.business_facts)
             prof.default_languages = list(profile.default_languages)
+            if profile.public_info is not None:
+                prof.public_info = {k: list(v) for k, v in profile.public_info.items()}
             await self._session.commit()
         except Exception:
             await self._session.rollback()
@@ -815,15 +823,17 @@ class MemoryRepository:
         )
         return list(result)
 
-    async def nebius_cost_since(self, since: dt.datetime) -> Decimal:
-        """Estimated Nebius cost of **every business** since ``since`` (UTC).
+    async def nebius_cost_since(self, since: dt.datetime, purpose_prefix: str | None = None) -> Decimal:
+        """Estimated Nebius cost of **every business** since ``since`` (UTC), optionally only calls whose purpose starts with
+        ``purpose_prefix`` (the budget groups of public access and judges).
 
         Deliberately not business-scoped: the daily cost cap protects one deployment's one Nebius account, so it counts
         all calls. It reads one number and no business data.
         """
-        total = await self._session.scalar(
-            select(func.coalesce(func.sum(NebiusCallLog.estimated_cost), 0)).where(NebiusCallLog.created_at >= since)
-        )
+        query = select(func.coalesce(func.sum(NebiusCallLog.estimated_cost), 0)).where(NebiusCallLog.created_at >= since)
+        if purpose_prefix:
+            query = query.where(NebiusCallLog.purpose.startswith(purpose_prefix, autoescape=True))
+        total = await self._session.scalar(query)
         return Decimal(total or 0)
 
     # -- helpers -----------------------------------------------------------

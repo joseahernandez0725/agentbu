@@ -7,7 +7,8 @@ import math
 UNAUTHORIZED_MESSAGE = "Missing or invalid access token."
 FORBIDDEN_MESSAGE = "This access token cannot be used here."
 
-_PLURAL = {"capture": "captures", "generation": "generations"}
+_PLURAL = {"capture": "captures", "generation": "generations", "public": "requests"}
+CLOSED_MESSAGE = "This service is not available."
 
 
 class AuthenticationError(Exception):
@@ -22,6 +23,16 @@ class ForbiddenError(Exception):
 
     def __init__(self) -> None:
         super().__init__(FORBIDDEN_MESSAGE)
+
+
+class PublicClosedError(Exception):
+    """A public route is closed on purpose (no App Check gate configured in production, or no key for the limits) (503).
+
+    Fail closed: a deployment that forgot a setting answers nothing to strangers instead of answering without the gate.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(CLOSED_MESSAGE)
 
 
 class RateLimitExceeded(Exception):
@@ -49,6 +60,8 @@ class RateLimitExceeded(Exception):
 
 __all__ = [
     "AuthenticationError",
+    "CLOSED_MESSAGE",
+    "PublicClosedError",
     "FORBIDDEN_MESSAGE",
     "ForbiddenError",
     "RateLimitExceeded",

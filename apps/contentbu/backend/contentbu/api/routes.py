@@ -25,6 +25,7 @@ from agentbu.auth.deps import (
 )
 from agentbu.auth.tokens import AuthContext
 from agentbu.media.store import build_photo_store
+from agentbu.tools.public import ModeDep
 from contentbu.pack import load_style_pack
 from agentbu.style.types import Network
 from agentbu.origin import CaptureOrigin, SourceLink
@@ -144,6 +145,7 @@ async def put_profile(
             owner_language=body.owner_language,
             business_facts=body.business_facts.as_dict(),
             default_languages=tuple(body.default_languages),
+            public_info=body.public_info.as_dict() if body.public_info is not None else None,
         ),
     )
     return BusinessProfileOut.model_validate(saved)
@@ -365,7 +367,13 @@ async def generate(
     body: GeneratePostIn,
     repo: RepoDep,
     pipeline: PipelineDep,
+    request: Request,
+    mode: ModeDep,
 ) -> GeneratedPostOut:
+    # Demo mode (lean-base): a business the deployment declares as a public demo, asked without the judges' code, shows a post
+    # generated earlier, marked ``demo``, and spends no Nebius call. Every other business, and a request with the code, is live.
+    if mode == "demo" and business_id in getattr(request.app.state.limits, "public_demo_business_ids", ()):
+        return await _earlier_post(repo, business_id, idea_id, body.network)
     c = pipeline.components
     result = await generate_content(
         GenerationDeps(repo, c.generator, c.llm_reviewer, pipeline.style_pack),
@@ -386,6 +394,20 @@ async def generate(
             for d in result.dropped_claims
         ],
     )
+
+
+async def _earlier_post(repo: MemoryRepository, business_id: UUID, idea_id: UUID, network: str) -> GeneratedPostOut:
+    """The newest post generated earlier for the idea and network, else for the network, else any, marked ``demo``."""
+    posts = await repo.list_posts(business_id)
+    candidates = (
+        [p for p in posts if p.idea_id == idea_id and p.network == network]
+        or [p for p in posts if p.network == network]
+        or posts
+    )
+    if not candidates:
+        raise NotFoundError("no earlier post to show")
+    shown = ContentPostOut.model_validate(candidates[-1])  # list_posts is oldest first
+    return GeneratedPostOut(**shown.model_dump(), dropped_claims=[], demo=True)
 
 
 # -- posts --------------------------------------------------------------------

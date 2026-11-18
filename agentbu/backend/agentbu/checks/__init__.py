@@ -3,6 +3,8 @@
 from agentbu.checks.registry import get_check, register_check
 from agentbu.checks.length_limit import LengthLimitCheck  # registers "length_limit" on import
 from agentbu.checks.number_coverage import NumberCoverageCheck  # registers "number_coverage" on import
+from agentbu.checks.never_a_price import NeverAPriceCheck  # registers "never_a_price" on import
+from agentbu.checks.no_private_facts import NoPrivateFactsCheck  # registers "no_private_facts" on import
 from agentbu.checks.own_voice import OwnVoiceCheck  # registers "own_voice" on import
 from agentbu.checks.required_lines import RequiredLinesCheck  # registers "required_lines" on import
 from agentbu.checks.rule_checker import (
@@ -15,6 +17,8 @@ from agentbu.checks.rule_checker import (
 __all__ = [
     "DeterministicReport",
     "LengthLimitCheck",
+    "NeverAPriceCheck",
+    "NoPrivateFactsCheck",
     "NumberCoverageCheck",
     "OwnVoiceCheck",
     "RequiredLinesCheck",
