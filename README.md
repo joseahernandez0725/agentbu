@@ -12,6 +12,16 @@ Industries (construction, professional services) are shared: each has a half in 
 data, languages, example business) and, for ContentBu, a half in `apps/contentbu/industries/<industry>/` (prompts,
 networks, rules).
 
+## Online
+
+| Site | Address |
+|---|---|
+| ContentBu (the PWA, `/private-capture/`, the API and the MCP connector) | https://contentbu.web.app |
+| AgentBu | https://agentbu.web.app |
+| SupportBu (coming soon) | https://supportbu.web.app |
+
+The backend runs on Cloud Run (`us-west1`) with Neon PostgreSQL; how it is built, released and rolled back is in [`deploy/README.md`](deploy/README.md).
+
 ## Map
 
 ```

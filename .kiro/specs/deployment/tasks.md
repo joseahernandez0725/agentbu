@@ -158,10 +158,10 @@ Fourth round (18 Nov 2026): demo ids set (ContaBu and Demo Home Repairs only; Ma
     - _Requirements: 9.3, 10.1_
 
 - [ ] 10. Final checks and write-up
-  - [ ] 10.1 Run the full backend suite and the web suites. Check that `git status` shows no secret, `.env` or `*.local.json` to commit, and run `deploy/scan_secrets.py` on the repository.
+  - [x] 10.1 Run the full backend suite and the web suites. Check that `git status` shows no secret, `.env` or `*.local.json` to commit, and run `deploy/scan_secrets.py` on the repository.
     - _Requirements: 3.4, 3.5_
-  - [ ] 10.2 Add a section to `docs/kiro-log.md` (no secret, no real business data): what was deployed, the revision and image tag, the measured costs, and the owner steps done. Update the main README with the public URL.
-  - [ ] 10.3 Stop for the owner's review. Report anything that differs from this spec.
+  - [x] 10.2 Add a section to `docs/kiro-log.md` (no secret, no real business data): what was deployed, the revision and image tag, the measured costs, and the owner steps done. Update the main README with the public URL.
+  - [x] 10.3 Stop for the owner's review. Report anything that differs from this spec.
 
 - [-] 11. ~~Custom domain~~ Dropped (owner decision 7).
 
