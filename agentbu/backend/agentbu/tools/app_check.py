@@ -1,7 +1,7 @@
 """The real App Check gate of public routes: a Firebase App Check token, verified on the server.
 
 Steps, from Firebase's guide for a custom backend (https://firebase.google.com/docs/app-check/custom-resource-backend, read on
-19 Nov 2026):
+18 Nov 2026):
 
 1. The public keys come from ``https://firebaseappcheck.googleapis.com/v1/jwks``. They rotate, so they are fetched, not written
    down, and cached for at most 6 hours (Firebase's limit).

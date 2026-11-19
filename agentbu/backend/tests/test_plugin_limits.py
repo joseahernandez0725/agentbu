@@ -114,6 +114,53 @@ def test_two_apps_that_disagree_on_a_shared_limit_stop_the_start_without_printin
     assert "key-one" not in message and "key-two" not in message
 
 
+@pytest.mark.parametrize("plain_first", [True, False])
+def test_an_app_with_plain_limits_beside_an_app_with_a_subclass_gives_the_subclass(plain_first):
+    # Team A's bug: make_dataclass(bases=(AppLimits, AlphaLimits)) has no consistent method resolution order.
+    alpha, _ = _apps()
+    plain = FakeApp("plain", AppLimits.from_settings(SETTINGS))
+    order = [plain, alpha] if plain_first else [alpha, plain]
+    combined = plugin_limits(order, SETTINGS)
+    assert type(combined) is AlphaLimits
+    assert combined.alpha_max_items == 9 and combined.captures_per_hour == 12
+    shared = AppLimits._base_fields(SETTINGS)
+    assert {name: getattr(combined, name) for name in shared} == shared
+
+
+def test_plain_limits_a_subclass_and_a_sub_subclass_combine_with_two_unrelated_subclasses():
+    @dataclass(frozen=True)
+    class AlphaPlus(AlphaLimits):
+        alpha_plus: int = 3
+
+    base = AppLimits._base_fields(SETTINGS)
+    offered = [
+        ("plain", AppLimits(**base)),
+        ("alpha", AlphaLimits(**base, alpha_max_items=9)),
+        ("alpha-plus", AlphaPlus(**base, alpha_max_items=9, alpha_plus=4)),
+        ("beta", BetaLimits(**base, beta_max_words=11)),
+    ]
+    combined = combine_limits(AppLimits.from_settings(SETTINGS), offered)
+    assert isinstance(combined, AlphaPlus) and isinstance(combined, BetaLimits)
+    assert (combined.alpha_plus, combined.alpha_max_items, combined.beta_max_words) == (4, 9, 11)
+
+
+def test_two_subclasses_with_required_keyword_only_fields_combine():
+    @dataclass(frozen=True)
+    class GammaLimits(AppLimits):
+        gamma_required: int = field(kw_only=True)
+
+    @dataclass(frozen=True)
+    class DeltaLimits(AppLimits):
+        delta_required: str = field(kw_only=True)
+
+    base = AppLimits._base_fields(SETTINGS)
+    combined = combine_limits(
+        AppLimits.from_settings(SETTINGS),
+        [("gamma", GammaLimits(**base, gamma_required=1)), ("delta", DeltaLimits(**base, delta_required="d"))],
+    )
+    assert (combined.gamma_required, combined.delta_required) == (1, "d")
+
+
 def test_limits_that_are_not_app_limits_are_refused():
     with pytest.raises(TypeError):
         combine_limits(AppLimits(), [("odd", object())])  # type: ignore[list-item]

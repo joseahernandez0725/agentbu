@@ -243,9 +243,13 @@ stranger ──► /api/public/businesses/{id}/...
   summed from the call log separately and refused at `NEBIUS_PUBLIC_DAILY_COST_CAP_USD` with the same error. The existing global
   cap still applies on top (Question 13).
 - **App Check.** `AppCheckGate` is a protocol (`verify(token: str | None) -> None`, raising `AuthenticationError`). Two
-  implementations in this spec: a `FakeAppCheckGate` for tests and a `DisabledGate` that exists **only when `PUBLIC_APP_CHECK=off`
-  is set explicitly**, and is refused by a startup check when the database URL is not local. The real verifier (a Firebase JWT
-  check) needs a library and Team A's yes (Question 8), so it is a separate task that stays blocked until then.
+  implementations: `FakeAppCheckGate` for tests, and `FirebaseAppCheckGate` (`agentbu/tools/app_check.py`, task 5.4, built after
+  Team A accepted PyJWT with `cryptography`), set by `create_default_app` when `FIREBASE_PROJECT_NUMBER` is present. With
+  `PUBLIC_APP_CHECK=off` the gate is skipped; a startup check refuses that value unless the database is local.
+- **Decision: the App Check `sub` claim is not restricted to our web app ids.** The verifier requires `sub` to be present but
+  accepts any app id. `iss` and `aud` already bind the token to our one Firebase project, and only apps registered in that project
+  can obtain its tokens, so an allowlist of app ids would add a setting to keep in sync without stopping anyone we don't already
+  stop. If the project ever registers an app whose tokens must not reach these routes, this decision is reopened.
 - **Responses.** Only allowlist models defined next to the route (`PublicAnswerOut`: `text`, `mode`, `refused`). Nothing is derived
   from `ProfileFields` or `BusinessProfileOut` by `model_validate` of a row.
 - **Owner tokens.** A public route never looks at `Authorization`. CORS for it allows no `Authorization` header (the base's CORS

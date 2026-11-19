@@ -418,7 +418,7 @@ Date: 2026-11-17 and 2026-11-18.
 - **Results.** Backend 786 passed, base 183 passed (23 database tests skipped in its own folder), web 224, private-capture 415, typechecks clean, `deploy/scan_secrets.py` clean, no `.env`, `*.local.json` or production config in `git status`. Nothing is committed.
 
 ### Skeleton theme (spec `.kiro/specs/skeleton-theme/`)
-Date: 2026-11-23 and 2026-11-24. Branch `diseno`.
+Date: 2026-11-17 and 2026-11-18. Branch `diseno`.
 - **Why.** The purple ghost look of the first version became a skeleton theme that comes from the product: AgentBu is the spine (the memory of one business), each app is a rib, and inside ContentBu bones are sources. Source: `docs/design-brief.md` (architect). Kiro wrote the spec first, checked the brief's facts in the code, listed twelve questions, and stopped twice for review: after the spec, and at a checkpoint after the tokens, the logo and the Idea Board.
 - **Facts that changed the plan.**
   - The brief's `[data-industry="construction"]` selector would have failed K9: the app's scan reads the PWA's CSS and code and refuses a quoted industry slug. The owner chose a `theme.json` in each ContentBu industry folder (`{"accent": "orange"}`), read at build time; the PWA sets `data-accent` (a colour name) and names no industry. A new industry picks its accent without code.

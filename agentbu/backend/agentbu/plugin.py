@@ -56,7 +56,13 @@ def combine_limits(base: AppLimits, offered: Sequence[tuple[str, AppLimits]]) ->
     inherits them all), so each app reads its own fields from ``app.state.limits`` as before and ``isinstance`` holds for each.
 
     * No app offers limits: the base's.
-    * One class: that class (an app alone on the base runs exactly as before).
+    * Only the most-derived offered classes are combined: a class that another offered class already subclasses is dropped (an
+      app that offers plain ``AppLimits`` beside one that offers a subclass gives that subclass). Listing a class next to its own
+      subclass as bases has no consistent method resolution order, so it must never reach ``make_dataclass``.
+    * One class left: that class (an app alone on the base runs exactly as before).
+    * **Fields of an app's subclass need a default** (or ``field(kw_only=True)``). ``AppLimits`` gives every field a default, so
+      ``dataclasses`` already refuses a subclass with a plain required field; with ``kw_only`` a required field works here too,
+      because the combined object is always built with keywords.
     * A field that several apps' limits have (every base field, at least) must have the same value in all of them; otherwise the
       start stops, naming the field and the apps, never the values (a value can be a secret). Every app builds its limits from the
       same environment, so the base fields agree unless an app overrides one, which is then a decision to make on purpose.
@@ -70,6 +76,8 @@ def combine_limits(base: AppLimits, offered: Sequence[tuple[str, AppLimits]]) ->
     for _, limits in offered:
         if type(limits) not in classes:
             classes.append(type(limits))
+    # Keep only the most-derived classes, in the order offered: drop any class another offered class already subclasses.
+    classes = [c for c in classes if not any(o is not c and issubclass(o, c) for o in classes)]
     combined_class = classes[0] if len(classes) == 1 else make_dataclass(
         "CombinedLimits", [], bases=tuple(classes), frozen=True
     )
