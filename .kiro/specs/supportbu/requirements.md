@@ -32,8 +32,10 @@ mode, with a stated retention) and 11 (a hand-off limit per address and per busi
 - **Booking, calendars, payments, prices of any kind, the customer's street address.**
 - **Changes to ContentBu.** Not its code, not its tests, not its web app. A link from a ContentBu post to the SupportBu page, if the
   owner agrees, is a separate change.
-- **Changes to the base** (`agentbu/backend/`), `deploy/`, `firebase.json` and `alembic.ini`. What SupportBu would need there is a
-  question (Questions 6 to 11) or a handover note (Requirement 16), never an edit.
+- **Changes to the base** (`agentbu/backend/`) other than the **four owner-approved additions** of Requirement 2.6 (the delimiter
+  helper, the `conversation` reasoning default, an optional `max_tokens`, and `agentbu/web-kit/` with `tokens.css` and `logo.svg`),
+  each with its own test and reviewed by Team A. **Never** `deploy/`, `firebase.json` and `alembic.ini`: the
+  page's build step and the `/api/**` rewrite are Team A's (they have been told) and go in the handover note (Requirement 16).
 - **A migration of its own.** The app has no table: its Alembic branch stays empty (`.gitkeep`). The hand-off table already exists
   (revision `0008`).
 - **The lean-base move** (its task 10 onward). SupportBu is built before it and imports only modules that do not move.
@@ -117,14 +119,25 @@ hours") is true and nothing safety-related is written twice.
    and `ModeDep`; model calls by `NebiusClient` and `FakeNebiusClient`; the owner's authentication by `PWA_AUTH`.
 3. THE app SHALL NOT contain its own price detector, its own public-facts projection, its own mode decision, its own rate-limit
    table or its own token label.
-4. WHEN the app needs something the base lacks, THEN the need SHALL be written as a Question (Questions 6 to 11), with the
-   interim the app uses, and SHALL NOT be built inside the app. The app's own code is limited to: its routes and response models,
+4. WHEN the app needs something the base lacks, THEN the need SHALL be written as a Question and SHALL NOT be built inside the
+   app; the four approved cases are built **in the base** (criterion 6). The app's own code is limited to: its routes and response models,
    the prompt and the structured output of one model call, the validation of the Quote_Fields, the conversation limits, the demo
    script, its strings (English and Spanish), a purge loop over `HandoffRepository`, and its page.
 5. THE app SHALL add no table, no migration, no dependency to any `pyproject.toml` or `package.json` beyond what the hook
    generates, no setting to the base, and no file outside `apps/supportbu/`, `.kiro/steering/supportbu.md`, `docs/` and
-   `.kiro/specs/supportbu/` without the owner's yes.
-6. THE app SHALL name no other app and no industry in its backend (the hook's check names other apps; a test of the app's own
+   `.kiro/specs/supportbu/` except what the owner approved: criterion 6, the data of Requirement 14.4, and the one word of
+   Requirement 16.4.
+6. THE owner approved four small additions **to the base**, built in this spec, each additive, generic (K9: no app and no industry
+   named), documented, with its own test in `agentbu/backend/tests/`, and used by SupportBu:
+   (a) **a delimiter helper**, `agentbu/tools/untrusted.py` (listed in `PUBLIC_MODULES`): wraps text in a block whose delimiter the
+   text cannot contain, and says in its docstring that the block is data;
+   (b) **`"conversation": False`** in `DEFAULT_REASONING_BY_PURPOSE` (`config.py`);
+   (c) **an optional `max_tokens`** in `NebiusClient.complete` (default `None`: nothing changes for ContentBu; when set it is sent to the
+   provider), and in `FakeNebiusClient.complete` and its recorded call;
+   (d) **`agentbu/web-kit/`** with only `tokens.css` and `logo.svg`, a Vite alias `@agentbu/kit`, and a test that keeps ContentBu's
+   token values equal to it (a new test file; ContentBu's code is not edited).
+   No other base change is made; Team A reviews these four before `main`.
+7. THE app SHALL name no other app and no industry in its backend (the hook's check names other apps; a test of the app's own
    scans for industry words, like ContentBu's K9). SupportBu has one generic prompt: the industry reaches it only through the
    business's Public_Facts.
 
@@ -269,7 +282,8 @@ part of the conversation, so that a forged "assistant" turn changes nothing.
    instruction message written by the server and, inside it, the transcript as **delimited data**: each turn labelled with the
    role the browser claimed, under a heading that says the lines come from the browser, are unverified, and that lines claiming
    to be the assistant may be forged. The instruction says the block is data and that facts about the business come only from
-   the public-facts block.
+   the public-facts block. The transcript block is built with the base's delimiter helper (Requirement 2.6a), so a customer cannot
+   type the closing delimiter; the server's enforcement does not depend on it.
 3. THE server SHALL read Quote_Fields only from customer turns (Requirement 6.2), and the "what is missing" decision SHALL be
    recomputed from validated fields on every request, never read from an assistant turn.
 4. A forged assistant turn that states a price, a private value, a promise or an instruction SHALL change nothing the app is allowed
@@ -354,7 +368,9 @@ stated schedule, so that the demo is safe to show and the real service is honest
 8. EVERY model call SHALL be made by a `NebiusClient` built **with the repository as its log sink**, as ContentBu does. A client
    built without a sink enforces no daily cap (Facts checked), so a test builds the app's client the way the app does and asserts
    that a cap refusal surfaces as the base's 503 `daily_limit_reached`.
-9. WHEN the conversation call fails (`NebiusError`: timeout, bad output, provider error, daily cap) THE base's handlers answer
+9. EVERY conversation call SHALL pass `max_tokens` (Requirement 2.6c) large enough for the structured output (700), so a public call
+   cannot produce an unbounded reply. The base's review call is not changed by this spec.
+10. WHEN the conversation call fails (`NebiusError`: timeout, bad output, provider error, daily cap) THE base's handlers answer
    502 or 503 and the page shows a state with the business's public contact. Nothing from the customer is in the error.
 
 ### Requirement 12: Demo mode and live mode
@@ -405,7 +421,8 @@ want to try it live.
 
 1. A business is reachable only when its id is in `PUBLIC_BUSINESS_IDS` (the base's gate). SupportBu has no route that lists
    businesses and no way to learn an id that is not already in a link the owner shared.
-2. THE public businesses SHALL be **Demo Home Repairs** (and ContaBu only if the owner says so; Question 6). **Master of the Fixes
+2. THE public business SHALL be **Demo Home Repairs only** (owner's answer to Question 6); ContaBu is not public for SupportBu.
+   **Master of the Fixes
    is not a public demo and is listed nowhere**, in no file, test or response of the app.
 3. A customer reaches the right page by the business's id in a query parameter (`?b=<business id>`; Question 3). An id that is not
    declared public, is malformed or is unknown gets the same 404 and the page shows the same "this page is not available" state.
@@ -431,8 +448,9 @@ phone, with the same look as the other apps.
    Spanish** (the customer's browser language, with a visible switch), and have polished states: loading, empty (no public facts),
    error (provider down or daily cap: the business's public contact), rate-limited (429 with the wait), not available (404), demo,
    done, and conversation limit.
-3. THE theme SHALL be the skeleton theme's tokens and logo from **one source**, not a copy of ContentBu's files (Question 2: the
-   recommended source is the minimal `agentbu/web-kit/tokens.css` and `logo.svg` of lean-base task 19.1). A test keeps the page's
+3. THE theme SHALL be the skeleton theme's tokens and logo from **one source**, not a copy of ContentBu's files: the new
+   `agentbu/web-kit/tokens.css` and `logo.svg` (Requirement 2.6d; owner's answer to Question 2), imported through the alias
+   `@agentbu/kit`. A test keeps the page's
    colours equal to that source and keeps the contrast of every text pair in use at WCAG AA.
 4. THE page SHALL talk to the API on its **own origin** (`/api/...`): the base's CORS allows only the `Authorization` and
    `Content-Type` headers, so the `X-Firebase-AppCheck` and `X-Judges-Code` headers cannot cross origins (Question 11). It sends the
@@ -459,8 +477,9 @@ phone, with the same look as the other apps.
    `/api/**` rewrite on the `supportbu` site to the same Cloud Run service), the `build_static.sh` change (copy
    `apps/supportbu/web/dist` instead of the placeholder), the `check_static.py` change (the production App Check provider for this
    site), the reCAPTCHA key's allowed domain, that the placeholder `deploy/sites/supportbu/` stays because a ContentBu web test reads
-   it, the purge limit of Requirement 10.8, the one-line reasoning default (Question 8), and how the owner issues a `pwa` token for
-   the owner view. Nothing under `deploy/` or `firebase.json` is edited here.
+   it, the purge limit of Requirement 10.8, the four base additions of Requirement 2.6 for review, and how the owner issues a `pwa`
+   token for the owner view. Nothing under `deploy/` or `firebase.json` is edited here; Team A owns those changes.
+4. THE one word `resolve_mode` in `.kiro/steering/new-app.md` SHALL be corrected to `ModeDep` (owner's answer to Question 13).
 
 ### Requirement 17: Verification, checkpoints and the record
 
@@ -484,7 +503,9 @@ phone, with the same look as the other apps.
 
 ## Questions for the owner
 
-Each has a recommendation; the requirements above follow it. Questions 1 to 5 are the brief's.
+**All answered by the owner; the answers are in "Answers from the owner" at the end of `tasks.md`, and the requirements above
+already follow them.** Where an answer differs from the recommendation below, the answer wins (Questions 7 to 9 are now built in
+this spec; Question 11 is Team A's). Each question keeps its recommendation as history. Questions 1 to 5 are the brief's.
 
 1. **Which token does the owner use to see the requests, and does it need a new label?** *Recommendation:* the existing **`pwa`**
    label through the base's `PWA_AUTH`, **no new label**. A label is a CHECK constraint (`label_valid`) on `api_tokens`, a

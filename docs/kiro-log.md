@@ -460,3 +460,29 @@ Built in the brief's order: baseline, the tools SupportBu needs, the new-app hoo
   per run and `urlopen` patched to fail. The base now combines the limits of every installed app (`combine_limits`), tested with two
   fake apps. Task 10 (the move) waits: SupportBu comes first.
 
+
+## supportbu (branch `esqueleto`, from 18 Nov 2026)
+
+Spec approved by the owner (`.kiro/specs/supportbu/`, answers at the end of `tasks.md`). Task 1.1 first.
+
+### Baseline before any change (task 1.1)
+
+Taken 18 Nov 2026, 21:21 to 21:25 (Pacific, the computer's clock), commit `b2ebf27` plus the owner's answers in the spec files (nothing
+else changed). Outputs: `.local/supportbu-baseline-*.txt` (git-ignored). Base suite run from `apps/contentbu/backend` with the base's
+interpreter, as in `docs/lean-base-baseline.md`; `.env` was never opened.
+
+| Suite | Passed | Failed | Time |
+|---|---|---|---|
+| Base (`agentbu/backend/tests`) | **380** | 0 | 37 s |
+| ContentBu backend | **790** | 2 (known) | 2 min 16 s |
+| ContentBu web (`npm.cmd test`) | **306** (23 files) | 0 | 26 s |
+| Private capture (`npm.cmd test`) | **411** | 4 (known) | 27 s |
+
+Failures, by name, all on the known Windows list: `test_deploy_config.py::test_d7_seeding_the_shipped_unfilled_profile_exits_non_zero_and_names_the_file`
+(path separator), `test_private_capture_standalone.py::test_the_folder_type_checks_and_passes_its_tests_when_copied_alone` (symlink
+privilege, WinError 1314), `h5.property.test.ts` (2) and `h6.property.test.ts` (2) (5000 ms timeouts). No other failure.
+
+Compared with `docs/lean-base-baseline.md` (base 206, ContentBu 784): the base has 174 more tests and ContentBu 6 more, from the
+lean-base work after that baseline (the tools' tests were written after it; I did not trace each added test). Web and private
+capture are unchanged.
+

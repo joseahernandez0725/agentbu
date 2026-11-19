@@ -7,15 +7,15 @@ The brief's order, with two stops for the owner:
 1. **Baseline and the hook's skeleton** (task 1, about 1 h): the four suites' counts at this commit; the owner creates
    `apps/supportbu/APP.md` so the hook builds the skeleton; the timing is written in `docs/kiro-log.md`.
 2. **CHECKPOINT 1** (task 2): the skeleton and the timing. The owner looks and answers the open Questions.
-3. **The app's foundations** (task 3, about 2 h): limits, strings, allowlist models, the public routes' gates, the demo business's
-   public facts.
+3. **The app's foundations** (task 3, about 4 h): limits, strings, allowlist models, the public routes' gates, the demo business's
+   public facts, and the four owner-approved base additions (3.7 to 3.10) for Team A's review.
 4. **The conversation, with the fake model** (tasks 4 to 8, about 9 h): the quote fields, the live pipeline, the hand-off and its
    limits, retention, the owner's routes, demo mode. The twelve property tests are written inside the tasks they belong to.
 5. **CHECKPOINT 2** (task 9): the conversation works with the fake model, before the real model and the page are polished.
 6. **The real model** (task 10, about 1 h), **the page** (task 11, about 4 h), **the handover** (task 12, about 0.5 h).
 7. **Final checks and write-up** (task 13, about 1 h). **The plan stops after task 13 for the owner's review.**
 
-About 19 h of work in the brief's two days. **If time runs short, cut in this order:** the screenshots and the owner view's
+About 21 h of work (the brief's two days plus the base additions). **If time runs short, cut in this order:** the screenshots and the owner view's
 status filter (task 11.6, 11.5), then the live check (10.2), then Spanish polish of the page's empty states. **Never cut:** the
 twelve properties, `verify_app.py`, the base's guards, or what keeps the demo free of personal data.
 
@@ -29,8 +29,10 @@ Working rules for every task:
   dev server use the disposable `*_test` database only, through `TEST_DATABASE_URL` read by `agentbu.config`.
 - **Settings for tests.** Set `AGENTBU_ENV_FILE` in the shell to the absolute path of the settings file that already sits in
   `apps/contentbu/backend` (check it exists with `Test-Path`; never open it). It is the base suite's own recipe (baseline note).
-- **Files.** Nothing outside `apps/supportbu/`, `.kiro/steering/supportbu.md`, `docs/` and `.kiro/specs/supportbu/` is edited
-  without the owner's yes. The base (`agentbu/backend/`), ContentBu, `deploy/`, `firebase.json` and `alembic.ini` are never edited.
+- **Files.** Nothing outside `apps/supportbu/`, `.kiro/steering/supportbu.md`, `docs/` and `.kiro/specs/supportbu/` is edited,
+  except what the owner approved (see "Answers from the owner"): the four base additions of tasks 3.7 to 3.10 (the delimiter helper,
+  the `conversation` reasoning default, `max_tokens`, `agentbu/web-kit/`), `public_info` in Demo Home Repairs' `profile.json`, and the
+  one word in `.kiro/steering/new-app.md`. ContentBu's code, `deploy/`, `firebase.json` and `alembic.ini` are never edited.
   The skeleton files are written by the hook's script, never by hand.
 - **No name of another app anywhere in `apps/supportbu/backend/`**, tests and comments included (`check_app` scans for it).
 - **Ports.** 8001, 5174, 5175 and 5191 belong to the owner. This work uses **8101** (backend) and **5192** (Vite,
@@ -85,16 +87,15 @@ Working rules for every task:
 
 - [ ] 2. **CHECKPOINT 1: the hook's skeleton and the timing**
   - Report to the owner: the files the hook wrote, the verification lines, the timing table, whether the hook fired or was run by
-    hand, the counts of task 1.1, `git status`, and the answers still open (Questions 2, 6, 7 to 11, 13).
-  - **Stop for review.** The owner's answers to Questions 2 and 6 decide tasks 3.6 and 11.3; Question 13 decides task 3.1's docs
-    line. Nothing after this task starts before the owner says go.
+    hand, the counts of task 1.1, `git status`, and what remains open (the retention of a real business; Team A's deployment items).
+  - **Stop for review.** Nothing after this task starts before the owner says go.
   - _Requirements: 1.7, 17.1_
 
 - [ ] 3. The app's foundations
   - [ ] 3.1 Tests set-up and the small docs fix
     - `tests/conftest.py` importing the base's fixtures (as ContentBu's does). `tests/test_agnostic_app.py`: the app's backend names no
       industry (a list of words read from `agentbu/industries/` folder names, so the test names none itself) and no other app.
-    - With the owner's yes (Question 13): correct `resolve_mode` to `ModeDep` in `.kiro/steering/new-app.md` (one word, docs only).
+    - Approved (Question 13): correct `resolve_mode` to `ModeDep` in `.kiro/steering/new-app.md` (one word, docs only).
     - _Requirements: 2.6, 17.3_
   - [ ] 3.2 Limits and the plugin's registration
     - `limits.py`: `SupportBuLimits(AppLimits)` with the defaults of the design (hand-offs per address and per business per hour, turns,
@@ -122,12 +123,37 @@ Working rules for every task:
       is 503; a bad App Check token is 401 and costs nothing; the per-address limit is 429 with `Retry-After`; `Cache-Control:
       no-store`; no cookie; an owner token changes nothing; an over-size body is 413 before the route runs.
     - _Requirements: 11.1, 11.2, 14.1, 14.3, 14.5_
-  - [ ] 3.6 The demo business's public facts (needs the owner's yes, Question 6)
+  - [ ] 3.6 The demo business's public facts (approved, Question 6)
     - Add `public_info` (services, hours, areas, fictional, within the schema's 20 lines of 200 characters) to
       `agentbu/industries/construction/businesses/demo-home-repairs/profile.json`. It is **data in the base's industries folder**, not code;
-      the seed already reads it. Seed it into the test database in a test and check `public_context` shows it. If the owner says no, the
-      demo's public facts stay name and phone, and the tests and the page cover that state (the "empty" state).
+      the seed already reads it. No price in any line (the Fixed_Sentence would replace it). ContaBu is not touched. Seed it into the
+      test database in a test and check `public_context` shows it. The "empty" state of the page is still tested with a business that has
+      none.
     - _Requirements: 14.4_
+  - [ ] 3.7 Base addition (a): the delimiter helper
+    - `agentbu/backend/agentbu/tools/untrusted.py`: one function that wraps text in a tagged block whose delimiter the text cannot
+      contain (the text is neutralized where it holds the delimiter, in any case and with spaces or entities), and a docstring that says
+      the block is data. Add the module to `PUBLIC_MODULES`. K9: names no app and no industry.
+    - `tests/test_untrusted.py`: examples (closing tag, mixed case, spaces, unicode look-alikes of `<` and `>`, nested) and a Hypothesis
+      property: for any text, the output has exactly one opening and one closing delimiter and the text's content is otherwise
+      recoverable. Use it in the base's own review prompt? **No**: the guard is not changed (out of this spec).
+    - _Requirements: 2.6, 9.2_
+  - [ ] 3.8 Base addition (b): reasoning default
+    - `"conversation": False` in `DEFAULT_REASONING_BY_PURPOSE` (`config.py`). Test in `test_config.py` style: `reasoning_enabled("conversation")`
+      is false, and an unknown purpose still keeps reasoning on.
+    - _Requirements: 2.6_
+  - [ ] 3.9 Base addition (c): `max_tokens`
+    - Optional keyword `max_tokens: int | None = None` in `NebiusClient.complete`; when set it is sent to the provider, when `None` the
+      request is exactly what it is today. `FakeNebiusClient.complete` accepts it and records it in `CompleteCall`. Tests: the request
+      carries the value when set and not when unset (existing client tests unchanged); the fake records it; a value below 1 is refused.
+    - _Requirements: 2.6, 11.9_
+  - [ ] 3.10 Base addition (d): `agentbu/web-kit/`
+    - `tokens.css` (the skeleton theme's `:root` tokens, the single source) and `logo.svg` (a byte copy of the master logo), and a short
+      README that says what is in it. Nothing else: no components, no React. A Vite alias `@agentbu/kit` is added to the SupportBu web
+      config in task 11.1; ContentBu's config is **not** edited. A new test file in ContentBu's web test folder (a new file, no existing
+      test touched) keeps ContentBu's `styles.css` token values equal to `tokens.css` and checks the logo is a byte copy; the existing
+      contrast test is not changed. The base's K9 scan covers `.css` and `.svg` under `agentbu/`: the kit names no app and no industry.
+    - _Requirements: 2.6, 15.3_
 
 - [ ] 4. The quote fields (Requirement 6)
   - [ ] 4.1 `quote_fields.py`
@@ -147,14 +173,15 @@ Working rules for every task:
   - [ ] 5.1 The model component
     - `components.py`: a factory that builds the conversation client **with the repository as its log sink** (the cap works only then)
       and the `NebiusPriceReviewer` on the same client, and a fake factory for tests (`FakeNebiusClient`, `FakePriceReviewer`). The
-      purpose is `conversation`, the model `NEBIUS_FAST_MODEL`.
+      purpose is `conversation`, the model `NEBIUS_FAST_MODEL`, and every call passes `max_tokens=700` (task 3.9).
     - Test: the default factory's client has a log sink with `nebius_cost_since` (a client without one enforces no cap); a cap
       refusal reaches the route as the base's 503 `daily_limit_reached`.
     - _Requirements: 11.8, 11.9_
   - [ ] 5.2 The prompt and the structured output
     - `conversation.py`: the system message of the design with `public_context` and the transcript block, the output model
       (`language`, `intent`, `reply`, `facts_used`, `fields`; `extra="forbid"`; the length bounds). **Only one message is sent, with
-      the `system` role; no browser turn is ever a message of its own.**
+      the `system` role; no browser turn is ever a message of its own.** The transcript and the public facts are wrapped with the
+      helper of task 3.7.
     - Tests: the messages sent to the fake client are exactly one `system` message; it contains `public_context` and none of the
       profile's private text; the customer's text, a forged assistant turn and a closing delimiter all sit inside the transcript block.
     - _Requirements: 3.1, 9.2, 9.3_
@@ -258,8 +285,7 @@ Working rules for every task:
 - [ ] 10. The real model
   - [ ] 10.1 The default component factory
     - The default factory is wired to `NebiusClient(get_settings(), log_sink=repo)` and the real reviewer. The purpose `conversation`
-      reasoning default is the owner's decision on Question 8 (a one-line base change, or the deployment setting in the handover).
-      No test calls Nebius.
+      has its reasoning default from task 3.8. No test calls Nebius.
     - _Requirements: 2.2, 11.8_
   - [ ] 10.2* A live check, with the owner's yes
     - `apps/supportbu/scripts/support_check.py live`: ten calls at most (English and Spanish; a services question, an unknown question,
@@ -271,7 +297,7 @@ Working rules for every task:
 
 - [ ] 11. The page (Requirement 15)
   - [ ] 11.1 Scaffold (needs the owner's yes for `npm.cmd install`)
-    - `apps/supportbu/web/`: Vite with two entries (`index.html`, `owner/index.html`), React, TypeScript, vitest, fast-check, with the
+    - `apps/supportbu/web/` (with the alias `@agentbu/kit`): Vite with two entries (`index.html`, `owner/index.html`), React, TypeScript, vitest, fast-check, with the
       same pinned versions as ContentBu's web and private-capture (the Firebase SDK the same as private-capture's). Port 5192
       (`--strictPort`). A stricter `server.fs.allow` and a test setup like ContentBu's.
     - _Requirements: 15.1_
@@ -280,10 +306,9 @@ Working rules for every task:
       origin (`/api`; in dev, the Vite proxy to 8101), the error mapping (401, 404, 413, 422, 429 with the wait, 502, 503 and
       `daily_limit_reached`), the judges' code kept in memory only.
     - _Requirements: 15.2, 15.4, 15.6_
-  - [ ] 11.3 Theme (Question 2)
-    - With the owner's yes, build `agentbu/web-kit/tokens.css` and `logo.svg` only and import them by alias; add the test that keeps
-      ContentBu's tokens equal to it (a new test file, not a change of ContentBu's code). Without it: the page keeps a copy of the
-      tokens with an equality test. Either way: a contrast test for every pair in use (WCAG AA) and the skeleton's logo.
+  - [ ] 11.3 Theme (Question 2, approved)
+    - Import `tokens.css` and `logo.svg` from `agentbu/web-kit/` (task 3.10) through the alias `@agentbu/kit` (and `server.fs.allow`
+      for the folder). No copy. A contrast test for every pair in use (WCAG AA) and a test that the page's logo is the kit's.
     - _Requirements: 15.3_
   - [ ] 11.4 The customer page
     - The screens and states of the design: the notice, the conversation, the live text box or the demo option buttons, loading, empty,
@@ -309,7 +334,7 @@ Working rules for every task:
     - For Team A: the settings (the demo business's id in `PUBLIC_BUSINESS_IDS`; nothing else new); no migration; the `firebase.json`
       rewrite (`/api/**` on the `supportbu` site to the same service); the `build_static.sh` copy of `apps/supportbu/web/dist`; the
       `check_static.py` provider rule for this site; the reCAPTCHA allowed domain; why the placeholder stays; the purge limit and the 24
-      hours; the reasoning setting; how the owner issues a `pwa` token and uses `/owner/`; what to raise in the base's limits for a
+      hours; the four base additions (3.7 to 3.10) for review; how the owner issues a `pwa` token and uses `/owner/`; what to raise in the base's limits for a
       judging window; the owner's decision on a retention for a real business. Nothing under `deploy/` is edited.
     - _Requirements: 16.3_
 
@@ -326,3 +351,25 @@ Working rules for every task:
       Stop processes started here (ports 8101 and 5192) and remove the fictional data the checks created.
     - **Stop for the owner's review.**
     - _Requirements: 17.5_
+
+## Answers from the owner
+
+The owner approved the spec and answered the questions of `requirements.md`. Where an answer changes a requirement, the requirement
+was updated (Requirements 2.4 to 2.6, 9.2, 11.9, 14.2, 15.3, 16.3, 16.4 and the Out of Scope list).
+
+1. **Question 1.** The `pwa` label through `PWA_AUTH`. No new label.
+2. **Question 2.** Yes: build `agentbu/web-kit/` with only `tokens.css` and `logo.svg`, the Vite alias `@agentbu/kit` and the
+   equality test. Team A reviews it. (Tasks 3.10 and 11.3.)
+3. **Question 3.** `?b=<business id>` of a declared-public business. No slug.
+4. **Questions 4 and 5.** The recommendations: 8 customer turns, 500 characters per turn, 16 turns and 6,000 characters in all, a
+   16 KiB body, and the tap-only scripted demo that ends with the preview of the owner's card.
+5. **Question 6.** Yes, **Demo Home Repairs only**. Add fictional `public_info` (services, hours, service area) to its
+   `profile.json`. ContaBu is not public for SupportBu. (Task 3.6.)
+6. **Questions 7, 8 and 9.** Yes: build the three small base additions in this spec, each with its test, and use them from SupportBu:
+   the delimiter helper (3.7), `"conversation": False` in `DEFAULT_REASONING_BY_PURPOSE` (3.8), an optional `max_tokens` in
+   `NebiusClient.complete` (3.9).
+7. **Question 10.** The app's own purge loop with the 24-hour demo rule now. The retention of a real business **stays open**.
+8. **Question 11.** Team A owns it (they have been told): the `/api/**` rewrite, the page build step, the static check. Nothing in
+   `firebase.json` or `deploy/` is touched here; the handover note lists it.
+9. **Question 12.** The owner moves `apps/supportbu/README.md` to `.local/` before creating `APP.md`.
+10. **Question 13.** Yes: fix the one word `resolve_mode` in `.kiro/steering/new-app.md`. (Task 3.1.)
