@@ -1,6 +1,6 @@
 # lean-base: baseline (task 1)
 
-Taken on 19 Nov 2026, branch `esqueleto`, commit `4e29b1e`, Windows, before any existing file, test or behaviour was changed. The only
+Taken on 18 Nov 2026, branch `esqueleto`, commit `4e29b1e`, Windows, before any existing file, test or behaviour was changed. The only
 files that existed in the working tree besides the commit were the spec (`.kiro/specs/lean-base/`) and, added during the run and **not
 read by any existing test**, the new `agentbu/tools/` package, two new checks, a defaulted field in `CheckContext`, one purpose in
 `DEFAULT_REASONING_BY_PURPOSE`, one fake, `agentbu.PUBLIC_MODULES` and the new-app templates and scripts. Every later count is compared

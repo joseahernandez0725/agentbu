@@ -434,7 +434,7 @@ Date: 2026-11-17 and 2026-11-18. Branch `diseno`.
 - **Results.** Web 306 passed (224 before), typecheck clean; K9 for the app 2 passed; private-capture typecheck clean, tests 413 of 415 (`h6` timing failures that also fail on the committed files; reported to Team A). Nothing is committed.
 
 
-## lean-base, tasks 1 to 8 (19 Nov 2026, branch `esqueleto`)
+## lean-base, tasks 1 to 8 (18 Nov 2026, branch `esqueleto`)
 
 Built in the brief's order: baseline, the tools SupportBu needs, the new-app hook, the startup site. Stopped at Checkpoint 1.
 
