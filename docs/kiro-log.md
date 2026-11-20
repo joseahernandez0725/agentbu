@@ -486,3 +486,38 @@ Compared with `docs/lean-base-baseline.md` (base 206, ContentBu 784): the base h
 lean-base work after that baseline (the tools' tests were written after it; I did not trace each added test). Web and private
 capture are unchanged.
 
+### The hook's skeleton, first run (task 1.3 to 1.5; paused by the owner on 18 Nov 2026 before checkpoint 1)
+
+Placeholder `apps/supportbu/README.md` moved to `.local/` by the owner first (the recipe never overwrites).
+
+| Attempt | Time (computer's clock) | What | Source |
+|---|---|---|---|
+| 1 | 22:05:24 | `APP.md` created **empty** in the IDE | file system, creation time |
+| 1b | 22:07:50 | the text saved into it (a modification, not a creation) | file system, write time |
+| 2 | 22:17:56.3 | `APP.md` deleted and pasted again **with its content** (copy of `.local/supportbu-draft/APP.md`) | file system, creation time |
+| | 22:22:13 | still no file from the hook, 4 min 17 s after attempt 2 (the owner also saw none at 22:21) | read by Kiro and the owner |
+
+**The hook did not build the skeleton in any attempt.** Not investigated why (the hook file `.kiro/hooks/new-app.json` was not changed).
+No message from the hook's agent was reported. So the skeleton was built **by hand** with the recipe's own script, as the plan
+allows (Requirement 1.6):
+
+| Step | Time | Duration | Source |
+|---|---|---|---|
+| `new_app.py supportbu` wrote 9 files | 22:22:13.25 to 22:22:13.49 | **0.23 s** | `Measure-Command` |
+| `verify_app.py supportbu`: shape PASS, the app's 3 tests PASS, base guard `test_agnostic_base.py` 7 PASS | 22:22:30.7 to 22:22:40.1 | **9.29 s** | `Measure-Command` |
+
+So the skeleton itself costs **about 9.5 s** when the recipe's scripts run (the same order as the 9.7 s of the lean-base throwaway). The
+4 minutes between `APP.md` and the skeleton is waiting for a hook that never ran, not skeleton time. **The hook agent's own time is
+not measured**: it did not run. `test_all_apps_shape.py` does not exist yet (lean-base task 17), so `verify_app.py` ran only the one
+base guard.
+
+Files written (all under `apps/supportbu/` except one): `README.md`, `backend/pyproject.toml`, `backend/supportbu/{__init__,plugin}.py`,
+`backend/supportbu/api/{__init__,health}.py`, `backend/supportbu/migrations/versions/.gitkeep`, `backend/tests/test_app_shape.py`, and
+`.kiro/steering/supportbu.md`. The README and the steering note hold the first paragraph and the tools of `APP.md`; no `TODO(owner)`
+is left. `git status` shows nothing outside these and `APP.md` (the README shows as modified because the placeholder was committed).
+Nothing under `agentbu/`, `apps/contentbu/`, `deploy/` or `alembic.ini` changed.
+
+**Still open for the next session:** (1) the owner's side of why the hook did not fire (the IDE may fire it only for a file made by
+its own "new file" action, or hooks may be off; to be checked in the IDE's hooks panel), (2) the "app's own work" timing table (it
+starts after Checkpoint 1), (3) Checkpoint 1 itself. Nothing is committed.
+
