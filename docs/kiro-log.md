@@ -890,3 +890,44 @@ running; nothing committed.
 **Still open after this:** nothing for the owner from this spec. `tasks.md` still records Question 10 as "stays open" in "Answers from
 the owner"; this section supersedes it.
 
+
+### lean-base, task 18: a brand per demo business from its logo (20 Nov 2026)
+
+**Built.** `.kiro/scripts/brand_from_logo.mjs` (draws the logo in the browser Playwright finds, Edge here; takes the main colours; writes
+`brand.json`), its pure part `brand_core.mjs`, the allowlist `demo_businesses.json`, and the hook `.kiro/hooks/new-brand.json`
+(`PostFileCreate`, matcher for `\` and `/` paths). The logo of Demo Home Repairs is an invented SVG drawn by hand (a house outline with a
+door, one blue, on a cream badge); no AI-generated image. The contrast function is the one `theme.test.ts` uses (imported from
+`src/theme/contrast.ts`, not copied). The owner chose the **build-time option**: `VITE_DEMO_BRANDS`, a JSON map from a demo business id
+to its folder name. No revision `0009`, no `AppSetupOut` field, the OpenAPI snapshot is untouched.
+
+**The hook, proved (the computer's clock).** Kiro created the logo with its file tool; the hook's instruction reached the conversation.
+
+| Event | Time | Source |
+|---|---|---|
+| `logo.svg` created | 02:01:59.54 | file system, creation time |
+| The agent starts the script (reading the instruction, one command) | 02:02:06.19 (6.7 s later) | the script's own log line |
+| Script finished, `brand.json` written | 02:02:08.26 (script 2.1 s) | `Measure-Command`, file time |
+
+**From the logo to a `brand.json`: 8.7 s.** That first result was wrong: the script chose `#5e8ab9`, a 4 % colour made by the blending
+of the blue with the cream at the edges of the drawing, not a colour of the logo. The cause was the 1 % minimum share for a main
+colour. It was raised to 5 % (`MIN_SHARE` in `brand_core.mjs`) and the script was run again (02:02:26 to 02:02:28, 2.1 s): one main
+colour, `#1f5fa8`, which fails the 4.5:1 rule on `--bg`, so the accent is `#3984da`, the same hue with the **lightness raised**
+(`"adjusted": true, "original": "#1f5fa8"`). The 8.7 s is the hook's time; the fix in between is my work, not the hook's.
+
+Two more times the hook fired by accident: my rehearsal logos in `.local/zz-brand/` (git-ignored, deleted afterwards) matched the
+matcher, which shows it fires on a real Windows path. The rehearsal with a business that is not on the allowlist printed STOP and wrote
+nothing, and so did a path that is not in a `brand/` folder.
+
+**In the PWA** (`src/theme/brand.ts`, `App.tsx`): the accent is, in order, the business's brand, the industry's `theme.json`, the
+default green. The brand sets `--accent` on `.app` only (`data-accent="brand"`); `--on-accent` and the meaning colours are untouched.
+
+**Screenshots** (Idea Board at 390 px, a public demo business of `research_check.py` on the test database, backend on 8101, Vite on
+5192, both stopped afterwards and the seed cleaned): `.local/screenshots-lean-base/idea-board-390-with-brand.png` (accent `#3984da`, read
+from the page) and `idea-board-390-without-brand.png` (the industry's orange, `#F08A3C`).
+
+**Tests added:** web `brandScript.test.ts` (path, allowlist, colour extraction, accent choice, a property that the accent always reaches
+4.5:1, and every `brand.json` of the repository against the contrast table) and `brand.test.tsx` (the order, the map, `Object.prototype`
+names); base `test_brand_folders.py` (a non-demo `brand/` folder tracked or present fails; the hook's matcher). Honest limit: the pixel
+reading in the browser is not in a test; it was run by hand on the rehearsal and the real logo.
+
+**Task 19 is cut** by the owner: the kit already exists (SupportBu's task 5) and SupportBu uses it. Nothing is committed.

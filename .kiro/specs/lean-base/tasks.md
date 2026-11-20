@@ -263,19 +263,30 @@ Working rules for every task:
       (tested on a temporary folder). `PUBLIC_MODULES` did not change.
     - _Requirements: 12.2, 12.3, 12.4_
 
-- [ ] 18. A brand per business from its logo (priority e; **cut first if time runs short**)
-  - [ ]* 18.1 The script and the hook
+- [x] 18. A brand per business from its logo (priority e; **cut first if time runs short**)
+  - [x]* 18.1 The script and the hook
     - `.kiro/scripts/brand_from_logo.mjs` (Chromium found by Playwright, contrast function shared with `theme.test.ts`) and
       `.kiro/hooks/new-brand.json`. A hand-made invented logo for each demo business (no AI-generated image). The script refuses a
       non-demo business; a test fails when such a `brand/` folder is tracked.
+    - Done. The pure logic is in `.kiro/scripts/brand_core.mjs` (tested from the web suite); the allowlist is
+      `.kiro/scripts/demo_businesses.json`; the logo and `brand.json` of Demo Home Repairs are in its `brand/` folder; the base test
+      `test_brand_folders.py` fails when a non-demo `brand/` folder exists or is tracked and checks the hook's matcher on Windows and
+      Linux paths. The hook was proved once (see `docs/kiro-log.md`).
     - _Requirements: 13.1, 13.3, 13.4_
-  - [ ]* 18.2 How the PWA learns it
-    - After the owner answers Question 19: revision `0009` (additive), the seed writes it, `AppSetupOut` gets the optional field, the
-      PWA applies brand, then `theme.json`, then green. The OpenAPI snapshot is updated deliberately, in the same commit.
+  - [x]* 18.2 How the PWA learns it
+    - **Changed by the owner:** the build-time option, not the database. No revision `0009`, no change to `AppSetupOut` or the OpenAPI
+      snapshot. `VITE_DEMO_BRANDS` (a JSON map from a demo business id to its folder name) is read when the PWA is built; the PWA applies
+      the brand, then the industry's `theme.json`, then the default green (`src/theme/brand.ts`, `App.tsx`). Question 19 is answered by
+      this choice.
+    - Done. Screenshots of the Idea Board at 390 px with and without the brand: `.local/screenshots-lean-base/`.
     - _Requirements: 13.2_
 
-- [ ] 19. The shared visual kit (priority e)
-  - [ ]* 19.1 `agentbu/web-kit/`
+- [~] 19. The shared visual kit (priority e) — **CUT, by the owner**
+  - Reason: the kit already exists. Task 5 (SupportBu's work) created `agentbu/web-kit/` (tokens, logo, a test that keeps it equal to the
+    skeleton theme's tokens) and SupportBu's page uses it. What 19.1 still asked for (the alias in ContentBu's PWA, moving the states, the
+    startup site's inline tokens test) is not needed by any app today. Nothing in Requirements 1 to 13 depends on it; Requirement 14 stays
+    partly met by the kit that exists.
+  - [ ]* 19.1 `agentbu/web-kit/` (not done)
     - Move the tokens, the logo and the states there; alias `@agentbu/kit` in the PWA's `vite.config.ts` and `tsconfig.json`
       (`server.fs.allow` gets the folder); the PWA's web suite passes unchanged; a screenshot of the Idea Board at 390 px matches; the
       startup site's inline tokens are tested equal to `tokens.css`.

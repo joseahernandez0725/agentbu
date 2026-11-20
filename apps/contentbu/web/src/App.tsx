@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation } from "react-router";
 import { useAppSetup } from "./AppSetup";
 import { useBusinesses } from "./BusinessProvider";
@@ -10,6 +11,7 @@ import { Settings } from "./screens/Settings";
 import { PostView } from "./screens/PostView";
 import { SubmitCapture } from "./screens/SubmitCapture";
 import { accentFor, THEMES } from "./theme/accent";
+import { BRAND_IDS, BRANDS, brandFor, type BusinessBrand } from "./theme/brand";
 
 /** `/` opens the first capture screen the industry offers: text stays here, photo redirects to its screen. */
 function CaptureHome() {
@@ -17,14 +19,28 @@ function CaptureHome() {
   return inputs[0] === "photo" ? <Navigate to="/capture/photo" replace /> : <SubmitCapture />;
 }
 
-/** Mobile-first shell with the screens: capture (photo and/or text), Idea Board, Post View, Settings. */
-export function App() {
+/**
+ * Mobile-first shell with the screens: capture (photo and/or text), Idea Board, Post View, Settings. The accent comes, in order,
+ * from the business's brand (a build-time map by business id), the industry's theme, then the default green.
+ */
+export function App({
+  brands = BRANDS,
+  brandIds = BRAND_IDS,
+}: {
+  brands?: Record<string, BusinessBrand>;
+  brandIds?: Record<string, string>;
+} = {}) {
   const { capture_inputs: inputs, industry } = useAppSetup();
   const { pathname } = useLocation();
   const t = useT();
-  const { viewOnly } = useBusinesses();
+  const { viewOnly, currentId } = useBusinesses();
+  const brand = brandFor(currentId, brandIds, brands);
   return (
-    <div className="app" data-accent={accentFor(industry, THEMES)}>
+    <div
+      className="app"
+      data-accent={brand ? "brand" : accentFor(industry, THEMES)}
+      style={brand ? ({ "--accent": brand.accent } as CSSProperties) : undefined}
+    >
       <header className="app-header">
         <Brand />
         <BusinessSwitcher />

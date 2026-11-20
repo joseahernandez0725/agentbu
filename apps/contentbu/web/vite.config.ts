@@ -20,11 +20,14 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), productionFirebaseConfig()],
     // The dev server (and vitest, which uses it) may read this folder, the linked private-capture module (and its configuration
-    // file), the industries' theme files (the accent) and the public static sites (read by src/sites.test.ts), and nothing else.
+    // file), the industries' theme files (the accent), the shared industries' brand folders (the demo brands), the brand script's pure
+    // module (read by src/brandScript.test.ts) and the public static sites (read by src/sites.test.ts), and nothing else.
     server: {
       port: 5174,
       strictPort: true,
-      fs: { allow: [".", "../private-capture", "../industries", "../../../deploy/sites"] },
+      fs: {
+        allow: [".", "../private-capture", "../industries", "../../../deploy/sites", "../../../agentbu/industries", "../../../.kiro/scripts"],
+      },
       proxy: { "/api": proxyTarget },
     },
     test: {

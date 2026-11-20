@@ -31,6 +31,20 @@ The logo is hand-drawn in `public/icons/logo.svg`. After editing it, run `node s
 (192, 512 and a separate maskable 512) and the copies in `deploy/sites/`; the script renders with Playwright's Chromium, or with the Edge or
 Chrome already on the computer.
 
+## A brand per demo business (lean-base spec, Requirement 13)
+A demo business may have a logo and a brand: `agentbu/industries/<industry>/businesses/<business>/brand/logo.svg` (or `.png`) and the
+`brand.json` that the new-brand hook writes next to it (`node .kiro/scripts/brand_from_logo.mjs <logo>`; it draws the logo in the
+browser Playwright finds, takes the main colours and chooses an accent that reaches 4.5:1 on `--bg` and `--surface`, raising the
+lightness when the logo's own colour fails, and saying so). Only the invented demo businesses listed in
+`.kiro/scripts/demo_businesses.json` may have such a folder; a real business's logo stays in `apps/contentbu/backend/.local/`.
+
+The PWA learns which brand a business has from a **build-time map**, not from the database: set `VITE_DEMO_BRANDS` when building or
+serving, a JSON object from a demo business's id to its folder name, for example `VITE_DEMO_BRANDS='{"<business id>":"<business folder>"}'`.
+A business that is not in the map has no brand; an unset or invalid variable means no brand at all. The accent is then, in order:
+the business's brand (`src/theme/brand.ts`, applied as `--accent` on `.app`, `data-accent="brand"`), the industry's `theme.json`, the
+default green. The brand changes `--accent` only; the meaning colours (green passed, amber warning, red failed) and `--on-accent` are not
+touched. The logo image itself is not shown in the app: only its accent is used.
+
 ## Commands
 
 ```

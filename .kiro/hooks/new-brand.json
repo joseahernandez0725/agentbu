@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "New brand from a demo logo",
+      "trigger": "PostFileCreate",
+      "description": "When a logo (logo.svg or logo.png) is created in agentbu/industries/<industry>/businesses/<business>/brand/, take its colours, choose an accent that passes the theme's contrast rules and write brand.json next to it. Demo businesses only.",
+      "matcher": "(^|[\\\\/])agentbu[\\\\/]industries[\\\\/][^\\\\/]+[\\\\/]businesses[\\\\/][^\\\\/]+[\\\\/]brand[\\\\/]logo\\.(svg|png)$",
+      "action": {
+        "type": "agent",
+        "prompt": "The owner just created a logo in agentbu/industries/<industry>/businesses/<business>/brand/ (the file that triggered this hook). Build that business's brand.json now.\n\n1. Run, from the repository root: 'node .kiro/scripts/brand_from_logo.mjs <path of the logo>'. It draws the logo in the browser Playwright finds, takes the main colours, chooses an accent that passes the contrast rules of the skeleton theme and writes brand.json next to the logo. Never write or edit brand.json by hand.\n2. If it prints STOP, change nothing, report the message and stop. It refuses a business that is not in .kiro/scripts/demo_businesses.json: a real business's logo is a trademark and never goes in the repository. Do not add a business to that list and do not move the logo to get around it.\n3. Report the colours, the accent, and in plain words whether the accent is a colour of the logo or whether its lightness had to be raised (the script prints ADJUSTED and the original). Do not change anything else: not the app, not the theme, not the tests."
+      }
+    }
+  ]
+}

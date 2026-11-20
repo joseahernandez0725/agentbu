@@ -24,6 +24,7 @@
 /* The accent follows the industry's theme (data-accent on .app); "none" is the shell shown before the business's setup arrives. */
 .app[data-accent="orange"] { --accent: var(--orange); }
 .app[data-accent="none"] { --accent: var(--text); }
+/* data-accent="brand": a demo business's brand sets --accent inline on .app (src/theme/brand.ts); --on-accent stays --bg. */
 @media (min-width: 600px) { :root { --pad: 1.25rem; } }
 
 * { box-sizing: border-box; }

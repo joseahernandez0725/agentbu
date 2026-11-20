@@ -1,0 +1,4 @@
+{
+  "note": "The businesses whose logo may live in the repository: invented demo businesses only. brand_from_logo.mjs refuses any other folder, and a base test fails when a brand/ folder of any other business exists. A real business's logo stays in apps/contentbu/backend/.local/ (git-ignored).",
+  "businesses": ["demo-home-repairs"]
+}

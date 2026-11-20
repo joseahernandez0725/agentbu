@@ -83,6 +83,15 @@ naming the limit and the apps (never the value).
 `CORS_ALLOWED_ORIGINS` applies to every route, including the owner's. A public page on its own origin (a later app) needs that origin in
 the list, which then also applies to the owner routes. Public routes ignore `Authorization` either way.
 
+## 5b. The demo brand: one build variable (task 18)
+
+The PWA reads an optional **build-time** variable, `VITE_DEMO_BRANDS`: a JSON object from a demo business's id to its folder name (see
+`apps/contentbu/web/README.md`). Without it nothing changes. There is no database column and no API field for the brand, so no
+revision and no change to `AppSetupOut` or the OpenAPI snapshot. If the public demo should show the demo business's brand, set the
+variable where the web bundle is built, with the real id of the deployed demo business. `deploy/build_static.sh` already blanks
+`VITE_BUSINESS_ID` so a local `.env` cannot reach the production bundle; the same care applies to `VITE_DEMO_BRANDS`. `deploy/` was not
+edited by this task. Ids are not secrets (the demo list is public), but never put a real business's id in the map.
+
 ## 6. The startup site
 
 `deploy/sites/agentbu/index.html` and `es/index.html` were edited (the skeleton wording and the "Build your agent on AgentBu" section;
