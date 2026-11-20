@@ -1,5 +1,5 @@
 {
- "openapi_paths_hash": "63890da06e897c127765602468b76cdc3c3ff951257171ce8fd339e67fcaba45",
+ "openapi_paths_hash": "30f330a1b003966d7c701b8e794bf09de7674e806cfa14d3a564b6d9cb851585",
  "packs": {
   "construction": {
    "adv": [
@@ -283,6 +283,10 @@
   [
    "get",
    "/api/businesses/{business_id}/profile"
+  ],
+  [
+   "get",
+   "/api/contentbu/health"
   ],
   [
    "get",

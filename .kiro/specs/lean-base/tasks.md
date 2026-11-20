@@ -246,15 +246,21 @@ Working rules for every task:
     - `git status`: only the paths of the move.
     - _Requirements: 9.2, 9.7, 11.1, 11.2, 11.3, 11.4, 15.6_
 
-- [ ] 17. ContentBu in the hook's shape, and the all-apps test (priority d)
-  - [ ] 17.1 The shape
+- [x] 17. ContentBu in the hook's shape, and the all-apps test (priority d)
+  - [x] 17.1 The shape
     - ContentBu gets `migrations/versions/.gitkeep`, `GET /api/contentbu/health` (Question 17; the route snapshot is updated in the same
       commit, reviewed), `tests/test_app_shape.py`, a README section and `.kiro/steering/contentbu.md`.
+    - Done. The README section and the steering note say plainly that ContentBu came first and the skeleton was extracted from it.
+      The checker found two more things, both fixed: `postcheck.py` imported `agentbu.checks.non_empty_text` (not public), so
+      `agentbu.checks` now exports `NonEmptyTextCheck` and ContentBu imports it from there; and `tests/test_deploy_config.py` named the
+      other app, so it now reads the app names from `apps/`.
     - _Requirements: 12.1_
-  - [ ] 17.2 The all-apps test
+  - [x] 17.2 The all-apps test
     - `agentbu/backend/tests/test_all_apps_shape.py` reads `apps/*` and runs the checker on each folder with a `backend/`; the SupportBu
       placeholder is reported as not built. The public-tools-only scan passes for ContentBu (`PUBLIC_MODULES` lists what it uses;
       `agentbu.models` stays public).
+    - Done. SupportBu is no longer a placeholder, so both apps are checked; a folder without a `backend/` is reported as not built
+      (tested on a temporary folder). `PUBLIC_MODULES` did not change.
     - _Requirements: 12.2, 12.3, 12.4_
 
 - [ ] 18. A brand per business from its logo (priority e; **cut first if time runs short**)
@@ -345,6 +351,11 @@ Given on 19 Nov 2026 after reviewing the spec.
   one of its captures. The base's helper deletes only the business (the base cannot create posts any more); ContentBu's fixtures keep
   deleting posts first. Proved by `apps/contentbu/backend/tests/test_business_delete_cascade.py`, written in the handover note.
 - **Counts against the Inventory baseline, by failure name:** see `docs/lean-base-inventory.md`, section 11.
+
+### After Checkpoint 3
+
+- **Checkpoint 3 approved** by the owner. The move (tasks 11 to 16) is committed. Task 17 is next; the plan stops for review after
+  task 17, and task 18 is not started.
 
 ## Notes for review
 

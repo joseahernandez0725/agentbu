@@ -42,6 +42,24 @@ cd ../private-capture && npx vitest --run
 
 Both Python suites use the same test database: run them one after the other.
 
+## Built before the shape, brought into it
+
+ContentBu came first. The base was extracted from it, and then the new-app hook's skeleton was extracted from it, so ContentBu was
+not built by the hook. Task 17 of the lean-base spec brought it into the shape the hook produces for every app, and a test now
+proves it for every folder under `apps/`.
+
+What it has in common with every app the hook builds:
+
+- `backend/contentbu/plugin.py`, the target of the entry point `agentbu.apps`
+- `backend/contentbu/api/health.py`: `GET /api/contentbu/health` answers `{"app": "contentbu", "ok": true}` with no database and no token
+- `backend/contentbu/migrations/versions/`: the app's own Alembic branch. It starts empty. The six tables the app owns were created by
+  revisions `0001` to `0008` of the base's chain, before the app had a branch; those revisions are not rewritten
+- `backend/tests/test_app_shape.py`, and the note `.kiro/steering/contentbu.md`
+- imports from the base only the modules listed in `agentbu.PUBLIC_MODULES`, and names no other app
+
+Where it differs, on purpose: it has no `APP.md` (the README above describes it), and it has a web app, a private-capture folder and
+industry packs that the skeleton does not create.
+
 ## Names that stay
 
 The `cbt_` token prefix, the browser storage keys `contentbu.*`, the MCP server name "ContentBu", the database names, the

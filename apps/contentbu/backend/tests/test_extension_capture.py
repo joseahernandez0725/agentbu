@@ -185,7 +185,10 @@ def test_every_token_scoped_route_of_the_app_is_in_the_registry():
         (method.upper(), path)
         for path, item in paths.items()
         # Routes outside ``/api/businesses/{id}``: the token alone decides the business (the open demo list is not one).
-        if path.startswith("/api/") and not path.startswith("/api/businesses/") and path != "/api/demo-businesses"
+        # The health route (the shape every app has) needs no token and touches no business.
+        if path.startswith("/api/")
+        and not path.startswith("/api/businesses/")
+        and path not in ("/api/demo-businesses", "/api/contentbu/health")
         for method in item
     }
     assert served == {(s.method, s.path) for s in TOKEN_SCOPED}

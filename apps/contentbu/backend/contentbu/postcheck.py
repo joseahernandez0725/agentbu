@@ -6,8 +6,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Protocol, runtime_checkable
 
-from agentbu.checks import DeterministicReport, RuleChecker
-from agentbu.checks.non_empty_text import NonEmptyTextCheck
+from agentbu.checks import DeterministicReport, NonEmptyTextCheck, RuleChecker
 from agentbu.schemas import RetainedClaim
 from agentbu.style.capabilities import pack_first_person_words, pack_required_lines
 from agentbu.style.types import CheckContext, DeterministicCheck, Network, RuleDataError

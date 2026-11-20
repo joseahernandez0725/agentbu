@@ -431,10 +431,15 @@ import fnmatch  # noqa: E402
 check_static = load_deploy_module("check_static")
 FIREBASE = json.loads((REPO / "firebase.json").read_text("utf-8"))
 SITES_BY_ID = {entry["site"]: entry for entry in FIREBASE["hosting"]}
+APP_NAMES = {p.name for p in (REPO / "apps").iterdir() if p.is_dir() and not p.name.startswith(".")}
+OTHER_SITES = sorted(set(SITES_BY_ID) - {"contentbu"})  # the startup page and the other app
 
 
 def test_d5_there_are_three_sites_with_the_ids_the_owner_chose_and_distinct_folders():
-    assert set(SITES_BY_ID) == {"agentbu", "contentbu", "supportbu"}
+    # One site for the base's startup page and one per app folder (the app names are read from apps/, not written here:
+    # an app's backend names no other app).
+    assert set(SITES_BY_ID) == {"agentbu"} | APP_NAMES
+    assert len(APP_NAMES) == 2
     assert len({entry["public"] for entry in FIREBASE["hosting"]}) == 3
     for site, entry in SITES_BY_ID.items():
         assert entry["public"] == f"deploy/public/{site}"
@@ -455,7 +460,8 @@ def test_d5_the_contentbu_site_forwards_api_and_mcp_to_the_service_and_falls_bac
 
 
 def test_d5_only_the_contentbu_site_reaches_the_backend():
-    for site in ("agentbu", "supportbu"):
+    assert len(OTHER_SITES) == 2
+    for site in OTHER_SITES:
         assert "rewrites" not in SITES_BY_ID[site]
 
 
@@ -484,7 +490,7 @@ def test_d5_the_build_script_makes_the_three_folders_and_runs_the_check():
         assert f"$OUT/{site}" in script
     assert 'VITE_BUSINESS_ID=""' in script  # a local .env must not reach the production bundle
     assert script.rstrip().endswith('check_static.py" "$OUT"')  # the last step
-    for site in ("agentbu", "supportbu"):
+    for site in OTHER_SITES:
         assert (DEPLOY / "sites" / site / "index.html").is_file()
 
 

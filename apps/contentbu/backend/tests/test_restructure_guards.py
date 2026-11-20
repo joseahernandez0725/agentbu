@@ -39,6 +39,7 @@ def _openapi_paths():
 
 
 def test_the_route_table_is_the_one_before_the_move():
+    # One route was added on purpose, reviewed, by lean-base task 17: GET /api/contentbu/health (the shape every app has).
     paths = _openapi_paths()
     routes = sorted([m, p] for p, v in paths.items() for m in v)
     assert routes == BASELINE["routes"]

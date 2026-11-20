@@ -19,6 +19,7 @@ from agentbu.api.app import json_error
 from agentbu.api.uploads import TOO_LARGE_BODY
 from agentbu.plugin import AppContext
 from contentbu.api.deps import ComponentFactory, nebius_component_factory
+from contentbu.api.health import router as health_router
 from contentbu.api.routes import PhotoTooLargeError, devices_router, extension_router, router
 from contentbu.config import get_contentbu_settings
 from contentbu.limits import ContentBuLimits
@@ -81,6 +82,7 @@ class ContentBuPlugin:
             transport_security=mcp_transport_security(getattr(limits, "mcp_allowed_hosts", ())),
         )
         app.state.contentbu_mcp_server = mcp_server
+        app.include_router(health_router)
         app.include_router(router)
         app.include_router(extension_router)
         app.include_router(devices_router)
