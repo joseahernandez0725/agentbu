@@ -1,0 +1,61 @@
+/* SupportBu's page rules. The colours are only the kit's tokens (agentbu/web-kit/tokens.css, imported first); no colour is
+   written here, a test checks it. Phone first: one column, then a wider card from 600 px. */
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5; }
+h1, h2 { font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.25; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.page { max-width: 44rem; margin: 0 auto; padding: 0 var(--pad) 2rem; min-height: 100vh; display: flex; flex-direction: column; }
+.top { display: flex; align-items: center; gap: 0.75rem; padding: 0.9rem 0; }
+.brand { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 700; min-height: 44px; }
+.brand img { width: 1.5rem; height: auto; }
+.top .spacer { flex: 1; }
+h1 { font-size: 1.5rem; margin: 0.25rem 0 0.25rem; overflow-wrap: anywhere; }
+.muted { color: var(--muted); }
+.small { font-size: 0.9rem; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--pad); margin: 0.75rem 0; }
+.banner { border: 1px solid var(--warn); color: var(--text); border-radius: var(--radius); padding: 0.6rem 0.8rem; margin: 0.5rem 0; }
+.problem { border: 1px solid var(--danger); border-radius: var(--radius); padding: 0.6rem 0.8rem; margin: 0.5rem 0; }
+details.notice summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+
+.facts dt { font-weight: 700; margin-top: 0.4rem; }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+
+.log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.bubble { max-width: 88%; padding: 0.6rem 0.8rem; border-radius: var(--radius); white-space: pre-wrap; overflow-wrap: anywhere; }
+.bubble.assistant { background: var(--surface); border: 1px solid var(--line); align-self: flex-start; }
+.bubble.customer { border: 1px solid var(--edge); align-self: flex-end; }
+.who { display: block; font-size: 0.75rem; color: var(--muted); }
+
+.options { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+button, .button {
+  font: inherit; min-height: 44px; padding: 0.5rem 0.9rem; border-radius: var(--radius); cursor: pointer;
+  background: transparent; color: var(--text); border: 1px solid var(--edge);
+}
+button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
+button:disabled { cursor: not-allowed; opacity: 0.6; }
+.composer { display: flex; gap: 0.5rem; margin-top: 0.75rem; align-items: flex-end; }
+textarea, input[type="text"], input[type="password"] {
+  font: inherit; width: 100%; min-height: 44px; padding: 0.55rem 0.7rem; border-radius: var(--radius);
+  background: var(--bg); color: var(--text); border: 1px solid var(--edge);
+}
+textarea { resize: vertical; min-height: 3.2rem; }
+label { display: block; font-weight: 700; margin-bottom: 0.25rem; }
+.row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+
+.spine { display: flex; gap: 0.35rem; justify-content: center; padding: 1.5rem 0; }
+.spine span { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--accent); animation: pulse var(--pulse) ease-in-out infinite; }
+.spine span:nth-child(2) { animation-delay: 0.2s; }
+.spine span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes pulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .spine span { animation: none; opacity: 0.7; } }
+
+.requests { list-style: none; margin: 0; padding: 0; }
+.requests li { border-bottom: 1px solid var(--line); }
+.requests button { width: 100%; text-align: left; border: none; border-radius: 0; padding: 0.75rem 0; display: block; }
+.tag { display: inline-block; font-size: 0.75rem; padding: 0 0.5rem; border: 1px solid var(--edge); border-radius: 1rem; color: var(--muted); }
+
+@media (min-width: 600px) { h1 { font-size: 1.9rem; } }

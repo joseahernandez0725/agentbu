@@ -16,6 +16,7 @@ Nothing here logs, stores or raises with customer text.
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -110,6 +111,18 @@ def cites_public(facts_used: Sequence[str], public_values: Sequence[str]) -> boo
     return False
 
 
+_COST_QUESTION = re.compile(
+    r"\bhow much\b|\bcosts?\b|\bcosting\b|\bprices?\b|\bpricing\b|\brates?\b|\bfees?\b|\bcharges?\b|\bquotes?\b|\bestimate\b"
+    r"|\bcuanto\b|\bcuanta\b|\bcuesta\b|\bcuestan\b|\bcostos?\b|\bprecios?\b|\bcobran?\b|\bcobras\b|\btarifas?\b"
+    r"|\bpresupuestos?\b|\bcotizacion(es)?\b|\bcotizar\b"
+)
+
+
+def asks_about_cost(text: str) -> bool:
+    """True when the customer's message asks what something costs, or for a quote (English or Spanish, accents ignored)."""
+    return bool(_COST_QUESTION.search(normalize(text)))
+
+
 def question_for(missing: Sequence[str], language: str, rejected: Sequence[str]) -> str | None:
     if not missing:
         return None
@@ -160,9 +173,15 @@ async def live_turn(
         return result.text, result.refused
 
     next_question = question_for(missing, lang, checked.rejected)
-    if out.intent == "price":
-        reasons.append("intent:price")
+    asks_cost = asks_about_cost(customer_texts[-1])
+    if out.intent == "price" or asks_cost:
+        # A cost question gets the Fixed_Sentence whatever the model called it (code decides, the model only helps).
+        reasons.append("intent:price" if out.intent == "price" else "cost_question")
         reply = fixed_sentence(lang) + (f" {next_question}" if next_question else "")
+    elif found.job and next_question:
+        # A quote is under way: the server asks for the next missing detail, one at a time, in its own words.
+        reasons.append("gathering")
+        reply = next_question
     elif out.intent == "info":
         if cites_public(out.facts_used, public_facts(profile).values()):
             reply, _ = await cleared(out.reply)
@@ -197,6 +216,7 @@ __all__ = [
     "Outcome",
     "PURPOSE",
     "Turn",
+    "asks_about_cost",
     "build_messages",
     "cites_public",
     "decide",

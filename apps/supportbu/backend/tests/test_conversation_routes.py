@@ -59,8 +59,8 @@ async def test_a_conversation_goes_on_until_the_fields_are_complete(session_fact
         async with http(make_app(session_factory, [bid], client=FakeNebiusClient(steps))) as c:
             one = (await c.post(conversation_url(bid), json={"turns": customer("Fix a door")}, headers=LIVE)).json()
             two = (await c.post(conversation_url(bid), json={"turns": customer("Fix a door", "Sunnyvale")}, headers=LIVE)).json()
-        assert (one["reply"], one["done"], one["turns_left"]) == ("Where is it?", False, 7)
-        assert (two["reply"], two["turns_left"]) == ("When?", 6)
+        assert (one["reply"], one["done"], one["turns_left"]) == (strings.text("en", "ask_area"), False, 7)
+        assert (two["reply"], two["turns_left"]) == (strings.text("en", "ask_when"), 6)
         assert await handoffs(session_factory, bid) == []
 
 

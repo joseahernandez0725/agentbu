@@ -273,7 +273,7 @@ Working rules for every task:
       Nebius log row is written, and no log record holds the text. With a valid code the same request is live.
     - _Requirements: 10.9, 12.5_
 
-- [ ] 9. **CHECKPOINT 2: the conversation works with the fake model** (runs done 19 Nov 2026, see the log; waiting for the owner's review)
+- [x] 9. **CHECKPOINT 2: the conversation works with the fake model** (approved by the owner, 19 Nov 2026)
   - Run the app's suite, then `verify_app.py supportbu`, then the base's guards and the base suite and ContentBu's backend suite, one
     after the other, outputs to `.local/`. Report the counts against task 1.1, `git status` (only `apps/supportbu/`, the steering
     note, `docs/`, the spec, and the two files the owner approved), the properties P1 to P12 with pass or fail, and a short transcript
@@ -282,12 +282,12 @@ Working rules for every task:
   - **Stop for review.** The real model and the page are not touched before the owner says go.
   - _Requirements: 17.1, 17.3_
 
-- [ ] 10. The real model
-  - [ ] 10.1 The default component factory
+- [x] 10. The real model
+  - [x] 10.1 The default component factory
     - The default factory is wired to `NebiusClient(get_settings(), log_sink=repo)` and the real reviewer. The purpose `conversation`
       has its reasoning default from task 3.8. No test calls Nebius.
     - _Requirements: 2.2, 11.8_
-  - [ ] 10.2* A live check, with the owner's yes
+  - [x] 10.2* A live check, with the owner's yes
     - `apps/supportbu/scripts/support_check.py live`: ten calls at most (English and Spanish; a services question, an unknown question,
       a price question, a prompt-injection attempt, a short quote gathering) against the disposable database and the real model, only
       with the owner's explicit yes. It prints counts, the rule names of refusals, the cost estimate and the reply **lengths and
@@ -295,33 +295,33 @@ Working rules for every task:
       fast model is good enough or the text model is needed.
     - _Requirements: 17.4_
 
-- [ ] 11. The page (Requirement 15)
-  - [ ] 11.1 Scaffold (needs the owner's yes for `npm.cmd install`)
+- [x] 11. The page (Requirement 15)
+  - [x] 11.1 Scaffold (needs the owner's yes for `npm.cmd install`)
     - `apps/supportbu/web/` (with the alias `@agentbu/kit`): Vite with two entries (`index.html`, `owner/index.html`), React, TypeScript, vitest, fast-check, with the
       same pinned versions as ContentBu's web and private-capture (the Firebase SDK the same as private-capture's). Port 5192
       (`--strictPort`). A stricter `server.fs.allow` and a test setup like ContentBu's.
     - _Requirements: 15.1_
-  - [ ] 11.2 Strings, language and API client
+  - [x] 11.2 Strings, language and API client
     - The `en` and `es` tables (equal keys), the language choice (browser language, visible switch), the API client on its own
       origin (`/api`; in dev, the Vite proxy to 8101), the error mapping (401, 404, 413, 422, 429 with the wait, 502, 503 and
       `daily_limit_reached`), the judges' code kept in memory only.
     - _Requirements: 15.2, 15.4, 15.6_
-  - [ ] 11.3 Theme (Question 2, approved)
+  - [x] 11.3 Theme (Question 2, approved)
     - Import `tokens.css` and `logo.svg` from `agentbu/web-kit/` (task 3.10) through the alias `@agentbu/kit` (and `server.fs.allow`
       for the folder). No copy. A contrast test for every pair in use (WCAG AA) and a test that the page's logo is the kit's.
     - _Requirements: 15.3_
-  - [ ] 11.4 The customer page
+  - [x] 11.4 The customer page
     - The screens and states of the design: the notice, the conversation, the live text box or the demo option buttons, loading, empty,
       error with the business's contact, rate-limited, not available, demo banner, done, conversation limit; App Check module (the
       production provider, the debug provider on localhost only, no provider in tests); the judges' code field. Customer and assistant
       text rendered as text. Tests (vitest and fast-check): any string renders as text, never as HTML; strings keys equal; each
       state; the headers sent; the dist scan (no debug provider, no `supportbu.token` in the customer bundle).
     - _Requirements: 15.1, 15.2, 15.4, 10.1_
-  - [ ] 11.5 The owner view
+  - [x] 11.5 The owner view
     - `owner/index.html`: token entry (`sessionStorage`, key `supportbu.token`), list with the status filter, a request's details, seen
       and done, states, the retention line. No Firebase, no third-party script (a bundle test). Customer text rendered as text.
     - _Requirements: 15.1, 15.5_
-  - [ ] 11.6* Serve and look
+  - [x] 11.6* Serve and look
     - `scripts/support_check.py seed|serve|cleanup`: seeds a fictional business into the disposable database, serves the real backend
       on **8101** with the fake model and `PUBLIC_APP_CHECK=off` (allowed only on a local database), and cleans up, like ContentBu's
       checks. Start the page on **5192** with `control_pwsh_process`; take screenshots with the installed Edge at 390 and 1280 px in both
@@ -329,8 +329,8 @@ Working rules for every task:
       and 1280 px, then stop only the processes started. Screenshots go to `.local/screenshots-supportbu/` (git-ignored).
     - _Requirements: 15.2_
 
-- [ ] 12. The handover note (Requirement 16.3)
-  - [ ] 12.1 `docs/supportbu-handover.md`
+- [x] 12. The handover note (Requirement 16.3)
+  - [x] 12.1 `docs/supportbu-handover.md`
     - For Team A: the settings (the demo business's id in `PUBLIC_BUSINESS_IDS`; nothing else new); no migration; the `firebase.json`
       rewrite (`/api/**` on the `supportbu` site to the same service); the `build_static.sh` copy of `apps/supportbu/web/dist`; the
       `check_static.py` provider rule for this site; the reCAPTCHA allowed domain; why the placeholder stays; the purge limit and the 24
@@ -338,13 +338,13 @@ Working rules for every task:
       judging window; the owner's decision on a retention for a real business. Nothing under `deploy/` is edited.
     - _Requirements: 16.3_
 
-- [ ] 13. Final checks and write-up
-  - [ ] 13.1 All suites and guards
+- [x] 13. Final checks and write-up
+  - [x] 13.1 All suites and guards
     - The app's suite, `verify_app.py supportbu`, the base's `test_agnostic_base.py` and `test_all_apps_shape.py`, then the four
       existing suites one after the other; compare with task 1.1, explain every difference, compare failures by name. The web suite for
       `apps/supportbu/web` and its typecheck.
     - _Requirements: 17.2, 17.3_
-  - [ ] 13.2 The record
+  - [x] 13.2 The record
     - `docs/kiro-log.md`: the finished timing tables (the skeleton in seconds, the app's own work in hours, each row marked how it
       was measured), what was built, what differed from the plan, the questions as answered, what remains for Team A and for the owner
       (the questions still open, the base additions that were recommended and not built). `git status`: only the allowed paths.

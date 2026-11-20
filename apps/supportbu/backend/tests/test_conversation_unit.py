@@ -19,7 +19,7 @@ from agentbu.tools.normalize import normalize
 from agentbu.tools.prices import find_prices, fixed_sentence
 from app_support import PRIVATE, model_turn, profile_object
 from supportbu import strings
-from supportbu.conversation import MAX_TOKENS, PURPOSE, Turn, build_messages, live_turn
+from supportbu.conversation import MAX_TOKENS, PURPOSE, Turn, asks_about_cost, build_messages, live_turn
 
 BID = uuid4()
 
@@ -86,11 +86,37 @@ async def test_a_price_question_gets_the_fixed_sentence_and_the_next_question(la
     assert not find_prices(outcome.reply)
 
 
-async def test_a_gathering_reply_with_a_price_is_replaced_and_the_server_asks_the_next_step():
+async def test_while_gathering_the_server_asks_the_next_step_in_its_own_words():
     outcome, _ = await run(model_turn("Sure, that is usually $100. Where?", intent="quote", job="Fix the faucet"),
                            [c("I need my faucet fixed")])
-    assert outcome.reply == fixed_sentence("en") + " " + strings.text("en", "ask_area")
+    assert outcome.reply == strings.text("en", "ask_area") and "gathering" in outcome.reasons
     assert outcome.fields.job == "Fix the faucet"
+    # Found in the live run: the model answered with the services instead of asking; the server's question wins.
+    chatty = model_turn("We fix leaks and clean gutters in three cities.", intent="info", facts_used=("Gutter cleaning",),
+                        job="Fix a leaking faucet", area="Sunnyvale")
+    outcome, _ = await run(chatty, [c("I need a leaking faucet fixed in Sunnyvale")])
+    assert outcome.reply == strings.text("en", "ask_when")
+
+
+@pytest.mark.parametrize("language, text", [
+    ("en", "How much would it cost to fix a leaking faucet?"),
+    ("en", "What are your rates?"),
+    ("en", "I'd like a quote"),
+    ("es", "¿Cuánto cobran por arreglar una puerta?"),
+    ("es", "Necesito un presupuesto"),
+    ("es", "¿me pueden dar una cotización?"),
+])
+async def test_a_cost_question_gets_the_fixed_sentence_even_when_the_model_calls_it_info(language, text):
+    # Found in the live run: the model answered a cost question as "info" ("El precio lo fija el dueño").
+    outcome, _ = await run(model_turn("We fix faucets.", intent="info", facts_used=("Gutter cleaning",), language=language),
+                           [c(text)], language=language)
+    assert outcome.reply == fixed_sentence(language) + " " + strings.text(language, "ask_job")
+    assert "cost_question" in outcome.reasons
+
+
+@pytest.mark.parametrize("text", ["Do you clean gutters?", "When are you open?", "¿Trabajan en Sunnyvale?", "Thanks a lot"])
+def test_ordinary_questions_are_not_cost_questions(text):
+    assert not asks_about_cost(text)
 
 
 async def test_a_street_address_is_refused_and_the_customer_asked_for_the_area_only():

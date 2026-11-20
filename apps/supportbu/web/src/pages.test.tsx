@@ -1,0 +1,164 @@
+// The two pages with a fake server: the states, the demo taps, the live conversation, the owner's view, and (fast-check) that any
+// text from the server or the customer is shown as text, never as HTML.
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import fc from "fast-check";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { CustomerApp } from "./customer/App";
+import { OwnerApp, TOKEN_KEY } from "./owner/App";
+
+const ID = "2a8a8c7e-a1b2-450a-a8b6-5ad026cc0f85";
+const INFO = {
+  name: "Demo Business", phone: "(555) 555-0199", website: null, email: null, services: ["Gutter cleaning"], hours: ["Mon to Fri"],
+  areas: ["Sunnyvale"], mode: "demo", languages: ["en", "es"], max_customer_turns: 8, max_turn_chars: 500,
+};
+const reply = (over: Record<string, unknown> = {}) => ({
+  reply: "Hello", language: "en", mode: "demo", done: false, sent: null, turns_left: 8,
+  options: [{ id: "services", label: "What do you do?" }, { id: "price", label: "How much does it cost?" }], preview: null, ...over,
+});
+
+function server(routes: { info?: unknown; infoStatus?: number; replies?: unknown[]; status?: number }) {
+  const replies = [...(routes.replies ?? [reply()])];
+  const calls: { url: string; init: RequestInit }[] = [];
+  const fetcher = vi.fn(async (url: string, init: RequestInit) => {
+    calls.push({ url, init });
+    if (!url.endsWith("/conversation")) return new Response(JSON.stringify(routes.info ?? INFO), { status: routes.infoStatus ?? 200 });
+    const next = replies.length > 1 ? replies.shift() : replies[0];
+    return new Response(JSON.stringify(next), { status: routes.status ?? 200 });
+  });
+  vi.stubGlobal("fetch", fetcher);
+  return calls;
+}
+
+const noToken = async () => null;
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+describe("the customer page", () => {
+  it("shows the public facts and the demo banner, and a tap sends only the choice id", async () => {
+    const calls = server({ replies: [reply(), reply({ reply: "Services: Gutter cleaning" })] });
+    render(<CustomerApp businessId={ID} initialLang="en" tokenSource={noToken} />);
+    expect(await screen.findByRole("heading", { name: "Demo Business" })).toBeInTheDocument();
+    expect(screen.getByRole("note")).toHaveTextContent("Demo");
+    fireEvent.click(screen.getByRole("button", { name: "What do you do?" }));
+    expect(await screen.findByText("Services: Gutter cleaning")).toBeInTheDocument();
+    const last = JSON.parse(String(calls.at(-1)!.init.body));
+    expect(last).toEqual({ language: "en", turns: [], choices: ["services"] });
+    expect(screen.queryByRole("textbox", { name: /message/i })).toBeNull(); // no free text in the demo
+  });
+
+  it("a business that is not public is the not-available page", async () => {
+    server({ infoStatus: 404 });
+    render(<CustomerApp businessId={ID} initialLang="es" tokenSource={noToken} />);
+    expect(await screen.findByText("Esta página no está disponible.")).toBeInTheDocument();
+  });
+
+  it("no business in the link is the not-available page, with no request", () => {
+    const calls = server({});
+    render(<CustomerApp businessId={null} initialLang="en" tokenSource={noToken} />);
+    expect(screen.getByText("This page is not available.")).toBeInTheDocument();
+    expect(calls).toHaveLength(0);
+  });
+
+  it("an outage after the facts loaded shows the business's contact; before, a plain retry", async () => {
+    server({ status: 503 });
+    render(<CustomerApp businessId={ID} initialLang="en" tokenSource={noToken} />);
+    expect(await screen.findByText("You can contact the business directly: (555) 555-0199")).toBeInTheDocument();
+    cleanup();
+    server({ infoStatus: 503 });
+    render(<CustomerApp businessId={ID} initialLang="en" tokenSource={noToken} />);
+    expect(await screen.findByText("Please try again later.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("live mode sends the typed turns, and the code goes in a header only after it was entered", async () => {
+    const calls = server({ info: { ...INFO, mode: "live" }, replies: [reply({ mode: "live", options: [] }), reply({ mode: "live", reply: "What is the job?", turns_left: 7, options: [] })] });
+    render(<CustomerApp businessId={ID} initialLang="en" tokenSource={noToken} />);
+    const box = await screen.findByRole("textbox", { name: "Your message" });
+    expect(calls.every((c) => !("X-Judges-Code" in (c.init.headers as Record<string, string>)))).toBe(true);
+    fireEvent.change(box, { target: { value: "I need a quote" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByText("What is the job?")).toBeInTheDocument();
+    const body = JSON.parse(String(calls.at(-1)!.init.body));
+    expect(body.turns.at(-1)).toEqual({ role: "customer", text: "I need a quote" });
+  });
+
+  it("a rate limit says how long to wait", async () => {
+    server({ info: { ...INFO, mode: "live" }, replies: [reply({ mode: "live", options: [] })] });
+    render(<CustomerApp businessId={ID} initialLang="en" tokenSource={noToken} />);
+    const box = await screen.findByRole("textbox", { name: "Your message" });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 429, headers: { "Retry-After": "120" } })));
+    fireEvent.change(box, { target: { value: "hi" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByText(/wait 2 minute/)).toBeInTheDocument();
+  });
+
+  it("shows the owner's card preview at the end of the demo", async () => {
+    const preview = { summary: "A door, Oak Park, Next week", job: "A door", area: "Oak Park", when: "Next week", name: "Alex", contact: "alex@example.com", language: "en", demo: true };
+    server({ replies: [reply({ options: [{ id: "contact:1", label: "alex at example" }] }), reply({ done: true, sent: false, options: [], preview })] });
+    render(<CustomerApp businessId={ID} initialLang="en" tokenSource={noToken} />);
+    fireEvent.click(await screen.findByRole("button", { name: "alex at example" }));
+    expect(await screen.findByText("What the owner would see")).toBeInTheDocument();
+    expect(screen.getByText("alex@example.com")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start again" })).toBeInTheDocument();
+  });
+
+  it("(property) any reply text is shown as text, never as HTML", async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.oneof(fc.string(), fc.constantFrom('<img src=x onerror="alert(1)">', "<script>alert(1)</script>", "<b>bold</b>")), async (text) => {
+        server({ replies: [reply({ reply: text })] });
+        const { container, unmount } = render(<CustomerApp businessId={ID} initialLang="en" tokenSource={noToken} />);
+        await screen.findByRole("heading", { name: "Demo Business" });
+        const log = container.querySelector(".log")!;
+        expect(log.querySelectorAll("script, b, img").length).toBe(0);
+        expect(log.textContent).toContain(text);
+        unmount();
+        vi.unstubAllGlobals();
+      }),
+      { numRuns: 25 },
+    );
+  });
+});
+
+function memoryStorage(initial: Record<string, string> = {}) {
+  const data = new Map(Object.entries(initial));
+  return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v), removeItem: (k: string) => void data.delete(k), data };
+}
+
+const REQUEST = {
+  id: "11111111-1111-1111-1111-111111111111", status: "open", summary: "Fix a door, Sunnyvale, Monday", created_at: "2026-11-19T10:00:00Z",
+  job: "Fix a door", area: "Sunnyvale", when: "Monday", name: "<b>Ana</b>", phone: null, email: "ana@example.com", language: "es", demo: true, incomplete: false,
+};
+
+describe("the owner page", () => {
+  it("keeps the token in this tab's storage, lists, opens and marks a request", async () => {
+    const storage = memoryStorage();
+    const fetcher = vi.fn(async (url: string, init: RequestInit) => {
+      expect((init.headers as Record<string, string>).Authorization).toBe("Bearer pwa-token");
+      if (url.endsWith("/seen")) return new Response(JSON.stringify({ ...REQUEST, status: "seen" }), { status: 200 });
+      return new Response(JSON.stringify([REQUEST]), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    render(<OwnerApp businessId={ID} initialLang="en" storage={storage} />);
+    fireEvent.change(screen.getByLabelText("Owner token"), { target: { value: "pwa-token" } });
+    fireEvent.click(screen.getByRole("button", { name: "Open requests" }));
+    expect(storage.data.get(TOKEN_KEY)).toBe("pwa-token");
+    fireEvent.click(await screen.findByText("Fix a door, Sunnyvale, Monday"));
+    expect(screen.getByText("<b>Ana</b>")).toBeInTheDocument(); // customer text shown as text
+    expect(screen.getByText("Demo request")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Mark as seen" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Mark as seen" })).toBeNull());
+  });
+
+  it("a token that does not open the business is said plainly, and signing out clears it", async () => {
+    const storage = memoryStorage({ [TOKEN_KEY]: "wrong" });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 401 })));
+    render(<OwnerApp businessId={ID} initialLang="es" storage={storage} />);
+    expect(await screen.findByText("Ese token no abre las solicitudes de este negocio.")).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "Salir" })[0]);
+    expect(storage.data.has(TOKEN_KEY)).toBe(false);
+  });
+
+  it("without a business in the link, it says how to open it", () => {
+    render(<OwnerApp businessId={null} initialLang="en" storage={memoryStorage()} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("?b=");
+  });
+});
