@@ -50,8 +50,8 @@ Working rules for every task:
 
 ## Tasks
 
-- [ ] 1. Baseline, then the hook's skeleton (Requirement 1)
-  - [ ] 1.1 Baseline of the four suites
+- [x] 1. Baseline, then the hook's skeleton (Requirement 1)
+  - [x] 1.1 Baseline of the four suites
     - Run, one after the other, the base suite (from `apps/contentbu/backend` with the base's interpreter, as in
       `docs/lean-base-baseline.md`), the ContentBu backend suite, the web suite (`npm.cmd test`) and the private-capture suite, each
       with output redirected to `.local/supportbu-baseline-<suite>.txt`.
@@ -59,16 +59,16 @@ Working rules for every task:
       failures by name with the known Windows list. A failure that is not on the list is reported and **stops the plan**.
     - Record the time this took (it is not part of either timing column).
     - _Requirements: 17.2_
-  - [ ] 1.2 **Owner step 1: clear the way for the hook**
+  - [x] 1.2 **Owner step 1: clear the way for the hook**
     - The owner moves `apps/supportbu/README.md` to `.local/supportbu-placeholder-README.md` (the recipe never overwrites; Question
       12). Kiro checks with `Test-Path` that the placeholder is gone and `apps/supportbu/` holds nothing else, and does nothing else.
     - _Requirements: 1.2_
-  - [ ] 1.3 **Owner step 2: create `apps/supportbu/APP.md` in the IDE**
+  - [x] 1.3 **Owner step 2: create `apps/supportbu/APP.md` in the IDE** (done; the hook did not fire: a file made in the editor never fires a file hook, see the log; from now on Kiro creates the file in the chat)
     - The text is in `design.md`, "The APP.md the owner creates". Creating it in the IDE fires the hook `New app from APP.md`.
       Kiro does **not** create the file. Kiro records `T0` (`CreationTimeUtc` of the file) as soon as it exists, and waits.
     - The owner writes down the clock time of the hook agent's final message (for the log).
     - _Requirements: 1.1_
-  - [ ] 1.4 Check what the hook built
+  - [x] 1.4 Check what the hook built
     - Compare the files written with the list in Requirement 1.3 (the skeleton and nothing else). `git status` shows no change under
       `agentbu/`, `apps/contentbu/`, `deploy/`, `.firebaserc`, `firebase.json` or `alembic.ini`, and no file other than the
       skeleton, `APP.md` and `.kiro/steering/supportbu.md`.
@@ -78,7 +78,7 @@ Working rules for every task:
       `agentbu/backend/.venv/Scripts/python .kiro/scripts/new_app.py supportbu` by hand (still never writing a template file by hand).
     - Edit only the `TODO(owner)` placeholder the script could not fill, from what `APP.md` says. Invent nothing.
     - _Requirements: 1.3, 1.4, 1.6_
-  - [ ] 1.5 Write the timing
+  - [x] 1.5 Write the timing
     - In `docs/kiro-log.md`, section "supportbu": the table of the design ("The hook, the placeholder and the timing"), with each row
       marked **measured** or **read from a message**; the files the hook wrote; the verification result; the finding about the
       placeholder README; the earlier 9.7 s figure quoted as a different measurement; and the empty "app's own work" table with its

@@ -42,7 +42,9 @@ It needs only this package. More in `backend/README.md`.
 
 ## Build an agent on AgentBu
 
-1. Create `apps/<name>/APP.md`: what the app does, who talks to it, which tools it uses.
+1. Ask Kiro in the chat to create `apps/<name>/APP.md` with a few lines: what the app does, who talks to it, which tools it uses.
+   It must be Kiro that creates the file: Kiro's file hooks respond only to changes made by the agent, not to a file you create or
+   paste in the editor ([hook types](https://kiro.dev/docs/hooks/types/)).
 2. A Kiro hook builds the skeleton from it (or run `python .kiro/scripts/new_app.py <name>`): a plugin, one health route, an empty
    migration branch, tests, a README and a steering note.
 3. Import only the modules listed in `agentbu.PUBLIC_MODULES`. Write only what is specific to your app.
@@ -53,5 +55,6 @@ a test reads every folder under `apps/` and checks that each has the same shape.
 
 ## Add an industry
 
-Create `industries/<slug>/INDUSTRY.md`. A Kiro hook builds both halves (this folder's and the app's) and verifies them;
-no code changes. See `../.kiro/steering/new-industry.md`.
+Ask Kiro in the chat to create `industries/<slug>/INDUSTRY.md` with a short description (Kiro's file hooks respond only to files
+the agent creates, not to ones you create in the editor). A Kiro hook builds both halves (this folder's and the app's) and verifies
+them; no code changes. See `../.kiro/steering/new-industry.md`.

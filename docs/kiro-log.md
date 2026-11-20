@@ -497,7 +497,10 @@ Placeholder `apps/supportbu/README.md` moved to `.local/` by the owner first (th
 | 2 | 22:17:56.3 | `APP.md` deleted and pasted again **with its content** (copy of `.local/supportbu-draft/APP.md`) | file system, creation time |
 | | 22:22:13 | still no file from the hook, 4 min 17 s after attempt 2 (the owner also saw none at 22:21) | read by Kiro and the owner |
 
-**The hook did not build the skeleton in any attempt.** Not investigated why (the hook file `.kiro/hooks/new-app.json` was not changed).
+**The hook did not build the skeleton in any attempt.** Cause, found by the owner in Kiro's documentation
+(https://kiro.dev/docs/hooks/types/): "File triggers respond only to changes made by the agent. Manual editor changes do not
+trigger File Create, File Save, or File Delete hooks." A file the owner creates by hand in the editor, or pastes, never fires a
+file hook. The hook file `.kiro/hooks/new-app.json` was not at fault and was not changed.
 No message from the hook's agent was reported. So the skeleton was built **by hand** with the recipe's own script, as the plan
 allows (Requirement 1.6):
 
@@ -517,7 +520,45 @@ Files written (all under `apps/supportbu/` except one): `README.md`, `backend/py
 is left. `git status` shows nothing outside these and `APP.md` (the README shows as modified because the placeholder was committed).
 Nothing under `agentbu/`, `apps/contentbu/`, `deploy/` or `alembic.ini` changed.
 
-**Still open for the next session:** (1) the owner's side of why the hook did not fire (the IDE may fire it only for a file made by
-its own "new file" action, or hooks may be off; to be checked in the IDE's hooks panel), (2) the "app's own work" timing table (it
-starts after Checkpoint 1), (3) Checkpoint 1 itself. Nothing is committed.
+**Still open at the pause:** the hook had not been proven to fire at all (see the next section), the "app's own work" timing table
+(it starts after Checkpoint 1), and Checkpoint 1 itself. (The owner committed the skeleton and the baseline afterwards: `1890371`,
+`2f51626`.)
+
+### The hook, proof attempt with an agent-made file (19 Nov 2026)
+
+The guides now say to start by asking Kiro in the chat to create `APP.md` or `INDUSTRY.md` (`.kiro/steering/new-app.md`,
+`.kiro/steering/new-industry.md`, `agentbu/README.md`), with the link above.
+
+| Event | Time (computer's clock) | Source |
+|---|---|---|
+| Kiro (the agent, with its file-write tool) created `apps/zz-hookcheck/APP.md`, two lines, a throwaway that talks to nobody and uses no tools | 18:45:27.0 | file system, creation time |
+| Checks of `apps/zz-hookcheck/` and `.kiro/steering/zz-hookcheck.md` | 18:45:33, 18:46:26, 18:46:46, 18:48:34, 18:49:14 | file system |
+| No skeleton file, no steering note, and no hook instruction reached the agent's conversation | up to 18:49:14 (3 min 47 s) | file system and the agent's own context |
+| `apps/zz-hookcheck/` deleted (only `APP.md` was in it; no steering note existed) | 18:49:14.7 | file system |
+
+**Result: the hook did not fire on an agent-made file either, so the hook is still not proven.** There is no time to the hook agent's
+final message to record, and no pass or fail. The cause stated above (manual edits never fire file hooks) is true but was not the
+only cause. What was checked, and what is still a guess:
+
+- **Checked:** Kiro's docs (https://kiro.dev/docs/hooks/, read 19 Nov 2026) say an agent action "injects a prompt into the current
+  conversation" and that, for file events, the `matcher` is "a regex against the file path". The hook's matcher is
+  `apps/[^/]+/APP\.md$`. Tested in PowerShell: it matches `apps/zz-hookcheck/APP.md` and `D:/.../apps/zz-hookcheck/APP.md`, and
+  **does not match a Windows path with backslashes** (`D:\...\apps\zz-hookcheck\APP.md`).
+- **Not checked (the path form the IDE passes on Windows is not documented on those pages):** whether the IDE hands the matcher a
+  backslash path, and whether `PostFileCreate` is the exact trigger name the IDE expects (the docs list the trigger as "File Create"
+  and show `PostFileSave` in their example). `new-industry.json` uses the same matcher style and has never been seen to fire on this
+  computer either.
+- The hook files were **not changed**: that needs the owner's yes.
+
+Nothing is committed.
+
+### Checkpoint 1 (task 2), 19 Nov 2026
+
+- **Skeleton:** built by hand with the recipe's own script (`new_app.py supportbu`, 0.23 s), 9 files, verified by `verify_app.py`
+  (shape PASS, 3 app tests PASS, base guard 7 PASS, 9.29 s). Committed by the owner in `2f51626`.
+- **Timing, skeleton column:** about 9.5 s of scripts, measured. The hook agent's own time: **not measured**, because the hook never
+  fired (three manual attempts on 18 Nov, one agent-made file on 19 Nov).
+- **Baseline:** base 380, ContentBu 790 + 2 known, web 306, private capture 411 + 4 known (table above).
+- **Docs changed since:** this log, the two steering recipes and `agentbu/README.md` (how to start a hook).
+- **App's own work, hours column:** starts at task 3, after the owner's go.
 

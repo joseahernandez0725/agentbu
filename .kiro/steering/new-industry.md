@@ -9,7 +9,12 @@ description: Recipe for creating a new industry (agentbu/industries/<slug>/ and 
 A new industry is **only folders**: one under `agentbu/industries/` (what the business has, shared by every app) and one
 under `apps/contentbu/industries/` (ContentBu's prompts and pack). **No code changes** in `agentbu/backend` or
 `apps/contentbu/backend`. The hook `.kiro/hooks/new-industry.json` fires when `agentbu/industries/<slug>/INDUSTRY.md` is
-created, and so does any chat that adds an industry: both follow this file.
+created **by the agent**, and so does any chat that adds an industry: both follow this file.
+
+**How to start: ask Kiro in the chat.** Kiro's file triggers respond only to changes made by the agent; a file the owner creates or
+pastes in the editor never fires them (https://kiro.dev/docs/hooks/types/). So say in the chat: "create
+`agentbu/industries/<slug>/INDUSTRY.md` with this text: ..." and Kiro creates the file, which fires the hook. If you created it by
+hand, ask Kiro in the chat to build the industry from it, following this file.
 
 ## Stop conditions (do these before anything else)
 

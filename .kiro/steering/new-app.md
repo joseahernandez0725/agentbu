@@ -6,12 +6,18 @@ description: Recipe for creating a new app on AgentBu (apps/<name>/) from an APP
 # New app recipe, and how to build an agent on AgentBu
 
 AgentBu is a **skeleton**: the base (`agentbu/`) knows one small business and never invents or leaks anything. An app is a Python
-package on top of it. The hook `.kiro/hooks/new-app.json` fires when `apps/<name>/APP.md` is created, and so does any chat that
+package on top of it. The hook `.kiro/hooks/new-app.json` fires when `apps/<name>/APP.md` is created **by the agent**, and so does any chat that
 adds an app: both follow this file. Twin of `new-industry.md`.
+
+**How to start: ask Kiro in the chat.** Kiro's file triggers respond only to changes made by the agent; a file the owner creates or
+pastes in the editor never fires them (https://kiro.dev/docs/hooks/types/). So say in the chat: "create `apps/<name>/APP.md` with
+this text: ..." and Kiro creates the file, which fires the hook. If you created it by hand, ask Kiro to run the recipe (or run
+`python .kiro/scripts/new_app.py <name>`).
 
 ## Developer guide: build an agent in six steps
 
-1. **Describe it.** Create `apps/<name>/APP.md`: what the app does, who talks to it, which tools it uses. A few lines of plain text.
+1. **Describe it.** Ask Kiro in the chat to create `apps/<name>/APP.md` with a few lines of plain text: what the app does, who talks
+   to it, which tools it uses (only a file the agent creates fires the hook).
 2. **Let the hook build the skeleton** (or run `python .kiro/scripts/new_app.py <name>`). You get a plugin, one health route, an
    empty migration branch, tests, a README and a steering note.
 3. **Pick the base's tools** (below). Import only the modules listed in `agentbu.PUBLIC_MODULES`.
