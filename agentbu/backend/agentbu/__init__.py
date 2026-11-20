@@ -63,4 +63,5 @@ PUBLIC_MODULES: tuple[str, ...] = (
     "agentbu.tools.normalize",
     "agentbu.tools.prices",
     "agentbu.tools.public",
+    "agentbu.tools.untrusted",
 )

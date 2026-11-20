@@ -124,6 +124,8 @@ DEFAULT_REASONING_BY_PURPOSE: dict[str, bool] = {
     "idea": False,
     "llm_review": False,
     "public_price_review": False,
+    # A live conversation with a stranger: a short structured reply, where waiting costs more than thinking gains.
+    "conversation": False,
     "vision": False,
     "generation": True,
 }

@@ -34,6 +34,24 @@
     "business_facts": {
       "phone": "(555) 555-0199"
     },
+    "public_info": {
+      "services": [
+        "Leak repairs under sinks and around tubs / Reparación de fugas bajo fregaderos y alrededor de tinas",
+        "Caulking and grout / Sellado y lechada",
+        "Gutter cleaning / Limpieza de canaletas",
+        "Door and window adjustments / Ajuste de puertas y ventanas",
+        "Small drywall patches / Parches pequeños de tablaroca"
+      ],
+      "hours": [
+        "Monday to Friday, 8 am to 5 pm / Lunes a viernes, de 8 am a 5 pm",
+        "Saturday, 9 am to 1 pm / Sábado, de 9 am a 1 pm"
+      ],
+      "areas": [
+        "San José",
+        "Santa Clara",
+        "Sunnyvale"
+      ]
+    },
     "default_languages": ["en", "es"]
   }
 }

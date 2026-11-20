@@ -87,6 +87,7 @@ class CompleteCall:
     model_id: str
     purpose: str
     business_id: UUID
+    max_tokens: int | None = None
 
 
 class FakeNebiusClient(ScriptedFake):
@@ -164,14 +165,19 @@ class FakeNebiusClient(ScriptedFake):
         model_id: str,
         purpose: str,
         business_id: UUID,
+        max_tokens: int | None = None,
     ) -> NebiusResponse:
-        self.calls.append(CompleteCall(messages, response_schema, model_id, purpose, business_id))
+        self.calls.append(CompleteCall(messages, response_schema, model_id, purpose, business_id, max_tokens))
+        # A step callable receives the same keywords as before; ``max_tokens`` only when a caller set it, so existing steps
+        # that do not take it keep working.
+        extra = {"max_tokens": max_tokens} if max_tokens is not None else {}
         result = self._next(
             messages=messages,
             response_schema=response_schema,
             model_id=model_id,
             purpose=purpose,
             business_id=business_id,
+            **extra,
         )
         if isinstance(result, NebiusResponse):
             return result

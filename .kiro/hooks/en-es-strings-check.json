@@ -5,7 +5,7 @@
       "name": "EN/ES strings check",
       "trigger": "PostFileSave",
       "description": "When an i18n table is saved, run the parity test (same keys and placeholders in English and Spanish, no text outside the tables).",
-      "matcher": "apps/contentbu/web/src/i18n/.*\\.ts$",
+      "matcher": "(^|[\\\\/])apps[\\\\/]contentbu[\\\\/]web[\\\\/]src[\\\\/]i18n[\\\\/].*\\.ts$",
       "action": {
         "type": "command",
         "command": "cd apps/contentbu/web && npx vitest --run src/i18n.test.tsx",

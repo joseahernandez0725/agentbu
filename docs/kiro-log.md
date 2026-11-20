@@ -601,3 +601,85 @@ only the two real apps.
 
 SupportBu's own skeleton was built by hand on 18 Nov (before the fix) with the same script; it is not rebuilt. Nothing is committed.
 
+**The third hook had the same bug** (found by the owner): `.kiro/hooks/en-es-strings-check.json` (`PostFileSave`) matched
+`apps/contentbu/web/src/i18n/.*\.ts$`, which never matches a Windows path. Fixed the same way:
+`(^|[\\/])apps[\\/]contentbu[\\/]web[\\/]src[\\/]i18n[\\/].*\.ts$`. Checked against six paths, all as expected: a Windows path
+(`d:\...\apps\contentbu\web\src\i18n\en.ts`), a relative one (`apps/contentbu/web/src/i18n/es.ts`) and a Linux one
+(`/home/runner/work/contentbu/apps/contentbu/web/src/i18n/en.ts`) match; `src\i18n.test.tsx`, `i18n\en.json` and another app's
+`i18n\en.ts` do not. Its command (`cd apps/contentbu/web && npx vitest ...`) was not changed and was not seen running on this computer;
+whether the shell the IDE uses accepts `&&` is not checked.
+
+### Tasks 3 to 8: the app's own work, with the fake model (19 Nov 2026)
+
+**The app's own work started at 19:02:23** (task 3, the computer's clock; recorded in `.local/task3-start.txt` before the first edit).
+Everything below ran against `FakeNebiusClient`, `FakePriceReviewer` and `FakeAppCheckGate`: no network and no model call.
+
+**The four base additions** (owner-approved; Team A reviews them before `main`):
+
+| Addition | Where | Test |
+|---|---|---|
+| (a) `untrusted_block(text, label=, attrs=)`: a block named with a fresh random tag (`<transcript-3f9a1c7e2b0d>`) that the text, folded with NFKC and case, does not contain. The text is passed through **unchanged** (nothing escaped). Added to `PUBLIC_MODULES` | `agentbu/tools/untrusted.py` | `tests/test_untrusted.py`: hostile closings (upper case, spaces, full-width), bad labels and attributes, a bounded redraw, and a Hypothesis property (one opening, one closing, body unchanged) |
+| (b) `"conversation": False` in `DEFAULT_REASONING_BY_PURPOSE` | `agentbu/config.py` | `tests/test_conversation_defaults.py` |
+| (c) optional `max_tokens` in `NebiusClient.complete`: sent only when set, refused unless a positive integer; `FakeNebiusClient` records it in `CompleteCall` and passes it to a callable step only when set, so old steps keep working | `agentbu/components/nebius.py`, `components/fakes.py` | `tests/test_conversation_defaults.py` |
+| (d) `agentbu/web-kit/` with `tokens.css` (the `:root` tokens), `logo.svg` (a byte copy of the master logo) and a README | `agentbu/web-kit/` | `apps/contentbu/backend/tests/test_web_kit_tokens.py` (new file) |
+
+**Differed from the plan, and why:**
+
+- **The kit's equality test is a Python test in ContentBu's backend suite**, not a web test. ContentBu's `vite.config.ts` allows only its
+  own folders in `server.fs.allow`, so a web test could not read `agentbu/web-kit/` without editing ContentBu's config, which the spec
+  forbids. The Python test reads both files from disk. SupportBu's page (task 11) will import the kit through the alias as planned.
+- **The hook's `pyproject.toml` lacked the async test settings** the base suites use (`asyncio_mode = "auto"`, loop scopes, the
+  `integration` marker, `tests` on the path). Added to the app's own file; no dependency added. The template is unchanged (it is the
+  base's; a note for Team A).
+- **The delimiter helper keeps the text unchanged** and picks a tag the text cannot contain, instead of "neutralizing" the text. Same
+  guarantee (the text cannot close the block), and the model reads exactly what the customer wrote.
+- **Hand-off limits read both counts first** (`retry_after`) and record both only when both have room, so an attempt over the business
+  limit does not spend the address's count. Between the read and the write there is a small race; the base's `check` still enforces each
+  limit under its lock.
+- **A live request with no customer turn yet** answers the greeting without a model call (the design said 422). A request that ends with
+  an assistant turn is a 422.
+- **The purge runs only for declared-public businesses** (they are the demo businesses, Requirement 10.6); a business that is not public
+  keeps its requests until the open question on a real business's retention is answered.
+- **Hypothesis example counts:** the pure properties run 60 to 100 examples; the ones that go through HTTP and the database run 6 to 25
+  (P4 15, P7 20, P8 25, P9 15, P10 12, P11 15, P12 14) to keep the suite at about 11 s.
+- **Running the suites:** a second background process started while the first ran cut the first off, and two of my retries ran
+  side by side on the shared test database. Those results were thrown away; the counts below are from one clean, sequential run that
+  waited until no other test process was running. Only processes started in this session were stopped.
+
+**The twelve properties** (all required, all passing): P1 no price (`test_conversation_unit.py`), P2 no private value (same),
+P3 quote fields (`test_quote_fields.py`), P4 owner isolation (`test_owner.py`), P5 hostile conversation with an obeying model and P6
+forged turns stay inside the block (`test_conversation_unit.py`), P7 demo touches nothing and P11 no call without a valid code
+(`test_demo_mode.py`), P8 retention (`test_retention.py`), P9 hand-off limits (`test_handoff_limits.py`), P10 bounds (`test_bounds.py`),
+P12 no customer text in any log or error (`test_no_logging.py`).
+
+### Checkpoint 2 (task 9), 19 Nov 2026
+
+One clean sequential run, 19:34:39 to 19:38:07, outputs in `.local/cp2/` (git-ignored); `.env` was never opened (the settings file
+is passed by path in `AGENTBU_ENV_FILE`).
+
+| Suite | Baseline (task 1.1) | Now | Failures, by name |
+|---|---|---|---|
+| SupportBu (`apps/supportbu/backend`) | 3 (the hook's) | **106 passed**, 0 skipped | none |
+| `verify_app.py supportbu` | PASS | **PASS**: shape, 106 app tests, base guard 7 | none |
+| Base | 380 | **399 passed** (+19: `test_untrusted.py`, `test_conversation_defaults.py`) | none |
+| ContentBu backend | 790 + 2 | **793 passed** (+3: `test_web_kit_tokens.py`) + 2 | `test_d7_...` (path separator), `test_private_capture_standalone` (symlinks): the known ones |
+| ContentBu web | 306 | **306 passed** | none |
+| Private capture | 411 + 4 | **413 passed** + 2 | `h6.property.test.ts` (2, 5000 ms timeouts): known; `h5` passed this run (both are timing-flaky; no file of the folder changed) |
+
+### Timing: the app's own work so far
+
+The tasks were not done one after the other: the app's modules were written together, then their tests. So the table is by phase,
+from the file times (`.local/cp2/filetimes.txt`, creation and last write) and the run's own clock lines. Nothing in it is waiting for
+the owner (there was none in this stretch).
+
+| Phase | From | To | Duration |
+|---|---|---|---|
+| Base additions (a) to (d), the kit's test, the steering word | 19:02:23 | 19:11:00 | 8 min 37 s |
+| App modules (limits, strings, schemas, quote fields, conversation, events, components, retention, hand-offs, demo, routes, plugin) and the demo business's `public_info` | 19:11:00 | 19:16:20 | 5 min 20 s |
+| The app's tests (16 files, 12 properties) and their runs | 19:16:20 | 19:26:41 | 10 min 21 s |
+| Verification and the four suites (including the runs lost to the process mix-up, about 8 min) | 19:26:41 | 19:38:07 | 11 min 26 s |
+| **Total, tasks 3 to 8 and Checkpoint 2's runs** | **19:02:23** | **19:38:07** | **35 min 44 s (0.6 h)** |
+
+The plan estimated about 13 h for tasks 3 to 8. The difference is real but it is not the whole app: the real model (task 10), the page
+(task 11) and the handover (task 12) are not started. Nothing is committed.
+

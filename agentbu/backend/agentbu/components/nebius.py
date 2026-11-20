@@ -139,14 +139,19 @@ class NebiusClient:
         model_id: str,
         purpose: str,
         business_id: UUID,
+        max_tokens: int | None = None,
     ) -> NebiusResponse:
+        """One completion. ``max_tokens`` caps the reply's length when set (sent to the provider); ``None`` sends nothing, so
+        the request is exactly what it was before the parameter existed."""
+        if max_tokens is not None and (isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or max_tokens < 1):
+            raise ValueError("max_tokens must be a positive integer or None")
         group = CALL_GROUP.get()
         await self._ensure_under_daily_cap(group)
         logged_purpose = grouped_purpose(group, purpose)
         response_format = self._response_format(response_schema, purpose)
         start = time.perf_counter()
         completion = await self._call_with_retry(
-            messages, response_format, model_id, self._extra_body(purpose)
+            messages, response_format, model_id, self._extra_body(purpose), max_tokens
         )
         latency_ms = int((time.perf_counter() - start) * 1000)
 
@@ -240,6 +245,7 @@ class NebiusClient:
         response_format: dict[str, Any],
         model_id: str,
         extra_body: dict[str, Any] | None,
+        max_tokens: int | None = None,
     ) -> Any:
         for attempt in range(_ATTEMPTS):
             try:
@@ -249,6 +255,7 @@ class NebiusClient:
                     response_format=response_format,
                     timeout=self._settings.NEBIUS_TIMEOUT_S,
                     **({"extra_body": extra_body} if extra_body else {}),
+                    **({"max_tokens": max_tokens} if max_tokens is not None else {}),
                 )
             except openai.APITimeoutError as exc:  # before APIConnectionError (its parent)
                 if attempt == _ATTEMPTS - 1:

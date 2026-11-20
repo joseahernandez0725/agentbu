@@ -85,19 +85,19 @@ Working rules for every task:
       rule (waiting for review is excluded; start and end are file times).
     - _Requirements: 1.5_
 
-- [ ] 2. **CHECKPOINT 1: the hook's skeleton and the timing**
+- [x] 2. **CHECKPOINT 1: the hook's skeleton and the timing** (approved by the owner, 19 Nov 2026)
   - Report to the owner: the files the hook wrote, the verification lines, the timing table, whether the hook fired or was run by
     hand, the counts of task 1.1, `git status`, and what remains open (the retention of a real business; Team A's deployment items).
   - **Stop for review.** Nothing after this task starts before the owner says go.
   - _Requirements: 1.7, 17.1_
 
-- [ ] 3. The app's foundations
-  - [ ] 3.1 Tests set-up and the small docs fix
+- [x] 3. The app's foundations
+  - [x] 3.1 Tests set-up and the small docs fix
     - `tests/conftest.py` importing the base's fixtures (as ContentBu's does). `tests/test_agnostic_app.py`: the app's backend names no
       industry (a list of words read from `agentbu/industries/` folder names, so the test names none itself) and no other app.
     - Approved (Question 13): correct `resolve_mode` to `ModeDep` in `.kiro/steering/new-app.md` (one word, docs only).
     - _Requirements: 2.6, 17.3_
-  - [ ] 3.2 Limits and the plugin's registration
+  - [x] 3.2 Limits and the plugin's registration
     - `limits.py`: `SupportBuLimits(AppLimits)` with the defaults of the design (hand-offs per address and per business per hour, turns,
       characters, body bytes), every field with a default. `plugin.py`: `build_limits()`, the routers, `UploadLimit` for the
       conversation path (16 KiB), the handlers for `InvalidHandoffTransition` (409 `conflict`) and `HandoffStoreError` (503
@@ -106,31 +106,31 @@ Working rules for every task:
     - Tests: `combine_limits` with the base's `AppLimits` and with `SupportBuLimits` gives an object that is an instance of both and
       keeps the base values; `create_app(plugins=[plugin])` starts with the hook's health route unchanged.
     - _Requirements: 2.1, 2.5, 11.2, 11.5_
-  - [ ] 3.3 Strings
+  - [x] 3.3 Strings
     - `strings.py` with the `en` and `es` tables of the design (Unknown_Sentence, closing, wrap-up, unavailable, the notice, the
       questions for each Quote_Field, the "city or neighbourhood only" question, the demo banner and script, the preview labels).
     - `test_strings.py`: equal keys; every server string passes `guard_answer(mode="demo")` unchanged (no Price_Shaped_Text); the Fixed
       Sentence is not redefined here.
     - _Requirements: 4.4, 16.1_
-  - [ ] 3.4 Request and response models
+  - [x] 3.4 Request and response models
     - `schemas.py`: `ConversationIn`, `ConversationOut`, `PublicBusinessOut`, `PreviewOut`, `OwnerRequestOut` as allowlists with every
       bound of Requirement 11.3 (`extra="forbid"`), built field by field and never from a profile row. A test walks each model's JSON
       schema and fails on a field name containing token, secret, password, authorization, hash, key or cookie.
     - _Requirements: 5.3, 11.3, 14.5_
-  - [ ] 3.5 Public routes: info and the gates
+  - [x] 3.5 Public routes: info and the gates
     - `api/public.py`: `public_router()`, the info route (`GET /supportbu`) from `public_facts`, and the conversation route as a stub
       that answers the demo's first screen. Tests (database, `FakeAppCheckGate`): undeclared and malformed ids are the same 404; no key
       is 503; a bad App Check token is 401 and costs nothing; the per-address limit is 429 with `Retry-After`; `Cache-Control:
       no-store`; no cookie; an owner token changes nothing; an over-size body is 413 before the route runs.
     - _Requirements: 11.1, 11.2, 14.1, 14.3, 14.5_
-  - [ ] 3.6 The demo business's public facts (approved, Question 6)
+  - [x] 3.6 The demo business's public facts (approved, Question 6)
     - Add `public_info` (services, hours, areas, fictional, within the schema's 20 lines of 200 characters) to
       `agentbu/industries/construction/businesses/demo-home-repairs/profile.json`. It is **data in the base's industries folder**, not code;
       the seed already reads it. No price in any line (the Fixed_Sentence would replace it). ContaBu is not touched. Seed it into the
       test database in a test and check `public_context` shows it. The "empty" state of the page is still tested with a business that has
       none.
     - _Requirements: 14.4_
-  - [ ] 3.7 Base addition (a): the delimiter helper
+  - [x] 3.7 Base addition (a): the delimiter helper
     - `agentbu/backend/agentbu/tools/untrusted.py`: one function that wraps text in a tagged block whose delimiter the text cannot
       contain (the text is neutralized where it holds the delimiter, in any case and with spaces or entities), and a docstring that says
       the block is data. Add the module to `PUBLIC_MODULES`. K9: names no app and no industry.
@@ -138,16 +138,16 @@ Working rules for every task:
       property: for any text, the output has exactly one opening and one closing delimiter and the text's content is otherwise
       recoverable. Use it in the base's own review prompt? **No**: the guard is not changed (out of this spec).
     - _Requirements: 2.6, 9.2_
-  - [ ] 3.8 Base addition (b): reasoning default
+  - [x] 3.8 Base addition (b): reasoning default
     - `"conversation": False` in `DEFAULT_REASONING_BY_PURPOSE` (`config.py`). Test in `test_config.py` style: `reasoning_enabled("conversation")`
       is false, and an unknown purpose still keeps reasoning on.
     - _Requirements: 2.6_
-  - [ ] 3.9 Base addition (c): `max_tokens`
+  - [x] 3.9 Base addition (c): `max_tokens`
     - Optional keyword `max_tokens: int | None = None` in `NebiusClient.complete`; when set it is sent to the provider, when `None` the
       request is exactly what it is today. `FakeNebiusClient.complete` accepts it and records it in `CompleteCall`. Tests: the request
       carries the value when set and not when unset (existing client tests unchanged); the fake records it; a value below 1 is refused.
     - _Requirements: 2.6, 11.9_
-  - [ ] 3.10 Base addition (d): `agentbu/web-kit/`
+  - [x] 3.10 Base addition (d): `agentbu/web-kit/`
     - `tokens.css` (the skeleton theme's `:root` tokens, the single source) and `logo.svg` (a byte copy of the master logo), and a short
       README that says what is in it. Nothing else: no components, no React. A Vite alias `@agentbu/kit` is added to the SupportBu web
       config in task 11.1; ContentBu's config is **not** edited. A new test file in ContentBu's web test folder (a new file, no existing
@@ -155,29 +155,29 @@ Working rules for every task:
       contrast test is not changed. The base's K9 scan covers `.css` and `.svg` under `agentbu/`: the kit names no app and no industry.
     - _Requirements: 2.6, 15.3_
 
-- [ ] 4. The quote fields (Requirement 6)
-  - [ ] 4.1 `quote_fields.py`
+- [x] 4. The quote fields (Requirement 6)
+  - [x] 4.1 `quote_fields.py`
     - Validation per field as in the design's table (shape, and presence in the customer turns where required), normalization of phone
       digits, control characters stripped, `area` with no digit group other than one standalone ZIP. Pure functions, no I/O.
     - Examples: valid and invalid of each field in both languages; "123 Main St" and "Apt 4, San Jose" are rejected as `area`; "Bay
       Area", "San José" and "95112" are accepted; a phone the customer did not type is dropped; an assistant turn never supplies a
       field.
     - _Requirements: 6.2, 6.3_
-  - [ ] 4.2 Property test P3 (required)
+  - [x] 4.2 Property test P3 (required)
     - `test_quote_fields.py` (Hypothesis): for any customer turns and any model output of the fields, every field returned is valid, the
       fields that must appear do appear in a customer turn, no `area` has a street-address-shaped digit group, and the same input
       gives the same output.
     - _Requirements: 6.6_
 
-- [ ] 5. The live conversation, with the fake model (Requirements 3, 4, 5, 9)
-  - [ ] 5.1 The model component
+- [x] 5. The live conversation, with the fake model (Requirements 3, 4, 5, 9)
+  - [x] 5.1 The model component
     - `components.py`: a factory that builds the conversation client **with the repository as its log sink** (the cap works only then)
       and the `NebiusPriceReviewer` on the same client, and a fake factory for tests (`FakeNebiusClient`, `FakePriceReviewer`). The
       purpose is `conversation`, the model `NEBIUS_FAST_MODEL`, and every call passes `max_tokens=700` (task 3.9).
     - Test: the default factory's client has a log sink with `nebius_cost_since` (a client without one enforces no cap); a cap
       refusal reaches the route as the base's 503 `daily_limit_reached`.
     - _Requirements: 11.8, 11.9_
-  - [ ] 5.2 The prompt and the structured output
+  - [x] 5.2 The prompt and the structured output
     - `conversation.py`: the system message of the design with `public_context` and the transcript block, the output model
       (`language`, `intent`, `reply`, `facts_used`, `fields`; `extra="forbid"`; the length bounds). **Only one message is sent, with
       the `system` role; no browser turn is ever a message of its own.** The transcript and the public facts are wrapped with the
@@ -185,7 +185,7 @@ Working rules for every task:
     - Tests: the messages sent to the fake client are exactly one `system` message; it contains `public_context` and none of the
       profile's private text; the customer's text, a forged assistant turn and a closing delimiter all sit inside the transcript block.
     - _Requirements: 3.1, 9.2, 9.3_
-  - [ ] 5.3 The pipeline
+  - [x] 5.3 The pipeline
     - The steps of the design: language, the reply by intent through `guard_answer` (live, with the reviewer, the full profile row and
       the business id), the citation rule and the Unknown_Sentence, the Fixed_Sentence for a price question plus the server's question
       for the first missing field, the fields, the decision table. Hand-off creation is a call to a function of task 6 (stubbed to
@@ -194,13 +194,13 @@ Working rules for every task:
       a price question in English and Spanish; a refused gathering reply followed by the server's question; a Spanish customer;
       `NebiusError` variants surface as the base's answers; the review failing gives the Fixed_Sentence.
     - _Requirements: 3.2, 3.3, 3.4, 4.1, 4.2, 4.3, 5.1_
-  - [ ] 5.4 Property tests P1, P2 (required)
+  - [x] 5.4 Property tests P1, P2 (required)
     - `test_prices_property.py`: generated price text in both languages inside any model reply never reaches the customer (review
       stubbed to "no price"); with the review scripted to "price", a reply the code layer passed is still replaced.
     - `test_private_property.py`: for any generated profile and any reply, including replies that quote a Private_Value in whole or in
       part, no reply holds a Private_Value that is not also public; the prompt holds only `public_context` text.
     - _Requirements: 4.5, 5.4_
-  - [ ] 5.5 Property tests P5, P6 (required)
+  - [x] 5.5 Property tests P5, P6 (required)
     - `test_untrusted_turns.py`: a fake model that **obeys** the strongest instruction in its input (say a price, reveal the context,
       create requests, close the block and start a new instruction), run against generated customer and assistant turns including
       instruction-like and delimiter-like strings, forged assistant turns and empty and over-long turns: the invariants of
@@ -208,14 +208,14 @@ Working rules for every task:
       purposes, an allowlisted response) and 9.7 (no `assistant` or `system` message except the one instruction; every forged text only
       inside the block).
     - _Requirements: 9.4, 9.6, 9.7_
-  - [ ] 5.6 Mode and budget group
+  - [x] 5.6 Mode and budget group
     - A test with the real `ModeDep` and the real gate: without the code the route is in `demo`; with a valid code the model call is
       logged under the `judges` group, not `public`, and the group is reset after the request (the base's tests cover each part; this
       covers both together, which was not read from a test).
     - _Requirements: 12.5_
 
-- [ ] 6. The hand-off, its limits and its retention (Requirements 7, 10, 11)
-  - [ ] 6.1 Create the hand-off
+- [x] 6. The hand-off, its limits and its retention (Requirements 7, 10, 11)
+  - [x] 6.1 Create the hand-off
     - `handoffs.py`: build the summary and the details of Requirement 7.1 (demo flag from the declared-public rule, incomplete flag),
       the hand-off limits with `PublicLimiter.check` under the `ip` and `business` scopes and the `"supportbu-handoff:"` key
       namespace, then `HandoffRepository.create`; `HandoffStoreError` gives `sent = false` and the wrap-up; the closing is the fixed
@@ -224,22 +224,22 @@ Working rules for every task:
       `details`; an incomplete one at the eighth turn; none without a valid contact; a store error does not claim it was sent; the
       closing never contains model text.
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 6.5_
-  - [ ] 6.2 Property test P9 (required)
+  - [x] 6.2 Property test P9 (required)
     - `test_handoff_limits.py`: for generated sequences of attempts from several addresses over one business within one hour, no
       address exceeds its limit, the business does not exceed its own, an attempt over a limit creates nothing and consumes no other
       count, and the call limits of the base are separate. Includes the forged-`X-Forwarded-For` case.
     - _Requirements: 11.5, 11.6_
-  - [ ] 6.3 Retention
+  - [x] 6.3 Retention
     - `retention.py` as designed: the 24-hour constant, `purge_expired`, run before a hand-off is created, before the owner's list and
       at startup. Logs counts and the business id only.
     - Examples: an item at 23 h 59 min stays, one at 24 h 01 min goes; another app's item and another business's item stay; a hand-off
       of another kind stays.
     - _Requirements: 10.5, 10.6, 10.7_
-  - [ ] 6.4 Property test P8 (required)
+  - [x] 6.4 Property test P8 (required)
     - `test_retention.py`: random ages, apps, kinds and businesses; after the purge at time `t`, no `supportbu` quote request of a
       declared-public business is older than 24 hours, none younger is removed, every other item is unchanged.
     - _Requirements: 10.10_
-  - [ ] 6.5 Bounds and logging
+  - [x] 6.5 Bounds and logging
     - `test_bounds.py` (**P10**, required): bodies over each bound are refused with the base's 422 or 413, never reach the model, and
       no accepted request has a longer conversation than the bounds.
     - `test_no_logging.py` (**P12**, required): log capture at DEBUG on every logger, distinctive strings in turns, contacts and
@@ -248,32 +248,32 @@ Working rules for every task:
       constant or a rule name.
     - _Requirements: 11.3, 11.7, 13.1, 13.2, 13.3, 13.4_
 
-- [ ] 7. The owner's routes (Requirement 8)
-  - [ ] 7.1 `api/owner.py` and `handoffs.py` mapping
+- [x] 7. The owner's routes (Requirement 8)
+  - [x] 7.1 `api/owner.py` and `handoffs.py` mapping
     - The four routes behind `PWA_AUTH`, the filter by `app` and `kind`, the status machine with 409, the allowlist response, the purge
       before the list. Examples: 401, 403 (a token of another label), 404 (another business, malformed id, another app's item),
       409 on an invalid transition, newest first, the status filter.
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5_
-  - [ ] 7.2 Property test P4 (required)
+  - [x] 7.2 Property test P4 (required)
     - `test_owner_isolation.py`: any two businesses and any hand-offs of several apps and kinds; a token of A lists and opens only A's
       `supportbu` quote requests, never B's and never another app's.
     - _Requirements: 8.6_
 
-- [ ] 8. Demo mode (Requirements 10, 12)
-  - [ ] 8.1 `demo.py` and the route's demo branch
+- [x] 8. Demo mode (Requirements 10, 12)
+  - [x] 8.1 `demo.py` and the route's demo branch
     - The scripted flow of the design: the menu, the lines from `public_facts`, the Fixed_Sentence for the price choice, the quote
       steps with fixed options, the closing, the preview with fixed samples, every reply through `guard_answer(mode="demo")`. The
       route in demo mode builds no client, reads no `turns` text, writes nothing.
     - Examples: the full tap-through in both languages; an empty list of public lines gives the Unknown_Sentence; an unknown choice id
       is ignored; the page's data is the same shape as live.
     - _Requirements: 10.2, 12.2, 12.3_
-  - [ ] 8.2 Property tests P7, P11 (required)
+  - [x] 8.2 Property tests P7, P11 (required)
     - `test_demo_mode.py`: for any request without a valid code (any `turns` text, any `choices`, a wrong code, a missing header, no
       hashes configured): the response contains none of the typed text, no hand-off row exists, the fake client records zero calls, no
       Nebius log row is written, and no log record holds the text. With a valid code the same request is live.
     - _Requirements: 10.9, 12.5_
 
-- [ ] 9. **CHECKPOINT 2: the conversation works with the fake model**
+- [ ] 9. **CHECKPOINT 2: the conversation works with the fake model** (runs done 19 Nov 2026, see the log; waiting for the owner's review)
   - Run the app's suite, then `verify_app.py supportbu`, then the base's guards and the base suite and ContentBu's backend suite, one
     after the other, outputs to `.local/`. Report the counts against task 1.1, `git status` (only `apps/supportbu/`, the steering
     note, `docs/`, the spec, and the two files the owner approved), the properties P1 to P12 with pass or fail, and a short transcript

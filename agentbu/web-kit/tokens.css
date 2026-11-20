@@ -1,0 +1,24 @@
+/* The skeleton theme's tokens: the single source for every app's web page. An app imports this file through the alias
+   @agentbu/kit and adds its own rules after it; a test keeps each app's own :root values equal to these. Colours live only here.
+   --line is decorative (card outlines); controls use --edge, which reaches 3:1 on --bg and --surface. */
+:root {
+  color-scheme: dark;
+  --bg: #121016;
+  --surface: #1B1822;
+  --line: #3A3445;
+  --edge: #776F82;
+  --text: #EDE6D3;
+  --muted: #B3AA95;
+  --green: #7BC79A;
+  --amber: #E8B04B;
+  --danger: #FF8A7A;
+  --orange: #F08A3C;
+  --accent: var(--green);
+  --on-accent: var(--bg);
+  --ok: var(--green);
+  --warn: var(--amber);
+  --radius: 0.75rem;
+  --pad: 1rem;
+  --pulse: 1.6s;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}

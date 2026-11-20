@@ -36,7 +36,7 @@ this text: ..." and Kiro creates the file, which fires the hook. If you created 
 | **Never a price** | `agentbu.tools.prices`, `agentbu.tools.guard` | clear every answer to a customer (`guard_answer`) |
 | **Public or private** | `agentbu.tools.facts` | `public_context(profile)` for the model; `leaked_private_values` for the answer |
 | **Owner hand-off** | `agentbu.tools.handoff` | leave an item the owner sees and acts on |
-| **Public access** | `agentbu.tools.public` | mount routes for strangers with limits (`public_router`); demo or live (`resolve_mode`) |
+| **Public access** | `agentbu.tools.public` | mount routes for strangers with limits (`public_router`); demo or live (`ModeDep`) |
 | Tokens, rate limits, plugin registration | `agentbu.auth`, `agentbu.plugin` | protect the owner's routes |
 | Industries and demo businesses | `agentbu/industries/` | trade data shared by every app |
 
