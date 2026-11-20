@@ -1,0 +1,1298 @@
+{
+ "tables": {
+  "advisory_flags": {
+   "checks": [],
+   "columns": [
+    {
+     "name": "id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "content_post_id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "rule",
+     "nullable": false,
+     "server_default": null,
+     "type": "TEXT"
+    },
+    {
+     "name": "reason",
+     "nullable": false,
+     "server_default": null,
+     "type": "TEXT"
+    },
+    {
+     "name": "created_at",
+     "nullable": false,
+     "server_default": "now()",
+     "type": "TIMESTAMP WITH TIME ZONE"
+    }
+   ],
+   "foreign_keys": [
+    {
+     "columns": [
+      "content_post_id"
+     ],
+     "name": "fk_advisory_flags_content_post_id_content_posts",
+     "ondelete": "CASCADE",
+     "referred_columns": [
+      "id"
+     ],
+     "referred_table": "content_posts"
+    }
+   ],
+   "indexes": [
+    {
+     "columns": [
+      "content_post_id"
+     ],
+     "name": "ix_advisory_flags_content_post_id",
+     "unique": false
+    }
+   ],
+   "primary_key": [
+    "id"
+   ],
+   "uniques": []
+  },
+  "api_tokens": {
+   "checks": [
+    {
+     "name": "ck_api_tokens_label_valid",
+     "text": "label IN ('mcp','extension','pwa')"
+    }
+   ],
+   "columns": [
+    {
+     "name": "id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "business_id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "label",
+     "nullable": false,
+     "server_default": null,
+     "type": "VARCHAR"
+    },
+    {
+     "name": "token_hash",
+     "nullable": false,
+     "server_default": null,
+     "type": "VARCHAR(64)"
+    },
+    {
+     "name": "created_at",
+     "nullable": false,
+     "server_default": "now()",
+     "type": "TIMESTAMP WITH TIME ZONE"
+    },
+    {
+     "name": "last_used_at",
+     "nullable": true,
+     "server_default": null,
+     "type": "TIMESTAMP WITH TIME ZONE"
+    },
+    {
+     "name": "revoked_at",
+     "nullable": true,
+     "server_default": null,
+     "type": "TIMESTAMP WITH TIME ZONE"
+    }
+   ],
+   "foreign_keys": [
+    {
+     "columns": [
+      "business_id"
+     ],
+     "name": "fk_api_tokens_business_id_businesses",
+     "ondelete": "CASCADE",
+     "referred_columns": [
+      "id"
+     ],
+     "referred_table": "businesses"
+    }
+   ],
+   "indexes": [
+    {
+     "columns": [
+      "business_id"
+     ],
+     "name": "ix_api_tokens_business_id",
+     "unique": false
+    }
+   ],
+   "primary_key": [
+    "id"
+   ],
+   "uniques": []
+  },
+  "business_profiles": {
+   "checks": [
+    {
+     "name": "ck_business_profiles_owner_language_format",
+     "text": "owner_language ~ '^[a-z]{2}$'"
+    }
+   ],
+   "columns": [
+    {
+     "name": "id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "business_id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "name",
+     "nullable": false,
+     "server_default": null,
+     "type": "TEXT"
+    },
+    {
+     "name": "description",
+     "nullable": true,
+     "server_default": null,
+     "type": "TEXT"
+    },
+    {
+     "name": "audience",
+     "nullable": false,
+     "server_default": null,
+     "type": "JSONB"
+    },
+    {
+     "name": "topics",
+     "nullable": false,
+     "server_default": null,
+     "type": "JSONB"
+    },
+    {
+     "name": "trusted_sources",
+     "nullable": false,
+     "server_default": null,
+     "type": "JSONB"
+    },
+    {
+     "name": "voice_samples",
+     "nullable": false,
+     "server_default": null,
+     "type": "JSONB"
+    },
+    {
+     "name": "hard_rules",
+     "nullable": false,
+     "server_default": null,
+     "type": "JSONB"
+    },
+    {
+     "name": "timezone",
+     "nullable": false,
+     "server_default": "America/Los_Angeles",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "rule_data",
+     "nullable": false,
+     "server_default": "{}",
+     "type": "JSONB"
+    },
+    {
+     "name": "owner_language",
+     "nullable": false,
+     "server_default": "en",
+     "type": "VARCHAR(8)"
+    },
+    {
+     "name": "business_facts",
+     "nullable": false,
+     "server_default": "{}",
+     "type": "JSONB"
+    },
+    {
+     "name": "default_languages",
+     "nullable": false,
+     "server_default": "[]",
+     "type": "JSONB"
+    },
+    {
+     "name": "public_info",
+     "nullable": false,
+     "server_default": "{}",
+     "type": "JSONB"
+    },
+    {
+     "name": "created_at",
+     "nullable": false,
+     "server_default": "now()",
+     "type": "TIMESTAMP WITH TIME ZONE"
+    },
+    {
+     "name": "updated_at",
+     "nullable": false,
+     "server_default": "now()",
+     "type": "TIMESTAMP WITH TIME ZONE"
+    }
+   ],
+   "foreign_keys": [
+    {
+     "columns": [
+      "business_id"
+     ],
+     "name": "fk_business_profiles_business_id_businesses",
+     "ondelete": "CASCADE",
+     "referred_columns": [
+      "id"
+     ],
+     "referred_table": "businesses"
+    }
+   ],
+   "indexes": [
+    {
+     "columns": [
+      "business_id"
+     ],
+     "name": "ix_business_profiles_business_id",
+     "unique": false
+    }
+   ],
+   "primary_key": [
+    "id"
+   ],
+   "uniques": [
+    {
+     "columns": [
+      "business_id"
+     ],
+     "name": "uq_business_profiles_business_id"
+    }
+   ]
+  },
+  "businesses": {
+   "checks": [],
+   "columns": [
+    {
+     "name": "id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "style_pack",
+     "nullable": false,
+     "server_default": null,
+     "type": "VARCHAR"
+    },
+    {
+     "name": "created_at",
+     "nullable": false,
+     "server_default": "now()",
+     "type": "TIMESTAMP WITH TIME ZONE"
+    }
+   ],
+   "foreign_keys": [],
+   "indexes": [],
+   "primary_key": [
+    "id"
+   ],
+   "uniques": []
+  },
+  "capture_photos": {
+   "checks": [],
+   "columns": [
+    {
+     "name": "capture_id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "data",
+     "nullable": false,
+     "server_default": null,
+     "type": "BYTEA"
+    },
+    {
+     "name": "created_at",
+     "nullable": false,
+     "server_default": "now()",
+     "type": "TIMESTAMP WITH TIME ZONE"
+    }
+   ],
+   "foreign_keys": [
+    {
+     "columns": [
+      "capture_id"
+     ],
+     "name": "fk_capture_photos_capture_id_captures",
+     "ondelete": "CASCADE",
+     "referred_columns": [
+      "id"
+     ],
+     "referred_table": "captures"
+    }
+   ],
+   "indexes": [],
+   "primary_key": [
+    "capture_id"
+   ],
+   "uniques": []
+  },
+  "captures": {
+   "checks": [
+    {
+     "name": "ck_captures_classification_business_relevant",
+     "text": "classification = 'business_relevant'"
+    },
+    {
+     "name": "ck_captures_media_type_valid",
+     "text": "media_type IN ('','photo')"
+    },
+    {
+     "name": "ck_captures_source_type_valid",
+     "text": "source_type IN ('manual','mcp','extension')"
+    },
+    {
+     "name": "ck_captures_source_url_http",
+     "text": "source_url = '' OR source_url ~ '^https?://'"
+    }
+   ],
+   "columns": [
+    {
+     "name": "id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "business_id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "source_type",
+     "nullable": false,
+     "server_default": null,
+     "type": "VARCHAR"
+    },
+    {
+     "name": "content",
+     "nullable": false,
+     "server_default": null,
+     "type": "TEXT"
+    },
+    {
+     "name": "classification",
+     "nullable": false,
+     "server_default": null,
+     "type": "VARCHAR"
+    },
+    {
+     "name": "source_url",
+     "nullable": false,
+     "server_default": "",
+     "type": "TEXT"
+    },
+    {
+     "name": "source_title",
+     "nullable": false,
+     "server_default": "",
+     "type": "TEXT"
+    },
+    {
+     "name": "origin_app",
+     "nullable": false,
+     "server_default": "",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "captured_at",
+     "nullable": false,
+     "server_default": "now()",
+     "type": "TIMESTAMP WITH TIME ZONE"
+    },
+    {
+     "name": "sources",
+     "nullable": false,
+     "server_default": "[]",
+     "type": "JSONB"
+    },
+    {
+     "name": "verified",
+     "nullable": false,
+     "server_default": "true",
+     "type": "BOOLEAN"
+    },
+    {
+     "name": "media_type",
+     "nullable": false,
+     "server_default": "",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "owner_note",
+     "nullable": false,
+     "server_default": "",
+     "type": "TEXT"
+    },
+    {
+     "name": "photo_description",
+     "nullable": false,
+     "server_default": "",
+     "type": "TEXT"
+    },
+    {
+     "name": "created_at",
+     "nullable": false,
+     "server_default": "now()",
+     "type": "TIMESTAMP WITH TIME ZONE"
+    }
+   ],
+   "foreign_keys": [
+    {
+     "columns": [
+      "business_id"
+     ],
+     "name": "fk_captures_business_id_businesses",
+     "ondelete": "CASCADE",
+     "referred_columns": [
+      "id"
+     ],
+     "referred_table": "businesses"
+    }
+   ],
+   "indexes": [
+    {
+     "columns": [
+      "business_id"
+     ],
+     "name": "ix_captures_business_id",
+     "unique": false
+    }
+   ],
+   "primary_key": [
+    "id"
+   ],
+   "uniques": []
+  },
+  "claims": {
+   "checks": [],
+   "columns": [
+    {
+     "name": "id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "content_post_id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "text",
+     "nullable": false,
+     "server_default": null,
+     "type": "TEXT"
+    },
+    {
+     "name": "source_capture_id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "created_at",
+     "nullable": false,
+     "server_default": "now()",
+     "type": "TIMESTAMP WITH TIME ZONE"
+    }
+   ],
+   "foreign_keys": [
+    {
+     "columns": [
+      "content_post_id"
+     ],
+     "name": "fk_claims_content_post_id_content_posts",
+     "ondelete": "CASCADE",
+     "referred_columns": [
+      "id"
+     ],
+     "referred_table": "content_posts"
+    },
+    {
+     "columns": [
+      "source_capture_id"
+     ],
+     "name": "fk_claims_source_capture_id_captures",
+     "ondelete": null,
+     "referred_columns": [
+      "id"
+     ],
+     "referred_table": "captures"
+    }
+   ],
+   "indexes": [
+    {
+     "columns": [
+      "content_post_id"
+     ],
+     "name": "ix_claims_content_post_id",
+     "unique": false
+    },
+    {
+     "columns": [
+      "source_capture_id"
+     ],
+     "name": "ix_claims_source_capture_id",
+     "unique": false
+    }
+   ],
+   "primary_key": [
+    "id"
+   ],
+   "uniques": []
+  },
+  "content_posts": {
+   "checks": [
+    {
+     "name": "ck_content_posts_status_valid",
+     "text": "status IN ('draft','approved','posted')"
+    }
+   ],
+   "columns": [
+    {
+     "name": "id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "business_id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "idea_id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "post_text",
+     "nullable": false,
+     "server_default": null,
+     "type": "TEXT"
+    },
+    {
+     "name": "texts",
+     "nullable": false,
+     "server_default": "[]",
+     "type": "JSONB"
+    },
+    {
+     "name": "network",
+     "nullable": false,
+     "server_default": null,
+     "type": "VARCHAR"
+    },
+    {
+     "name": "status",
+     "nullable": false,
+     "server_default": "draft",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "deterministic_compliant",
+     "nullable": false,
+     "server_default": null,
+     "type": "BOOLEAN"
+    },
+    {
+     "name": "non_compliance_reason",
+     "nullable": true,
+     "server_default": null,
+     "type": "TEXT"
+    },
+    {
+     "name": "failed_checks",
+     "nullable": false,
+     "server_default": "[]",
+     "type": "JSONB"
+    },
+    {
+     "name": "photo_capture_id",
+     "nullable": true,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "posted_at",
+     "nullable": true,
+     "server_default": null,
+     "type": "TIMESTAMP WITH TIME ZONE"
+    },
+    {
+     "name": "posted_url",
+     "nullable": true,
+     "server_default": null,
+     "type": "TEXT"
+    },
+    {
+     "name": "created_at",
+     "nullable": false,
+     "server_default": "now()",
+     "type": "TIMESTAMP WITH TIME ZONE"
+    },
+    {
+     "name": "updated_at",
+     "nullable": false,
+     "server_default": "now()",
+     "type": "TIMESTAMP WITH TIME ZONE"
+    }
+   ],
+   "foreign_keys": [
+    {
+     "columns": [
+      "business_id"
+     ],
+     "name": "fk_content_posts_business_id_businesses",
+     "ondelete": "CASCADE",
+     "referred_columns": [
+      "id"
+     ],
+     "referred_table": "businesses"
+    },
+    {
+     "columns": [
+      "idea_id"
+     ],
+     "name": "fk_content_posts_idea_id_ideas",
+     "ondelete": null,
+     "referred_columns": [
+      "id"
+     ],
+     "referred_table": "ideas"
+    },
+    {
+     "columns": [
+      "photo_capture_id"
+     ],
+     "name": "fk_content_posts_photo_capture_id_captures",
+     "ondelete": null,
+     "referred_columns": [
+      "id"
+     ],
+     "referred_table": "captures"
+    }
+   ],
+   "indexes": [
+    {
+     "columns": [
+      "business_id"
+     ],
+     "name": "ix_content_posts_business_id",
+     "unique": false
+    },
+    {
+     "columns": [
+      "idea_id"
+     ],
+     "name": "ix_content_posts_idea_id",
+     "unique": false
+    }
+   ],
+   "primary_key": [
+    "id"
+   ],
+   "uniques": []
+  },
+  "discarded_counters": {
+   "checks": [],
+   "columns": [
+    {
+     "name": "id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "business_id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "count",
+     "nullable": false,
+     "server_default": "0",
+     "type": "INTEGER"
+    }
+   ],
+   "foreign_keys": [
+    {
+     "columns": [
+      "business_id"
+     ],
+     "name": "fk_discarded_counters_business_id_businesses",
+     "ondelete": "CASCADE",
+     "referred_columns": [
+      "id"
+     ],
+     "referred_table": "businesses"
+    }
+   ],
+   "indexes": [
+    {
+     "columns": [
+      "business_id"
+     ],
+     "name": "ix_discarded_counters_business_id",
+     "unique": false
+    }
+   ],
+   "primary_key": [
+    "id"
+   ],
+   "uniques": [
+    {
+     "columns": [
+      "business_id"
+     ],
+     "name": "uq_discarded_counters_business_id"
+    }
+   ]
+  },
+  "idea_captures": {
+   "checks": [],
+   "columns": [
+    {
+     "name": "idea_id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "capture_id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    }
+   ],
+   "foreign_keys": [
+    {
+     "columns": [
+      "capture_id"
+     ],
+     "name": "fk_idea_captures_capture_id_captures",
+     "ondelete": "CASCADE",
+     "referred_columns": [
+      "id"
+     ],
+     "referred_table": "captures"
+    },
+    {
+     "columns": [
+      "idea_id"
+     ],
+     "name": "fk_idea_captures_idea_id_ideas",
+     "ondelete": "CASCADE",
+     "referred_columns": [
+      "id"
+     ],
+     "referred_table": "ideas"
+    }
+   ],
+   "indexes": [],
+   "primary_key": [
+    "idea_id",
+    "capture_id"
+   ],
+   "uniques": []
+  },
+  "ideas": {
+   "checks": [
+    {
+     "name": "ck_ideas_status_valid",
+     "text": "status IN ('new','used','rejected')"
+    }
+   ],
+   "columns": [
+    {
+     "name": "id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "business_id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "status",
+     "nullable": false,
+     "server_default": "new",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "title",
+     "nullable": false,
+     "server_default": null,
+     "type": "VARCHAR(80)"
+    },
+    {
+     "name": "summary",
+     "nullable": false,
+     "server_default": "",
+     "type": "TEXT"
+    },
+    {
+     "name": "created_at",
+     "nullable": false,
+     "server_default": "now()",
+     "type": "TIMESTAMP WITH TIME ZONE"
+    },
+    {
+     "name": "updated_at",
+     "nullable": false,
+     "server_default": "now()",
+     "type": "TIMESTAMP WITH TIME ZONE"
+    }
+   ],
+   "foreign_keys": [
+    {
+     "columns": [
+      "business_id"
+     ],
+     "name": "fk_ideas_business_id_businesses",
+     "ondelete": "CASCADE",
+     "referred_columns": [
+      "id"
+     ],
+     "referred_table": "businesses"
+    }
+   ],
+   "indexes": [
+    {
+     "columns": [
+      "business_id"
+     ],
+     "name": "ix_ideas_business_id",
+     "unique": false
+    }
+   ],
+   "primary_key": [
+    "id"
+   ],
+   "uniques": []
+  },
+  "nebius_call_logs": {
+   "checks": [],
+   "columns": [
+    {
+     "name": "id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "business_id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "model_id",
+     "nullable": false,
+     "server_default": null,
+     "type": "VARCHAR"
+    },
+    {
+     "name": "input_tokens",
+     "nullable": false,
+     "server_default": null,
+     "type": "INTEGER"
+    },
+    {
+     "name": "output_tokens",
+     "nullable": false,
+     "server_default": null,
+     "type": "INTEGER"
+    },
+    {
+     "name": "estimated_cost",
+     "nullable": false,
+     "server_default": null,
+     "type": "NUMERIC(12, 8)"
+    },
+    {
+     "name": "latency_ms",
+     "nullable": false,
+     "server_default": null,
+     "type": "INTEGER"
+    },
+    {
+     "name": "purpose",
+     "nullable": false,
+     "server_default": null,
+     "type": "VARCHAR"
+    },
+    {
+     "name": "created_at",
+     "nullable": false,
+     "server_default": "now()",
+     "type": "TIMESTAMP WITH TIME ZONE"
+    }
+   ],
+   "foreign_keys": [
+    {
+     "columns": [
+      "business_id"
+     ],
+     "name": "fk_nebius_call_logs_business_id_businesses",
+     "ondelete": "CASCADE",
+     "referred_columns": [
+      "id"
+     ],
+     "referred_table": "businesses"
+    }
+   ],
+   "indexes": [
+    {
+     "columns": [
+      "business_id"
+     ],
+     "name": "ix_nebius_call_logs_business_id",
+     "unique": false
+    }
+   ],
+   "primary_key": [
+    "id"
+   ],
+   "uniques": []
+  },
+  "owner_edits": {
+   "checks": [],
+   "columns": [
+    {
+     "name": "id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "business_id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "content_post_id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "previous_text",
+     "nullable": false,
+     "server_default": null,
+     "type": "TEXT"
+    },
+    {
+     "name": "new_text",
+     "nullable": false,
+     "server_default": null,
+     "type": "TEXT"
+    },
+    {
+     "name": "language",
+     "nullable": false,
+     "server_default": "en",
+     "type": "VARCHAR(8)"
+    },
+    {
+     "name": "created_at",
+     "nullable": false,
+     "server_default": "now()",
+     "type": "TIMESTAMP WITH TIME ZONE"
+    }
+   ],
+   "foreign_keys": [
+    {
+     "columns": [
+      "business_id"
+     ],
+     "name": "fk_owner_edits_business_id_businesses",
+     "ondelete": "CASCADE",
+     "referred_columns": [
+      "id"
+     ],
+     "referred_table": "businesses"
+    },
+    {
+     "columns": [
+      "content_post_id"
+     ],
+     "name": "fk_owner_edits_content_post_id_content_posts",
+     "ondelete": "CASCADE",
+     "referred_columns": [
+      "id"
+     ],
+     "referred_table": "content_posts"
+    }
+   ],
+   "indexes": [
+    {
+     "columns": [
+      "business_id"
+     ],
+     "name": "ix_owner_edits_business_id",
+     "unique": false
+    },
+    {
+     "columns": [
+      "content_post_id"
+     ],
+     "name": "ix_owner_edits_content_post_id",
+     "unique": false
+    }
+   ],
+   "primary_key": [
+    "id"
+   ],
+   "uniques": []
+  },
+  "owner_handoffs": {
+   "checks": [
+    {
+     "name": "ck_owner_handoffs_status_valid",
+     "text": "status IN ('open','seen','done')"
+    }
+   ],
+   "columns": [
+    {
+     "name": "id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "business_id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "app",
+     "nullable": false,
+     "server_default": null,
+     "type": "VARCHAR"
+    },
+    {
+     "name": "kind",
+     "nullable": false,
+     "server_default": null,
+     "type": "VARCHAR"
+    },
+    {
+     "name": "status",
+     "nullable": false,
+     "server_default": "open",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "summary",
+     "nullable": false,
+     "server_default": null,
+     "type": "TEXT"
+    },
+    {
+     "name": "details",
+     "nullable": false,
+     "server_default": "{}",
+     "type": "JSONB"
+    },
+    {
+     "name": "created_at",
+     "nullable": false,
+     "server_default": "now()",
+     "type": "TIMESTAMP WITH TIME ZONE"
+    },
+    {
+     "name": "updated_at",
+     "nullable": false,
+     "server_default": "now()",
+     "type": "TIMESTAMP WITH TIME ZONE"
+    }
+   ],
+   "foreign_keys": [
+    {
+     "columns": [
+      "business_id"
+     ],
+     "name": "fk_owner_handoffs_business_id_businesses",
+     "ondelete": "CASCADE",
+     "referred_columns": [
+      "id"
+     ],
+     "referred_table": "businesses"
+    }
+   ],
+   "indexes": [
+    {
+     "columns": [
+      "business_id"
+     ],
+     "name": "ix_owner_handoffs_business_id",
+     "unique": false
+    },
+    {
+     "columns": [
+      "business_id",
+      "status",
+      "created_at"
+     ],
+     "name": "ix_owner_handoffs_business_status_created",
+     "unique": false
+    }
+   ],
+   "primary_key": [
+    "id"
+   ],
+   "uniques": []
+  },
+  "public_rate_events": {
+   "checks": [
+    {
+     "name": "ck_public_rate_events_scope_valid",
+     "text": "scope IN ('ip','business','code_guess')"
+    }
+   ],
+   "columns": [
+    {
+     "name": "id",
+     "nullable": false,
+     "server_default": null,
+     "type": "BIGINT"
+    },
+    {
+     "name": "scope",
+     "nullable": false,
+     "server_default": null,
+     "type": "VARCHAR"
+    },
+    {
+     "name": "key_hash",
+     "nullable": false,
+     "server_default": null,
+     "type": "VARCHAR(64)"
+    },
+    {
+     "name": "created_at",
+     "nullable": false,
+     "server_default": "now()",
+     "type": "TIMESTAMP WITH TIME ZONE"
+    }
+   ],
+   "foreign_keys": [],
+   "indexes": [
+    {
+     "columns": [
+      "scope",
+      "key_hash",
+      "created_at"
+     ],
+     "name": "ix_public_rate_events_scope_key_created",
+     "unique": false
+    }
+   ],
+   "primary_key": [
+    "id"
+   ],
+   "uniques": []
+  },
+  "rate_events": {
+   "checks": [
+    {
+     "name": "ck_rate_events_kind_valid",
+     "text": "kind IN ('capture','generation')"
+    }
+   ],
+   "columns": [
+    {
+     "name": "id",
+     "nullable": false,
+     "server_default": null,
+     "type": "BIGINT"
+    },
+    {
+     "name": "token_id",
+     "nullable": false,
+     "server_default": null,
+     "type": "UUID"
+    },
+    {
+     "name": "kind",
+     "nullable": false,
+     "server_default": null,
+     "type": "VARCHAR"
+    },
+    {
+     "name": "created_at",
+     "nullable": false,
+     "server_default": "now()",
+     "type": "TIMESTAMP WITH TIME ZONE"
+    }
+   ],
+   "foreign_keys": [
+    {
+     "columns": [
+      "token_id"
+     ],
+     "name": "fk_rate_events_token_id_api_tokens",
+     "ondelete": "CASCADE",
+     "referred_columns": [
+      "id"
+     ],
+     "referred_table": "api_tokens"
+    }
+   ],
+   "indexes": [
+    {
+     "columns": [
+      "token_id",
+      "kind",
+      "created_at"
+     ],
+     "name": "ix_rate_events_token_kind_created",
+     "unique": false
+    }
+   ],
+   "primary_key": [
+    "id"
+   ],
+   "uniques": []
+  }
+ }
+}

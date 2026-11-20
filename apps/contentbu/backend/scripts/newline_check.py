@@ -27,7 +27,7 @@ sys.path.insert(0, str(BACKEND_DIR))
 from contentbu.components.generator import multi_language_schema  # noqa: E402
 from agentbu.components.nebius import NebiusClient  # noqa: E402
 from agentbu.config import Settings  # noqa: E402
-from agentbu.schemas import RawPost  # noqa: E402
+from contentbu.schemas import RawPost  # noqa: E402
 from contentbu.services.texts import normalize_raw_post  # noqa: E402
 from contentbu.pack import load_style_pack
 

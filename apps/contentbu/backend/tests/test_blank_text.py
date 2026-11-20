@@ -13,11 +13,14 @@ from sqlalchemy import delete
 
 from contentbu.components import FakeGenerator, FakeLLMReviewer
 from contentbu.components.fakes import canned_post
-from agentbu.models import Business, ContentPost
-from agentbu.repository import BusinessProfileInput, CaptureInput, IdeaInput, MemoryRepository
-from agentbu.schemas import RawPost, RetainedClaim
+from agentbu.models import Business
+from contentbu.models import ContentPost
+from agentbu.repository import BusinessProfileInput, CaptureInput
+from contentbu.repository import IdeaInput, ContentRepository
+from agentbu.schemas import RetainedClaim
+from contentbu.schemas import RawPost
 from contentbu.services import GenerationDeps, generate_content
-from agentbu.postcheck import run_post_checks
+from contentbu.postcheck import run_post_checks
 from contentbu.services.texts import GeneratorOutputError, normalize_raw_post
 from contentbu.pack import load_style_pack
 
@@ -80,7 +83,7 @@ def test_a_real_text_passes_the_blank_check_and_the_failure_names_the_language()
 @pytest.fixture
 async def env(session_factory):
     async with session_factory() as session:
-        repo = MemoryRepository(session)
+        repo = ContentRepository(session)
         business, _, _ = await repo.upsert_business_profile(
             "professional-services",
             BusinessProfileInput(name=f"Blank Co {uuid4().hex[:8]}", topics=("taxes",), audience=("owners",)),

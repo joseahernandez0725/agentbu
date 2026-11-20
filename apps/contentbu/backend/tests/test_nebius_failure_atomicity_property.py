@@ -35,14 +35,11 @@ from agentbu.components.nebius import (
 )
 from contentbu.components.reviewer import NebiusLLMReviewer
 from agentbu.config import Settings
-from agentbu.models import AdvisoryFlag, Business, Claim, ContentPost
-from agentbu.repository import (
-    BusinessProfileInput,
-    CaptureInput,
-    IdeaInput,
-    MemoryRepository,
-)
-from agentbu.schemas import RawClaim, RawPost
+from agentbu.models import Business
+from contentbu.models import AdvisoryFlag, Claim, ContentPost
+from agentbu.repository import BusinessProfileInput, CaptureInput
+from contentbu.repository import IdeaInput, ContentRepository
+from contentbu.schemas import RawClaim, RawPost
 from contentbu.services import GenerationDeps, generate_content
 from contentbu.pack import load_style_pack
 
@@ -96,7 +93,7 @@ async def _counts(session, business_id) -> tuple[int, int, int]:
     return posts, claims, flags
 
 
-async def _owner_snapshot(repo: MemoryRepository, business_id):
+async def _owner_snapshot(repo: ContentRepository, business_id):
     profile = await repo.get_profile(business_id)
     ideas = sorted(
         (str(i.id), i.status, i.title)
@@ -108,7 +105,7 @@ async def _owner_snapshot(repo: MemoryRepository, business_id):
 
 async def _setup(session_factory):
     async with session_factory() as s:
-        repo = MemoryRepository(s)
+        repo = ContentRepository(s)
         business, _, _ = await repo.upsert_business_profile(
             "professional-services", BusinessProfileInput(name="Atomic Co")
         )
@@ -127,7 +124,7 @@ async def test_nebius_failure_saves_nothing(session_factory, kind, stage, networ
     business_id = await _setup(session_factory)
     try:
         async with session_factory() as session:
-            repo = MemoryRepository(session)
+            repo = ContentRepository(session)
             cap = await repo.add_capture(business_id, CaptureInput(content="Source body"))
             idea = await repo.add_idea(
                 business_id, IdeaInput(title="Taxes", capture_ids=(cap.id,))
@@ -154,7 +151,7 @@ async def test_nebius_failure_saves_nothing(session_factory, kind, stage, networ
             # Nothing persisted (check from a fresh session), idea untouched.
             async with session_factory() as check:
                 assert await _counts(check, business_id) == before_counts == (0, 0, 0)
-                check_repo = MemoryRepository(check)
+                check_repo = ContentRepository(check)
                 assert (await check_repo.get_idea(business_id, idea.id)).status == "new"
                 assert await _owner_snapshot(check_repo, business_id) == before_owner
 
@@ -170,7 +167,7 @@ async def test_nebius_failure_saves_nothing(session_factory, kind, stage, networ
             assert result.post.status == "draft"
             async with session_factory() as check:
                 assert (await _counts(check, business_id))[0] == 1
-                assert (await MemoryRepository(check).get_idea(business_id, idea.id)).status == "used"
+                assert (await ContentRepository(check).get_idea(business_id, idea.id)).status == "used"
     finally:
         await _cleanup(session_factory, business_id)
 
@@ -202,7 +199,7 @@ async def test_single_timeout_then_success_saves_post_and_marks_used(session_fac
     business_id = await _setup(session_factory)
     try:
         async with session_factory() as session:
-            repo = MemoryRepository(session)
+            repo = ContentRepository(session)
             cap = await repo.add_capture(business_id, CaptureInput(content="Source body"))
             idea = await repo.add_idea(
                 business_id, IdeaInput(title="Taxes", capture_ids=(cap.id,))
@@ -229,6 +226,6 @@ async def test_single_timeout_then_success_saves_post_and_marks_used(session_fac
             # Post and `used` status are visible together to a separate session.
             async with session_factory() as check:
                 assert await _counts(check, business_id) == (1, 1, 0)
-                assert (await MemoryRepository(check).get_idea(business_id, idea.id)).status == "used"
+                assert (await ContentRepository(check).get_idea(business_id, idea.id)).status == "used"
     finally:
         await _cleanup(session_factory, business_id)

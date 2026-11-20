@@ -18,8 +18,8 @@ import datetime as dt
 from uuid import UUID
 
 from contentbu.posted_link import require_posted_link
-from agentbu.repository import MemoryRepository, StatusConflictError
-from agentbu.schemas import ContentPostOut, IdeaOut
+from contentbu.repository import ContentRepository, StatusConflictError
+from contentbu.schemas import ContentPostOut, IdeaOut
 from contentbu.services.generation import InvalidTransitionError, UnknownNetworkError
 from contentbu.pack import StylePack
 
@@ -47,7 +47,7 @@ def _invalid(kind: str, entity_id: UUID, current: str, target: str) -> InvalidTr
 
 
 async def _transition_post(
-    repo: MemoryRepository, business_id: UUID, post_id: UUID, source: str, target: str
+    repo: ContentRepository, business_id: UUID, post_id: UUID, source: str, target: str
 ) -> ContentPostOut:
     assert (source, target) in POST_TRANSITIONS
     post = await repo.get_post(business_id, post_id)  # NotFoundError
@@ -61,7 +61,7 @@ async def _transition_post(
 
 
 async def approve_post(
-    repo: MemoryRepository, business_id: UUID, post_id: UUID
+    repo: ContentRepository, business_id: UUID, post_id: UUID
 ) -> ContentPostOut:
     """``draft -> approved``. Deterministic violations block; advisory flags never do.
 
@@ -83,7 +83,7 @@ async def approve_post(
 
 
 async def mark_posted(
-    repo: MemoryRepository,
+    repo: ContentRepository,
     business_id: UUID,
     post_id: UUID,
     url: str | None = None,
@@ -128,7 +128,7 @@ async def mark_posted(
 
 
 async def reject_idea(
-    repo: MemoryRepository, business_id: UUID, idea_id: UUID
+    repo: ContentRepository, business_id: UUID, idea_id: UUID
 ) -> IdeaOut:
     """``new -> rejected``. The idea stays in memory as a rejected idea."""
     idea = await repo.get_idea(business_id, idea_id)  # NotFoundError

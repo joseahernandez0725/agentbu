@@ -29,17 +29,13 @@ from contentbu.components import (
 from contentbu.components.idea_generator import NebiusIdeaGenerator
 from contentbu.components.protocols import Classification, IdeaConcept
 from agentbu.config import Settings
-from agentbu.models import Business, ContentPost
-from agentbu.repository import (
-    BusinessProfileInput,
-    CaptureInput,
-    IdeaInput,
-    MemoryRepository,
-)
-from agentbu.schemas import (
+from agentbu.models import Business
+from contentbu.models import ContentPost
+from agentbu.repository import BusinessProfileInput, CaptureInput
+from contentbu.repository import IdeaInput, ContentRepository
+from agentbu.schemas import BusinessProfileOut, CaptureOut
+from contentbu.schemas import (
     TITLE_MAX_LENGTH,
-    BusinessProfileOut,
-    CaptureOut,
     GenerationMemory,
     IdeaOut,
     clip_title,
@@ -168,7 +164,7 @@ async def _wipe(session, business_id):
 @pytest.fixture
 async def env(session_factory):
     async with session_factory() as session:
-        repo = MemoryRepository(session)
+        repo = ContentRepository(session)
         business, _, _ = await repo.upsert_business_profile(
             "professional-services", BusinessProfileInput(name="Followup Co")
         )

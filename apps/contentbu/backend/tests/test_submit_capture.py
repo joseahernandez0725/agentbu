@@ -12,12 +12,10 @@ from contentbu.components import (
     IdeaConcept,
 )
 from agentbu.components.nebius import NebiusAPIError
-from agentbu.models import Business, DiscardedCounter, Idea
-from agentbu.repository import (
-    BusinessProfileInput,
-    MemoryRepository,
-    NotFoundError,
-)
+from agentbu.models import Business, DiscardedCounter
+from contentbu.models import Idea
+from agentbu.repository import BusinessProfileInput, NotFoundError
+from contentbu.repository import ContentRepository
 from contentbu.services import CaptureDeps, submit_capture
 
 pytestmark = pytest.mark.integration
@@ -28,7 +26,7 @@ SECRET = "my kid's birthday party plans"
 @pytest.fixture
 async def env(session_factory):
     async with session_factory() as session:
-        repo = MemoryRepository(session)
+        repo = ContentRepository(session)
         business, _, _ = await repo.upsert_business_profile(
             "professional-services",
             BusinessProfileInput(name="Test Co", topics=("tax",), audience=("smb",)),

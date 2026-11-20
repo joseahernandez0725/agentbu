@@ -7,8 +7,10 @@ from contextlib import asynccontextmanager
 
 from sqlalchemy import delete
 
-from agentbu.models import Business, ContentPost
-from agentbu.repository import BusinessProfileInput, MemoryRepository
+from agentbu.models import Business
+from contentbu.models import ContentPost
+from agentbu.repository import BusinessProfileInput
+from contentbu.repository import ContentRepository
 
 NUMBER_RE = re.compile(r"\d+")
 
@@ -24,7 +26,7 @@ def numbers_in(*texts: str) -> set[str]:
 async def temp_business(session_factory, name: str = "Capture Co", **profile):
     """A fresh professional-services business; deleted (posts first) on exit."""
     async with session_factory() as session:
-        repo = MemoryRepository(session)
+        repo = ContentRepository(session)
         business, _, _ = await repo.upsert_business_profile(
             "professional-services",
             BusinessProfileInput(

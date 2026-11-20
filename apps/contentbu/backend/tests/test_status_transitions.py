@@ -9,14 +9,10 @@ import pytest
 from sqlalchemy import delete, update
 
 from contentbu.components import FakeGenerator, FakeLLMReviewer
-from agentbu.models import Business, ContentPost, Idea
-from agentbu.repository import (
-    BusinessProfileInput,
-    CaptureInput,
-    IdeaInput,
-    MemoryRepository,
-    NotFoundError,
-)
+from agentbu.models import Business
+from contentbu.models import ContentPost, Idea
+from agentbu.repository import BusinessProfileInput, CaptureInput, NotFoundError
+from contentbu.repository import IdeaInput, ContentRepository
 from contentbu.services import (
     GenerationDeps,
     InvalidTransitionError,
@@ -46,7 +42,7 @@ async def _wipe(factory, *business_ids):
 @pytest.fixture
 async def env(session_factory):
     async with session_factory() as session:
-        repo = MemoryRepository(session)
+        repo = ContentRepository(session)
         biz, _, _ = await repo.upsert_business_profile(
             "professional-services", BusinessProfileInput(name="Status Co")
         )
@@ -230,7 +226,7 @@ async def test_concurrent_double_approve_single_success(env, session_factory):
 
     async def attempt():
         async with session_factory() as s:
-            return await approve_post(MemoryRepository(s), bid, post.id)
+            return await approve_post(ContentRepository(s), bid, post.id)
 
     results = await asyncio.gather(attempt(), attempt(), return_exceptions=True)
     ok = [r for r in results if not isinstance(r, Exception)]
@@ -245,7 +241,7 @@ async def test_concurrent_double_reject_single_success(env, session_factory):
 
     async def attempt():
         async with session_factory() as s:
-            return await reject_idea(MemoryRepository(s), bid, idea.id)
+            return await reject_idea(ContentRepository(s), bid, idea.id)
 
     results = await asyncio.gather(attempt(), attempt(), return_exceptions=True)
     assert sum(not isinstance(r, Exception) for r in results) == 1

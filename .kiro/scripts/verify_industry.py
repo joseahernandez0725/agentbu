@@ -32,7 +32,7 @@ from jinja2 import UndefinedError
 
 from agentbu.profile_rules import find_todo_markers
 from agentbu.seed import SeedError, read_seed_file
-from agentbu.postcheck import run_post_checks
+from contentbu.postcheck import run_post_checks
 from agentbu.style import AdvisoryRule
 from contentbu.pack import StylePack, load_style_pack
 from agentbu.style.capabilities import pack_languages, pack_required_lines, pack_rule_data_fields

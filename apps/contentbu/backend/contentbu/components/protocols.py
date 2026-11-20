@@ -19,9 +19,8 @@ from typing import Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from agentbu.schemas import (
-    BusinessProfileOut,
-    CaptureOut,
+from agentbu.schemas import BusinessProfileOut, CaptureOut
+from contentbu.schemas import (
     GenerationMemory,
     IdeaOut,
     RawPost,

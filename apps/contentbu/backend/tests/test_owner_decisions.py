@@ -25,14 +25,12 @@ from agentbu.schemas import (
     BusinessFacts,
     BusinessProfileOut,
     CaptureOut,
-    GenerationMemory,
-    IdeaOut,
     ProfileFields,
-    RawPost,
     RetainedClaim,
 )
+from contentbu.schemas import GenerationMemory, IdeaOut, RawPost
 from agentbu.seed import SeedError, read_seed_file
-from agentbu.postcheck import run_post_checks
+from contentbu.postcheck import run_post_checks
 from contentbu.pack import load_style_pack
 from agentbu.style.capabilities import (
     InvalidLanguagesError,

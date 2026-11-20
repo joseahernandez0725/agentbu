@@ -28,8 +28,10 @@ from contentbu.components import (
 from contentbu.components.fakes import canned_post
 from agentbu.models import Capture
 from agentbu.origin import CaptureOrigin, SourceLink
-from agentbu.repository import CaptureInput, IdeaInput
-from agentbu.schemas import RawClaim, RawPost, RetainedClaim
+from agentbu.repository import CaptureInput
+from contentbu.repository import IdeaInput
+from agentbu.schemas import RetainedClaim
+from contentbu.schemas import RawClaim, RawPost
 from contentbu.services import (
     CaptureDeps,
     EditDeps,
@@ -38,7 +40,7 @@ from contentbu.services import (
     generate_content,
     submit_capture,
 )
-from agentbu.claims import SEARCH_QUERY_REASON
+from contentbu.claims import SEARCH_QUERY_REASON
 from contentbu.services.idea_guard import fallback_idea
 from contentbu.pack import load_style_pack
 from agentbu.style.types import Network

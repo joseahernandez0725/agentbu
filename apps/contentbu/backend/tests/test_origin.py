@@ -22,8 +22,9 @@ from agentbu.origin import (
     validate_url,
     verified_for,
 )
-from agentbu.schemas import ProfileFields, RawClaim, RetainedClaim
-from agentbu.claims import (
+from agentbu.schemas import ProfileFields, RetainedClaim
+from contentbu.schemas import RawClaim
+from contentbu.claims import (
     SEARCH_QUERY_REASON,
     UNRESOLVED_SOURCE_REASON,
     resolve_claims,

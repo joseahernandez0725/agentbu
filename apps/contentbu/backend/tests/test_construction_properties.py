@@ -18,12 +18,13 @@ from hypothesis import strategies as st
 from agentbu.testing.number_oracle import oracle_numbers, oracle_uncovered, oracle_written
 
 from repo_paths import INDUSTRIES
-from agentbu.captions import compose_caption
+from contentbu.captions import compose_caption
 from agentbu.checks import LengthLimitCheck, NumberCoverageCheck, RequiredLinesCheck
-from agentbu.schemas import RawClaim, RetainedClaim
+from agentbu.schemas import RetainedClaim
+from contentbu.schemas import RawClaim
 from agentbu.seed import SeedError, read_seed_file
-from agentbu.claims import resolve_claims_detailed
-from agentbu.postcheck import run_post_checks
+from contentbu.claims import resolve_claims_detailed
+from contentbu.postcheck import run_post_checks
 from contentbu.pack import load_style_pack
 from agentbu.style.types import CheckContext, Network
 

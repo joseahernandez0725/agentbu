@@ -25,18 +25,19 @@ from agentbu.models import (
     Business,
     BusinessProfile,
     Capture,
+    RateEvent,
+)
+from contentbu.models import (
     Claim,
     ContentPost,
     Idea,
     OwnerEdit,
-    RateEvent,
 )
-from agentbu.repository import (
-    BusinessProfileInput,
-    CaptureInput,
+from agentbu.repository import BusinessProfileInput, CaptureInput
+from contentbu.repository import (
     ClaimInput,
     IdeaInput,
-    MemoryRepository,
+    ContentRepository,
     PostInput,
 )
 

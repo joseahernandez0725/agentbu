@@ -22,7 +22,8 @@ from agentbu.origin import (
     normalize_origin,
     validate_url,
 )
-from agentbu.schemas import CaptureOut, ClaimOut, ClaimSourceOut
+from agentbu.schemas import CaptureOut
+from contentbu.schemas import ClaimOut, ClaimSourceOut
 from contentbu.services import CaptureDeps, submit_capture
 
 pytestmark = pytest.mark.integration

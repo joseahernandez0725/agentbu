@@ -8,8 +8,10 @@ from PIL import Image
 from sqlalchemy import delete
 
 from agentbu.testing.images import make_image  # noqa: F401  (re-exported for the photo tests)
-from agentbu.models import Business, ContentPost
-from agentbu.repository import BusinessProfileInput, MemoryRepository
+from agentbu.models import Business
+from contentbu.models import ContentPost
+from agentbu.repository import BusinessProfileInput
+from contentbu.repository import ContentRepository
 
 RULE_DATA = {"license_number": "0000000", "license_state": "CA"}
 
@@ -20,7 +22,7 @@ async def temp_construction_business(session_factory, name: str = "Photo Test Co
     from uuid import uuid4
 
     async with session_factory() as session:
-        repo = MemoryRepository(session)
+        repo = ContentRepository(session)
         business, _, _ = await repo.upsert_business_profile(
             pack,
             BusinessProfileInput(

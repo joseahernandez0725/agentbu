@@ -8,8 +8,9 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from agentbu.checks import NumberCoverageCheck, RuleChecker
-from agentbu.schemas import RawClaim, RetainedClaim
-from agentbu.claims import resolve_claims
+from agentbu.schemas import RetainedClaim
+from contentbu.schemas import RawClaim
+from contentbu.claims import resolve_claims
 from contentbu.pack import load_style_pack
 from agentbu.style.types import Network
 from agentbu.testing.number_oracle import oracle_numbers as _oracle_numbers

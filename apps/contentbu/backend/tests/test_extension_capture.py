@@ -16,7 +16,7 @@ from agentbu.auth.tokens import TokenRepository, build_token, parse_token
 from contentbu.components import Classification
 from contentbu.limits import ContentBuLimits
 from agentbu.models import RateEvent
-from agentbu.repository import MemoryRepository
+from contentbu.repository import ContentRepository
 
 pytestmark = pytest.mark.integration
 
@@ -32,7 +32,7 @@ def _client(session_factory, fakes, limits=None) -> httpx.AsyncClient:
 
 async def _captures(session_factory, bid):
     async with session_factory() as s:
-        return await MemoryRepository(s).list_captures(bid)
+        return await ContentRepository(s).list_captures(bid)
 
 
 async def test_an_extension_token_stores_a_verified_extension_capture_with_its_link(session_factory):

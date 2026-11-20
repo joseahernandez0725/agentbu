@@ -17,13 +17,10 @@ from sqlalchemy import delete, text
 from sqlalchemy.exc import IntegrityError
 
 from contentbu.components import FakeGenerator, FakeLLMReviewer
-from agentbu.models import Business, ContentPost
-from agentbu.repository import (
-    BusinessProfileInput,
-    CaptureInput,
-    IdeaInput,
-    MemoryRepository,
-)
+from agentbu.models import Business
+from contentbu.models import ContentPost
+from agentbu.repository import BusinessProfileInput, CaptureInput
+from contentbu.repository import IdeaInput, ContentRepository
 from contentbu.services import (
     EditDeps,
     GenerationDeps,
@@ -93,13 +90,13 @@ async def _new_idea(repo, business_id, cap_id):
 )
 async def test_status_transitions_follow_state_machines(session_factory, idea_ops, post_ops):
     async with session_factory() as s:
-        biz, _, _ = await MemoryRepository(s).upsert_business_profile(
+        biz, _, _ = await ContentRepository(s).upsert_business_profile(
             "professional-services", BusinessProfileInput(name="Transition Co")
         )
         business_id = biz.id
     try:
         async with session_factory() as session:
-            repo = MemoryRepository(session)
+            repo = ContentRepository(session)
             cap = (await repo.add_capture(business_id, CaptureInput(content="Q2 due 15"))).id
 
             # -- ideas -----------------------------------------------------------
@@ -203,13 +200,13 @@ async def test_status_transitions_follow_state_machines(session_factory, idea_op
 async def test_check_constraint_rejects_invalid_status(session_factory):
     """Schema backstop: raw UPDATEs to an unknown status violate the CHECK constraint."""
     async with session_factory() as s:
-        biz, _, _ = await MemoryRepository(s).upsert_business_profile(
+        biz, _, _ = await ContentRepository(s).upsert_business_profile(
             "professional-services", BusinessProfileInput(name="Check Co")
         )
         business_id = biz.id
     try:
         async with session_factory() as session:
-            repo = MemoryRepository(session)
+            repo = ContentRepository(session)
             cap = (await repo.add_capture(business_id, CaptureInput(content="x"))).id
             idea = await _new_idea(repo, business_id, cap)
             post = (await _generate(repo, business_id, (await _new_idea(repo, business_id, cap)).id, cap)).post

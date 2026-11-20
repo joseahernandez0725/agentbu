@@ -31,7 +31,8 @@ from contentbu.components import (
     IdeaConcept,
 )
 from agentbu.models import Business, DiscardedCounter
-from agentbu.repository import BusinessProfileInput, MemoryRepository
+from agentbu.repository import BusinessProfileInput
+from contentbu.repository import ContentRepository
 from contentbu.services import CaptureDeps, submit_capture
 
 pytestmark = pytest.mark.integration
@@ -84,7 +85,7 @@ async def test_privacy_boundary_no_personal_capture_persisted(session_factory, s
     } - ever_stored  # personal-only, never overridden
 
     async with session_factory() as session:
-        repo = MemoryRepository(session)
+        repo = ContentRepository(session)
         business, _, _ = await repo.upsert_business_profile(
             "professional-services",
             BusinessProfileInput(name=f"pb-{uuid4()}", topics=("tax",), audience=("smb",)),

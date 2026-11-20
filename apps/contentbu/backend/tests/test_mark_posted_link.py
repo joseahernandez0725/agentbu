@@ -14,10 +14,16 @@ from hypothesis import given
 from hypothesis import strategies as st
 from sqlalchemy import select, update
 
-from agentbu.captions import compose_caption
-from agentbu.models import ContentPost
-from agentbu.repository import CaptureInput, ClaimInput, IdeaInput, MemoryRepository, PostInput
-from agentbu.schemas import ContentPostOut
+from contentbu.captions import compose_caption
+from contentbu.models import ContentPost
+from agentbu.repository import CaptureInput
+from contentbu.repository import (
+    ClaimInput,
+    IdeaInput,
+    ContentRepository,
+    PostInput,
+)
+from contentbu.schemas import ContentPostOut
 
 pytestmark = pytest.mark.integration
 
@@ -33,7 +39,7 @@ async def env(session_factory):
 async def _post(env, *, status="approved", compliant=True, network="x", texts=(), failed=()):
     """A post of business A in the given state (set directly: the transitions are tested elsewhere)."""
     async with env.session_factory() as s:
-        repo = MemoryRepository(s)
+        repo = ContentRepository(s)
         cap = await repo.add_capture(env.a, CaptureInput(content=f"note {uuid4()}"))
         idea = await repo.add_idea(env.a, IdeaInput(title=f"Idea {uuid4()}", capture_ids=(cap.id,)))
         post = await repo.save_post(

@@ -1,6 +1,6 @@
 """Pipeline orchestration / service layer."""
 from contentbu.services.capture import CaptureDeps, submit_capture
-from agentbu.claims import (
+from contentbu.claims import (
     SEARCH_QUERY_REASON,
     UNRESOLVED_SOURCE_REASON,
     dropped_reason,

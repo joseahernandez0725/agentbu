@@ -14,6 +14,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from mcp.server.transport_security import TransportSecuritySettings
 
+import contentbu.models  # noqa: F401  (loading the app registers its tables on the base's metadata)
 from agentbu.api.app import json_error
 from agentbu.api.uploads import TOO_LARGE_BODY
 from agentbu.plugin import AppContext

@@ -13,7 +13,8 @@ from contentbu.api.app import create_app
 from contentbu.config import ContentBuSettings as Settings
 from contentbu.limits import ContentBuLimits
 from agentbu.models import Business
-from agentbu.repository import BusinessProfileInput, MemoryRepository
+from agentbu.repository import BusinessProfileInput
+from contentbu.repository import ContentRepository
 
 pytestmark = pytest.mark.integration
 
@@ -110,7 +111,7 @@ async def test_a_missing_id_is_skipped_and_no_parameter_widens_the_list(session_
 
 async def test_a_business_not_listed_is_not_listed(session_factory):
     async with session_factory() as s:
-        biz, _, _ = await MemoryRepository(s).upsert_business_profile(
+        biz, _, _ = await ContentRepository(s).upsert_business_profile(
             "professional-services", BusinessProfileInput(name=f"Unlisted {uuid4().hex[:8]}")
         )
     try:

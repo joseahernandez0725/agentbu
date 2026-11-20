@@ -1,4 +1,4 @@
-"""The Caption: the one definition of the text a post publishes."""
+"""The Caption: the one definition of the text a post publishes. (Moved from the base by the lean-base spec.)"""
 
 from __future__ import annotations
 

@@ -27,13 +27,14 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from uuid import UUID
 
-from agentbu.captions import compose_caption
+from contentbu.captions import compose_caption
 from agentbu.checks import failed_checks_payload, non_compliance_reason
 from contentbu.components.protocols import LLMReviewer
-from agentbu.repository import AdvisoryFlagInput, MemoryRepository
-from agentbu.schemas import ContentPostOut, RetainedClaim
+from contentbu.repository import AdvisoryFlagInput, ContentRepository
+from agentbu.schemas import RetainedClaim
+from contentbu.schemas import ContentPostOut
 from contentbu.services.generation import InvalidTransitionError, UnknownNetworkError
-from agentbu.postcheck import run_post_checks
+from contentbu.postcheck import run_post_checks
 from agentbu.style.capabilities import pack_languages
 from contentbu.pack import StylePack
 
@@ -50,7 +51,7 @@ class UnknownLanguageError(ValueError):
 class EditDeps:
     """Explicit dependencies of :func:`edit_post` (inject fakes in tests)."""
 
-    repository: MemoryRepository
+    repository: ContentRepository
     llm_reviewer: LLMReviewer
     style_pack: StylePack
     re_review: bool = True

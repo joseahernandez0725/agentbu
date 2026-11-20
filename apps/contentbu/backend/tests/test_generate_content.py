@@ -14,14 +14,10 @@ from agentbu.components.nebius import (
     NebiusParseError,
     NebiusTimeoutError,
 )
-from agentbu.models import Business, ContentPost
-from agentbu.repository import (
-    BusinessProfileInput,
-    CaptureInput,
-    IdeaInput,
-    MemoryRepository,
-    NotFoundError,
-)
+from agentbu.models import Business
+from contentbu.models import ContentPost
+from agentbu.repository import BusinessProfileInput, CaptureInput, NotFoundError
+from contentbu.repository import IdeaInput, ContentRepository
 from contentbu.services import (
     GenerationDeps,
     InvalidTransitionError,
@@ -45,7 +41,7 @@ async def _wipe(session, business_id):
 @pytest.fixture
 async def env(session_factory):
     async with session_factory() as session:
-        repo = MemoryRepository(session)
+        repo = ContentRepository(session)
         business, _, _ = await repo.upsert_business_profile(
             "professional-services",
             BusinessProfileInput(name="Gen Co", voice_samples=("Plain and direct.",)),

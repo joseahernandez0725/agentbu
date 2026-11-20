@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from agentbu.components.nebius import NebiusParseError
-from agentbu.schemas import RawPost
+from contentbu.schemas import RawPost
 
 
 class GeneratorOutputError(NebiusParseError):

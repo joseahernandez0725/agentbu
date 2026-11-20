@@ -1,6 +1,7 @@
 """Property test: API data models survive a JSON serialize/deserialize round-trip.
 
-Pure test: no DB, no mocks. Strategies are built from the Pydantic schemas.
+Pure test: no DB, no mocks. Strategies are built from the Pydantic schemas. The shapes of ideas and posts left the base with
+the lean-base spec; the app that owns them runs the same property in its own suite.
 """
 
 from __future__ import annotations
@@ -12,21 +13,10 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from agentbu.schemas import (
-    AdvisoryFlagOut,
     BusinessOut,
     BusinessProfileOut,
     CaptureOut,
-    CaptureSubmitIn,
-    CaptureSubmitOut,
-    ClaimOut,
-    ContentPostOut,
-    EditPostIn,
-    GenerationMemory,
-    IdeaOut,
     NebiusCallLogOut,
-    OwnerEditMemory,
-    RawClaim,
-    RawPost,
     RetainedClaim,
     UpdateProfileIn,
 )
@@ -92,33 +82,6 @@ captures = st.builds(
     classification=texts,
     created_at=datetimes,
 )
-ideas = st.builds(
-    IdeaOut,
-    id=uuids,
-    business_id=uuids,
-    status=st.sampled_from(["new", "used", "rejected"]),
-    title=texts,
-    captures=st.lists(captures, max_size=3),
-    created_at=datetimes,
-    updated_at=datetimes,
-)
-claims = st.builds(ClaimOut, id=uuids, text=texts, source_capture_id=uuids)
-flags = st.builds(AdvisoryFlagOut, id=uuids, rule=texts, reason=texts)
-posts = st.builds(
-    ContentPostOut,
-    id=uuids,
-    business_id=uuids,
-    idea_id=uuids,
-    post_text=texts,
-    network=texts,
-    status=st.sampled_from(["draft", "approved", "posted"]),
-    deterministic_compliant=st.booleans(),
-    non_compliance_reason=opt_texts,
-    claims=st.lists(claims, max_size=4),
-    advisory_flags=st.lists(flags, max_size=3),
-    created_at=datetimes,
-    updated_at=datetimes,
-)
 nebius_logs = st.builds(
     NebiusCallLogOut,
     id=uuids,
@@ -131,42 +94,15 @@ nebius_logs = st.builds(
     purpose=texts,
     created_at=datetimes,
 )
-submit_outs = st.one_of(
-    st.builds(
-        CaptureSubmitOut,
-        discarded_count=small_ints,
-        override_available=st.booleans(),
-        idea=st.none(),
-    ),
-    st.builds(CaptureSubmitOut, idea=ideas),
-)
-submit_ins = st.builds(CaptureSubmitIn, content=nonempty_texts, owner_override=st.booleans())
-edit_ins = st.builds(EditPostIn, post_text=nonempty_texts)
-raw_claims = st.builds(RawClaim, text=texts, source_capture_id=texts)
-raw_posts = st.builds(RawPost, post_text=texts, claims=st.lists(raw_claims, max_size=4))
 retained = st.builds(RetainedClaim, text=texts, source_capture_id=uuids)
-memories = st.builds(
-    GenerationMemory,
-    owner_edits=st.lists(st.builds(OwnerEditMemory, previous_text=texts, new_text=texts), max_size=3),
-    rejected_ideas=text_lists,
-)
 
 ALL_STRATEGIES = {
     "BusinessOut": businesses,
     "BusinessProfileOut": profiles,
     "UpdateProfileIn": profile_ins,
     "CaptureOut": captures,
-    "IdeaOut": ideas,
-    "ClaimOut": claims,
-    "AdvisoryFlagOut": flags,
-    "ContentPostOut": posts,
     "NebiusCallLogOut": nebius_logs,
-    "CaptureSubmitOut": submit_outs,
-    "CaptureSubmitIn": submit_ins,
-    "EditPostIn": edit_ins,
-    "RawPost": raw_posts,
     "RetainedClaim": retained,
-    "GenerationMemory": memories,
 }
 
 
@@ -193,17 +129,3 @@ def test_serialization_round_trip(name: str) -> None:
         _assert_round_trip(obj)
 
     check()
-
-
-# Feature: skeleton-core, Property 7: Serialization Round-Trip
-# **Validates: Requirements 13.3, 13.4**
-@given(profiles, captures, ideas, posts)
-def test_core_models_round_trip(profile, capture, idea, post) -> None:
-    """The four core models named by the property: profile, capture, idea, post."""
-    for obj in (profile, capture, idea, post):
-        _assert_round_trip(obj)
-    # Nested claims keep their source references through the round-trip.
-    restored = ContentPostOut.model_validate_json(post.model_dump_json())
-    assert [c.source_capture_id for c in restored.claims] == [
-        c.source_capture_id for c in post.claims
-    ]

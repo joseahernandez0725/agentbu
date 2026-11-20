@@ -1,15 +1,27 @@
-"""The one place that builds the Caption, the check context and the deterministic report."""
+"""The one place that builds the Caption, the check context and the deterministic report. (Moved from the base by the
+lean-base spec, with the ``CheckPack`` protocol that only this module used.)"""
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from typing import Protocol, runtime_checkable
 
-from agentbu.captions import compose_caption
 from agentbu.checks import DeterministicReport, RuleChecker
 from agentbu.checks.non_empty_text import NonEmptyTextCheck
 from agentbu.schemas import RetainedClaim
 from agentbu.style.capabilities import pack_first_person_words, pack_required_lines
-from agentbu.style.types import CheckContext, CheckPack, Network, RuleDataError
+from agentbu.style.types import CheckContext, DeterministicCheck, Network, RuleDataError
+
+from contentbu.captions import compose_caption
+
+
+@runtime_checkable
+class CheckPack(Protocol):
+    """What the post checks need from an app's pack: the checks to run. The other capabilities (languages, required
+    lines, first-person words) are read through ``agentbu.style.capabilities`` and have defaults."""
+
+    @property
+    def deterministic_checks(self) -> list[DeterministicCheck]: ...
 
 
 def run_post_checks(

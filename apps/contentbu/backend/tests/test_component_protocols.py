@@ -15,7 +15,7 @@ from contentbu.components import (
     IdeaGenerator,
     LLMReviewer,
 )
-from agentbu.schemas import RawPost
+from contentbu.schemas import RawPost
 
 
 class _Classifier:

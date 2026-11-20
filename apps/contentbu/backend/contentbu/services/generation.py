@@ -25,26 +25,25 @@ from uuid import UUID
 
 from agentbu.checks import failed_checks_payload, non_compliance_reason
 from contentbu.components.protocols import Generator, LLMReviewer
-from agentbu.repository import (
+from contentbu.repository import (
     AdvisoryFlagInput,
     ClaimInput,
-    MemoryRepository,
+    ContentRepository,
     PostInput,
 )
-from agentbu.schemas import (
-    BusinessProfileOut,
-    CaptureOut,
+from agentbu.schemas import BusinessProfileOut, CaptureOut
+from contentbu.schemas import (
     ContentPostOut,
     GenerationMemory,
     IdeaOut,
     OwnerEditMemory,
 )
-from agentbu.captions import compose_caption
-from agentbu.claims import (
+from contentbu.captions import compose_caption
+from contentbu.claims import (
     DroppedWithReason,
     resolve_claims_detailed,
 )
-from agentbu.postcheck import run_post_checks
+from contentbu.postcheck import run_post_checks
 from contentbu.services.texts import normalize_raw_post
 from agentbu.style.capabilities import resolve_post_languages
 from contentbu.pack import StylePack
@@ -74,7 +73,7 @@ class UnknownNetworkError(ValueError):
 class GenerationDeps:
     """Explicit dependencies of :func:`generate_content` (inject fakes in tests)."""
 
-    repository: MemoryRepository
+    repository: ContentRepository
     generator: Generator
     llm_reviewer: LLMReviewer
     style_pack: StylePack

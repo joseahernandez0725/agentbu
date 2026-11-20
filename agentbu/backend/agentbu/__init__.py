@@ -32,7 +32,6 @@ PUBLIC_MODULES: tuple[str, ...] = (
     "agentbu.auth.ratelimit",
     "agentbu.auth.tokens",
     "agentbu.checks",
-    "agentbu.claims",
     "agentbu.components.fakes",
     "agentbu.components.nebius",
     "agentbu.config",

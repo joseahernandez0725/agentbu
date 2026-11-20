@@ -46,8 +46,10 @@ from contentbu.api.app import create_app
 from agentbu.auth.tokens import TokenRepository  # noqa: E402
 from agentbu.config import DatabaseTestSettings  # noqa: E402
 from contentbu.limits import ContentBuLimits
-from agentbu.models import Business, ContentPost  # noqa: E402
-from agentbu.repository import BusinessProfileInput, CaptureInput, IdeaInput, MemoryRepository  # noqa: E402
+from agentbu.models import Business  # noqa: E402
+from contentbu.models import ContentPost
+from agentbu.repository import BusinessProfileInput, CaptureInput  # noqa: E402
+from contentbu.repository import IdeaInput, ContentRepository
 
 TAG = "Research Check"
 RULE_DATA = {"license_number": "0000000", "license_state": "CA"}
@@ -97,7 +99,7 @@ async def seed() -> None:
     factory = _factory(url)
     state: dict = {"businesses": {}, "tokens": {}, "demo": []}
     async with factory() as session:
-        repo = MemoryRepository(session)
+        repo = ContentRepository(session)
 
         async def business(name: str, language: str):
             biz, _, _ = await repo.upsert_business_profile(

@@ -21,8 +21,9 @@ from contentbu.components import FakeGenerator, FakeLLMReviewer
 from contentbu.limits import ContentBuLimits
 from agentbu.models import RateEvent
 from agentbu.origin import SEARCH_ENGINES
-from agentbu.repository import CaptureInput, IdeaInput
-from agentbu.schemas import RawClaim, RawPost
+from agentbu.repository import CaptureInput
+from contentbu.repository import IdeaInput
+from contentbu.schemas import RawClaim, RawPost
 from contentbu.services import GenerationDeps, InvalidTransitionError, approve_post, generate_content
 from contentbu.services.research import (
     REASON_ALREADY_ATTACHED,

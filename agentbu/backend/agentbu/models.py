@@ -55,17 +55,20 @@ class Base(DeclarativeBase):
 Base.metadata.naming_convention = NAMING_CONVENTION
 
 
-def _uuid_pk() -> Mapped[uuid.UUID]:
+# Column helpers an app uses to declare its own models on this ``Base`` with the same conventions.
+
+
+def uuid_pk() -> Mapped[uuid.UUID]:
     return mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
 
 
-def _created_at() -> Mapped[dt.datetime]:
+def created_at() -> Mapped[dt.datetime]:
     return mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 
 
-def _updated_at() -> Mapped[dt.datetime]:
+def updated_at() -> Mapped[dt.datetime]:
     return mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
@@ -74,7 +77,7 @@ def _updated_at() -> Mapped[dt.datetime]:
     )
 
 
-def _business_fk() -> Mapped[uuid.UUID]:
+def business_fk() -> Mapped[uuid.UUID]:
     return mapped_column(
         UUID(as_uuid=True),
         ForeignKey("businesses.id", ondelete="CASCADE"),
@@ -83,17 +86,17 @@ def _business_fk() -> Mapped[uuid.UUID]:
     )
 
 
-def _jsonb_default(kind: type) -> Mapped[Any]:
+def jsonb_default(kind: type) -> Mapped[Any]:
     return mapped_column(JSONB, nullable=False, default=kind)
 
 
 class Business(Base):
     __tablename__ = "businesses"
 
-    id: Mapped[uuid.UUID] = _uuid_pk()
+    id: Mapped[uuid.UUID] = uuid_pk()
     # Industry slug, e.g. "professional-services" or "restaurant".
     style_pack: Mapped[str] = mapped_column(String, nullable=False)
-    created_at: Mapped[dt.datetime] = _created_at()
+    created_at: Mapped[dt.datetime] = created_at()
 
     profile: Mapped[BusinessProfile | None] = relationship(
         back_populates="business", uselist=False, cascade="all, delete-orphan"
@@ -110,15 +113,15 @@ class BusinessProfile(Base):
         CheckConstraint("owner_language ~ '^[a-z]{2}$'", name="owner_language_format"),
     )
 
-    id: Mapped[uuid.UUID] = _uuid_pk()
-    business_id: Mapped[uuid.UUID] = _business_fk()
+    id: Mapped[uuid.UUID] = uuid_pk()
+    business_id: Mapped[uuid.UUID] = business_fk()
     name: Mapped[str] = mapped_column(Text, nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
-    audience: Mapped[Any] = _jsonb_default(list)
-    topics: Mapped[Any] = _jsonb_default(list)
-    trusted_sources: Mapped[Any] = _jsonb_default(list)
-    voice_samples: Mapped[Any] = _jsonb_default(list)
-    hard_rules: Mapped[Any] = _jsonb_default(list)
+    audience: Mapped[Any] = jsonb_default(list)
+    topics: Mapped[Any] = jsonb_default(list)
+    trusted_sources: Mapped[Any] = jsonb_default(list)
+    voice_samples: Mapped[Any] = jsonb_default(list)
+    hard_rules: Mapped[Any] = jsonb_default(list)
     # IANA zone used to tell the models what "today" is (capture spec, Requirement 12).
     timezone: Mapped[str] = mapped_column(
         String, nullable=False, default="America/Los_Angeles", server_default="America/Los_Angeles"
@@ -138,8 +141,8 @@ class BusinessProfile(Base):
     # What the owner wrote for the public: {"services": [...], "hours": [...], "areas": [...]} (lean-base, revision 0008).
     # The only free text of the profile that may be said to a stranger (with the name and the contact facts).
     public_info: Mapped[Any] = mapped_column(JSONB, nullable=False, default=dict, server_default="{}")
-    created_at: Mapped[dt.datetime] = _created_at()
-    updated_at: Mapped[dt.datetime] = _updated_at()
+    created_at: Mapped[dt.datetime] = created_at()
+    updated_at: Mapped[dt.datetime] = updated_at()
 
     business: Mapped[Business] = relationship(back_populates="profile")
 
@@ -148,8 +151,8 @@ class DiscardedCounter(Base):
     __tablename__ = "discarded_counters"
     __table_args__ = (UniqueConstraint("business_id"),)
 
-    id: Mapped[uuid.UUID] = _uuid_pk()
-    business_id: Mapped[uuid.UUID] = _business_fk()
+    id: Mapped[uuid.UUID] = uuid_pk()
+    business_id: Mapped[uuid.UUID] = business_fk()
     count: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
@@ -173,8 +176,8 @@ class Capture(Base):
         CheckConstraint("media_type IN ('','photo')", name="media_type_valid"),
     )
 
-    id: Mapped[uuid.UUID] = _uuid_pk()
-    business_id: Mapped[uuid.UUID] = _business_fk()
+    id: Mapped[uuid.UUID] = uuid_pk()
+    business_id: Mapped[uuid.UUID] = business_fk()
     source_type: Mapped[str] = mapped_column(String, nullable=False, default="manual")
     content: Mapped[str] = mapped_column(Text, nullable=False)
     classification: Mapped[str] = mapped_column(
@@ -205,7 +208,7 @@ class Capture(Base):
     media_type: Mapped[str] = mapped_column(String, nullable=False, default="", server_default="")
     owner_note: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
     photo_description: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
-    created_at: Mapped[dt.datetime] = _created_at()
+    created_at: Mapped[dt.datetime] = created_at()
 
 
 class CapturePhoto(Base):
@@ -217,167 +220,21 @@ class CapturePhoto(Base):
         UUID(as_uuid=True), ForeignKey("captures.id", ondelete="CASCADE"), primary_key=True
     )
     data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
-    created_at: Mapped[dt.datetime] = _created_at()
-
-
-class Idea(Base):
-    __tablename__ = "ideas"
-    __table_args__ = (
-        CheckConstraint("status IN ('new','used','rejected')", name="status_valid"),
-    )
-
-    id: Mapped[uuid.UUID] = _uuid_pk()
-    business_id: Mapped[uuid.UUID] = _business_fk()
-    status: Mapped[str] = mapped_column(
-        String, nullable=False, default="new", server_default="new"
-    )
-    title: Mapped[str] = mapped_column(String(80), nullable=False)
-    summary: Mapped[str] = mapped_column(
-        Text, nullable=False, default="", server_default=""
-    )
-    created_at: Mapped[dt.datetime] = _created_at()
-    updated_at: Mapped[dt.datetime] = _updated_at()
-
-    captures: Mapped[list[Capture]] = relationship(secondary="idea_captures")
-
-
-class IdeaCapture(Base):
-    """Join table: the captures an idea was derived from."""
-
-    __tablename__ = "idea_captures"
-
-    idea_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("ideas.id", ondelete="CASCADE"),
-        primary_key=True,
-    )
-    capture_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("captures.id", ondelete="CASCADE"),
-        primary_key=True,
-    )
-
-
-class ContentPost(Base):
-    __tablename__ = "content_posts"
-    __table_args__ = (
-        CheckConstraint(
-            "status IN ('draft','approved','posted')", name="status_valid"
-        ),
-    )
-
-    id: Mapped[uuid.UUID] = _uuid_pk()
-    business_id: Mapped[uuid.UUID] = _business_fk()
-    idea_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("ideas.id"), nullable=False, index=True
-    )
-    # Always equals the first language's text, so every older reader keeps working.
-    post_text: Mapped[str] = mapped_column(Text, nullable=False)
-    # An ARRAY of {"language", "text"} in the pack's language order (JSONB objects do not keep key order).
-    texts: Mapped[Any] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
-    network: Mapped[str] = mapped_column(String, nullable=False)
-    status: Mapped[str] = mapped_column(
-        String, nullable=False, default="draft", server_default="draft"
-    )
-    deterministic_compliant: Mapped[bool] = mapped_column(nullable=False)
-    non_compliance_reason: Mapped[str | None] = mapped_column(Text)
-    # Structured form of the failed deterministic checks: [{"check", "reason", "data"}].
-    failed_checks: Mapped[Any] = mapped_column(
-        JSONB, nullable=False, default=list, server_default="[]"
-    )
-    # The photo capture of the post, fixed at generation (None for a text post).
-    photo_capture_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("captures.id"), nullable=True
-    )
-    # When the owner marked the post posted, and the public link they pasted (both None until then).
-    posted_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    posted_url: Mapped[str | None] = mapped_column(Text, nullable=True)
-    created_at: Mapped[dt.datetime] = _created_at()
-    updated_at: Mapped[dt.datetime] = _updated_at()
-
-    claims: Mapped[list[Claim]] = relationship(
-        back_populates="content_post", cascade="all, delete-orphan"
-    )
-    advisory_flags: Mapped[list[AdvisoryFlag]] = relationship(
-        back_populates="content_post", cascade="all, delete-orphan"
-    )
-
-
-class Claim(Base):
-    __tablename__ = "claims"
-
-    id: Mapped[uuid.UUID] = _uuid_pk()
-    content_post_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("content_posts.id", ondelete="CASCADE"),
-        nullable=False,
-        index=True,
-    )
-    text: Mapped[str] = mapped_column(Text, nullable=False)
-    # Backstop for honesty: every stored claim resolves to a real capture.
-    source_capture_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("captures.id"), nullable=False, index=True
-    )
-    created_at: Mapped[dt.datetime] = _created_at()
-
-    content_post: Mapped[ContentPost] = relationship(back_populates="claims")
-    # The cited capture, for the origin shown with each claim. ``raise_on_sql`` makes an
-    # unloaded read fail loudly instead of hitting the database in async code; the
-    # repository eager-loads it.
-    source: Mapped[Capture | None] = relationship(
-        "Capture", viewonly=True, lazy="raise_on_sql", foreign_keys=[source_capture_id]
-    )
-
-
-class AdvisoryFlag(Base):
-    __tablename__ = "advisory_flags"
-
-    id: Mapped[uuid.UUID] = _uuid_pk()
-    content_post_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("content_posts.id", ondelete="CASCADE"),
-        nullable=False,
-        index=True,
-    )
-    rule: Mapped[str] = mapped_column(Text, nullable=False)
-    reason: Mapped[str] = mapped_column(Text, nullable=False)
-    created_at: Mapped[dt.datetime] = _created_at()
-
-    content_post: Mapped[ContentPost] = relationship(back_populates="advisory_flags")
-
-
-class OwnerEdit(Base):
-    __tablename__ = "owner_edits"
-
-    id: Mapped[uuid.UUID] = _uuid_pk()
-    business_id: Mapped[uuid.UUID] = _business_fk()
-    content_post_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("content_posts.id", ondelete="CASCADE"),
-        nullable=False,
-        index=True,
-    )
-    previous_text: Mapped[str] = mapped_column(Text, nullable=False)
-    new_text: Mapped[str] = mapped_column(Text, nullable=False)
-    # Language of the edited text.
-    language: Mapped[str] = mapped_column(
-        String(8), nullable=False, default="en", server_default="en"
-    )
-    created_at: Mapped[dt.datetime] = _created_at()
+    created_at: Mapped[dt.datetime] = created_at()
 
 
 class NebiusCallLog(Base):
     __tablename__ = "nebius_call_logs"
 
-    id: Mapped[uuid.UUID] = _uuid_pk()
-    business_id: Mapped[uuid.UUID] = _business_fk()
+    id: Mapped[uuid.UUID] = uuid_pk()
+    business_id: Mapped[uuid.UUID] = business_fk()
     model_id: Mapped[str] = mapped_column(String, nullable=False)
     input_tokens: Mapped[int] = mapped_column(Integer, nullable=False)
     output_tokens: Mapped[int] = mapped_column(Integer, nullable=False)
     estimated_cost: Mapped[Decimal] = mapped_column(Numeric(12, 8), nullable=False)
     latency_ms: Mapped[int] = mapped_column(Integer, nullable=False)
     purpose: Mapped[str] = mapped_column(String, nullable=False)
-    created_at: Mapped[dt.datetime] = _created_at()
+    created_at: Mapped[dt.datetime] = created_at()
 
 
 class ApiToken(Base):
@@ -388,11 +245,11 @@ class ApiToken(Base):
         CheckConstraint("label IN ('mcp','extension','pwa')", name="label_valid"),
     )
 
-    id: Mapped[uuid.UUID] = _uuid_pk()
-    business_id: Mapped[uuid.UUID] = _business_fk()
+    id: Mapped[uuid.UUID] = uuid_pk()
+    business_id: Mapped[uuid.UUID] = business_fk()
     label: Mapped[str] = mapped_column(String, nullable=False)
     token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
-    created_at: Mapped[dt.datetime] = _created_at()
+    created_at: Mapped[dt.datetime] = created_at()
     last_used_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -411,7 +268,7 @@ class RateEvent(Base):
         UUID(as_uuid=True), ForeignKey("api_tokens.id", ondelete="CASCADE"), nullable=False
     )
     kind: Mapped[str] = mapped_column(String, nullable=False)
-    created_at: Mapped[dt.datetime] = _created_at()
+    created_at: Mapped[dt.datetime] = created_at()
 
 
 class OwnerHandoff(Base):
@@ -426,16 +283,16 @@ class OwnerHandoff(Base):
         Index("ix_owner_handoffs_business_status_created", "business_id", "status", "created_at"),
     )
 
-    id: Mapped[uuid.UUID] = _uuid_pk()
-    business_id: Mapped[uuid.UUID] = _business_fk()
+    id: Mapped[uuid.UUID] = uuid_pk()
+    business_id: Mapped[uuid.UUID] = business_fk()
     # The plugin name of the app that made it, and a kind the app chooses ("quote_request", ...).
     app: Mapped[str] = mapped_column(String, nullable=False)
     kind: Mapped[str] = mapped_column(String, nullable=False)
     status: Mapped[str] = mapped_column(String, nullable=False, default="open", server_default="open")
     summary: Mapped[str] = mapped_column(Text, nullable=False)
     details: Mapped[Any] = mapped_column(JSONB, nullable=False, default=dict, server_default="{}")
-    created_at: Mapped[dt.datetime] = _created_at()
-    updated_at: Mapped[dt.datetime] = _updated_at()
+    created_at: Mapped[dt.datetime] = created_at()
+    updated_at: Mapped[dt.datetime] = updated_at()
 
 
 class PublicRateEvent(Base):
@@ -450,24 +307,23 @@ class PublicRateEvent(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     scope: Mapped[str] = mapped_column(String, nullable=False)
     key_hash: Mapped[str] = mapped_column(String(64), nullable=False)
-    created_at: Mapped[dt.datetime] = _created_at()
+    created_at: Mapped[dt.datetime] = created_at()
 
 
 __all__ = [
-    "AdvisoryFlag",
     "ApiToken",
     "Base",
     "Business",
     "BusinessProfile",
     "Capture",
-    "Claim",
-    "ContentPost",
     "DiscardedCounter",
-    "Idea",
-    "IdeaCapture",
     "NebiusCallLog",
-    "OwnerEdit",
     "OwnerHandoff",
     "PublicRateEvent",
     "RateEvent",
+    "business_fk",
+    "created_at",
+    "jsonb_default",
+    "updated_at",
+    "uuid_pk",
 ]

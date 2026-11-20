@@ -11,7 +11,8 @@ from sqlalchemy import delete
 import agentbu.style.loader as loader_module
 import contentbu.pack as pack_module
 from agentbu.models import Business
-from agentbu.repository import MemoryRepository, NotFoundError
+from agentbu.repository import NotFoundError
+from contentbu.repository import ContentRepository
 from agentbu.style import UnknownStylePackError
 from contentbu.pack import StylePack, clear_style_pack_cache, load_style_pack, load_style_pack_for_business
 
@@ -153,7 +154,7 @@ async def test_loads_pack_for_business_row(session_factory):
             with pytest.raises(NotFoundError):
                 from uuid import uuid4
 
-                await MemoryRepository(s).get_style_pack_slug(uuid4())
+                await ContentRepository(s).get_style_pack_slug(uuid4())
     finally:
         async with session_factory() as s:
             await s.execute(delete(Business).where(Business.id == biz_id))

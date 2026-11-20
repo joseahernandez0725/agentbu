@@ -13,8 +13,9 @@ from photo_support import make_image, temp_construction_business
 from contentbu.api.app import create_app
 from contentbu.components import FakeGenerator, FakeLLMReviewer
 from contentbu.limits import ContentBuLimits
-from agentbu.repository import CaptureInput, IdeaInput
-from agentbu.schemas import RawClaim, RawPost
+from agentbu.repository import CaptureInput
+from contentbu.repository import IdeaInput
+from contentbu.schemas import RawClaim, RawPost
 from contentbu.services import GenerationDeps, InvalidTransitionError, approve_post, generate_content
 from contentbu.pack import load_style_pack
 

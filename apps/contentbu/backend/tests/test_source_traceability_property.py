@@ -15,14 +15,11 @@ from hypothesis import given, settings, strategies as st
 from sqlalchemy import delete, func, select
 
 from contentbu.components import FakeGenerator, FakeLLMReviewer
-from agentbu.models import Business, Claim, ContentPost
-from agentbu.repository import (
-    BusinessProfileInput,
-    CaptureInput,
-    IdeaInput,
-    MemoryRepository,
-)
-from agentbu.schemas import RawClaim, RawPost
+from agentbu.models import Business
+from contentbu.models import Claim, ContentPost
+from agentbu.repository import BusinessProfileInput, CaptureInput
+from contentbu.repository import IdeaInput, ContentRepository
+from contentbu.schemas import RawClaim, RawPost
 from contentbu.services import GenerationDeps, generate_content
 from contentbu.pack import load_style_pack
 
@@ -62,7 +59,7 @@ _claim_spec = st.one_of(
 @given(specs=st.lists(_claim_spec, max_size=10))
 async def test_only_valid_source_claims_are_retained(session_factory, specs):
     async with session_factory() as setup:
-        repo = MemoryRepository(setup)
+        repo = ContentRepository(setup)
         biz, _, _ = await repo.upsert_business_profile(
             "professional-services", BusinessProfileInput(name="Trace Co")
         )
@@ -72,7 +69,7 @@ async def test_only_valid_source_claims_are_retained(session_factory, specs):
         biz_id, other_id = biz.id, other.id
     try:
         async with session_factory() as session:
-            repo = MemoryRepository(session)
+            repo = ContentRepository(session)
             own = [
                 (await repo.add_capture(biz_id, CaptureInput(content=f"own {i}"))).id
                 for i in range(3)

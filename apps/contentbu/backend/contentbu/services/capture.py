@@ -58,13 +58,10 @@ from agentbu.origin import (
     is_search_query,
     normalize_origin,
 )
-from agentbu.repository import CaptureInput, IdeaInput, MemoryRepository
-from agentbu.schemas import (
-    BusinessProfileOut,
-    CaptureOut,
-    CaptureSubmitOut,
-    IdeaOut,
-)
+from agentbu.repository import CaptureInput
+from contentbu.repository import IdeaInput, ContentRepository
+from agentbu.schemas import BusinessProfileOut, CaptureOut
+from contentbu.schemas import CaptureSubmitOut, IdeaOut
 from contentbu.services.idea_guard import fallback_idea, invented_numbers
 
 
@@ -90,7 +87,7 @@ class MediaAttachment:
 class CaptureDeps:
     """Explicit dependencies of :func:`submit_capture` (inject fakes in tests)."""
 
-    repository: MemoryRepository
+    repository: ContentRepository
     classifier: Classifier
     idea_generator: IdeaGenerator
     max_content_chars: int = DEFAULT_MAX_CONTENT_CHARS

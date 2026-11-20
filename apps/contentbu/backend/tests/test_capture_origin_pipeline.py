@@ -33,12 +33,8 @@ from contentbu.components.protocols import BusinessContext
 from agentbu.config import Settings
 from agentbu.origin import CaptureOrigin, OverrideNotAllowedError, SourceLink
 from agentbu.repository import BusinessProfileInput
-from agentbu.schemas import (
-    BusinessProfileOut,
-    CaptureOut,
-    GenerationMemory,
-    IdeaOut,
-)
+from agentbu.schemas import BusinessProfileOut, CaptureOut
+from contentbu.schemas import GenerationMemory, IdeaOut
 from contentbu.services import CaptureDeps, GenerationDeps, generate_content, submit_capture
 from contentbu.pack import load_style_pack
 

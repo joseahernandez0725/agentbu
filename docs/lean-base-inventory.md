@@ -265,7 +265,7 @@ If no answer is given to D1 to D6, section 3 is the plan.
 - **Web (306), private capture (415), SupportBu backend (133) and web (44):** unchanged, same names. The known failures are the same
   six.
 
-## 10. Order and risks (for tasks 11 to 16)
+## 10. Order and risks (for tasks 11 to 16; as run, see section 11)
 
 1. Task 11: metadata baseline and red guards first (they must fail on today's base for the right reason).
 2. Task 12: `captions.py`, `postcheck.py` (+ `CheckPack`) and, with D2 at "move", `claims.py` + `RawClaim`: no table involved.
@@ -276,3 +276,70 @@ If no answer is given to D1 to D6, section 3 is the plan.
 6. Task 16: the guards go green and the counts are compared.
 
 Nothing is committed and nothing was moved to write this file.
+
+## 11. After the move (Checkpoint 3, 20 Nov 2026)
+
+Run as 11, 12, 13, **15, 14**, 16 (approved: the base's repository imported the six models, so the models could only leave after
+the repository split). Nothing committed.
+
+### Counts against section 1, by failure name
+
+| Suite | Baseline (section 1) | Now | Failures now |
+|---|---|---|---|
+| Base | 398 passed, 1 failed (399) | **369 passed, 1 failed (370)** | `test_public_facts_property.py::test_the_check_agrees_with_the_function` (Hypothesis, same as baseline) |
+| ContentBu backend | 792 passed, 3 failed (795) | **850 passed, 3 failed (853)** | `test_d7_...`, `test_private_capture_standalone...`, `test_photo_privacy_property.py::test_k1_privacy_boundary_for_photos` (same three) |
+| ContentBu web | 306 | **306** | none |
+| Private capture | 412 passed, 3 failed | **411 passed, 4 failed (415)** | H5 both tests, H6 both tests: the known 5000 ms timeouts (task 1 had 4 as well; the count varies with load) |
+| SupportBu backend | 133 | **133** | none |
+| SupportBu web | 44 | **44** | none |
+
+The web, private-capture and SupportBu suites did not change (Requirement 9.7). No new failure name in any suite.
+
+### Every difference, explained
+
+**Moved from the base to ContentBu, same test names and bodies (42):** `test_claims.py` (7); from `test_repository_smoke.py`
+`test_captures_and_ideas_are_business_scoped`, `test_edits_and_logs_scoped_and_post_lookup_isolated`, `test_save_post_atomic_success`,
+`test_save_post_rolls_back_everything_on_failure` (4, now in `test_content_repository_smoke.py`); the full
+`test_memory_isolation_no_cross_business_leakage` (1); from `test_schemas.py` the 14 `test_json_round_trip` cases of ContentBu's shapes,
+`test_aliases_are_snake_case`, `test_from_attributes_converts_orm_objects_without_db`, `test_raw_post_parses_from_json_keeping_source_id_as_str`,
+`test_capture_submit_out_requires_exactly_one_outcome`, `test_invalid_status_rejected` (19, now in `test_content_schemas.py`); from
+`test_serialization_roundtrip.py` 9 `test_serialization_round_trip` cases and `test_core_models_round_trip` (10, now in
+`test_content_serialization_roundtrip.py`); `test_models.py::test_claim_source_capture_fk_and_join_table_pk` (1, now in the app's `test_models.py`).
+
+**New in the base (13):** `test_repository_smoke.py::test_captures_are_business_scoped` (the capture and log half of the mixed test);
+a smaller `test_memory_isolation_no_cross_business_leakage` over the base's own tables (captures, discarded counter, call logs);
+`test_schemas.py::test_capture_converts_from_an_orm_object_without_db` (the capture half of the ORM test); `test_lean_guards.py` (5);
+`test_migrations_lean.py::test_empty_upgrade_matches_baseline` (1); `test_migrate_branches.py` (4, including `test_app_branch` and the
+refusal of `alembic check` in a base-only environment). 399 - 42 + 13 = **370**.
+
+**New in ContentBu (16):** `test_lean_move.py` (9: metadata equals the baseline, `alembic check` at the head, check at `0007`, the
+models and the five moved modules live in the app); `test_content_schemas.py::test_claim_out_validates_uuid` (the `ClaimOut` half of
+`test_retained_claim_validates_uuid`, which stays in the base); four model tests in the app's `test_models.py` (the app's tables are on
+the metadata, UUID keys, indexed business keys, the two status checks moved out of the base's `test_check_constraints`);
+`test_business_delete_cascade.py` (2). 795 + 42 + 16 = **853**.
+
+### Proofs of task 14 (test database only)
+
+- **Before and after** (`.local/t14-proof-before.txt`, `.local/t14-proof-after.txt`): `downgrade base` and `upgrade head` exit 0,
+  `alembic check` "No new upgrade operations detected", 16 tables in the metadata and in the database, **0 differences** from
+  `apps/contentbu/backend/tests/data/metadata_baseline.json` and from `agentbu/backend/tests/data/database_baseline.json`. Both
+  snapshots were saved in task 11, before anything moved, and were not rewritten.
+- In the suites: `test_the_metadata_equals_the_baseline`, `test_alembic_check_reports_no_pending_change_at_the_head`,
+  `test_check_at_0007_reports_only_what_0008_adds` (only `owner_handoffs`, `public_rate_events` and `business_profiles.public_info`),
+  `test_empty_upgrade_matches_baseline` and `test_the_applied_migrations_are_unchanged` pass.
+- No `DROP`, `RENAME` or `stamp` anywhere; no revision file was added (the branch test writes its throwaway revision in a temporary
+  folder and downgrades it).
+
+### Corrections to sections 3 to 10
+
+- **The `business_support.py` risk (3.5) is real.** One `DELETE` of a business whose post has a claim fails with
+  `fk_claims_source_capture_id_captures`. The base's helper now deletes only the business, which is enough because the base can no
+  longer create posts; ContentBu's fixtures keep deleting posts first. `test_business_delete_cascade.py` proves both cases; the
+  handover note tells Team A.
+- **Section 10, item 4** promised an explicit test of a SupportBu-only environment. It was not run: SupportBu's suite runs in the
+  ContentBu environment, where both apps are installed. What is tested is the base-only environment (`alembic check` refused with a
+  message; upgrades work) and the two-app environment.
+- `CheckPack` moved with `postcheck.py`, as listed; `agentbu.claims` left `PUBLIC_MODULES`.
+- One run on this computer reported `test_deploy_config.py::test_the_repository_itself_is_clean` with four `.env` findings. Cause: the
+  suite had been started with a bare `pwsh`, which resolved to a Store alias without `git` on its PATH, so the secret scanner fell back
+  to walking the folder. Started with `$PSHOME\pwsh.exe`, `git` is found and the test passes. No `.env` was read or changed.

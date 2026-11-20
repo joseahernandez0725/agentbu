@@ -23,14 +23,11 @@ from contentbu.components import FakeGenerator, FakeLLMReviewer
 from agentbu.components.nebius import NebiusParseError
 from agentbu.testing.fixtures import ALEMBIC_DIR, alembic_env
 from contentbu.limits import ContentBuLimits
-from agentbu.models import Business, ContentPost
-from agentbu.repository import (
-    BusinessProfileInput,
-    CaptureInput,
-    IdeaInput,
-    MemoryRepository,
-)
-from agentbu.schemas import RawPost
+from agentbu.models import Business
+from contentbu.models import ContentPost
+from agentbu.repository import BusinessProfileInput, CaptureInput
+from contentbu.repository import IdeaInput, ContentRepository
+from contentbu.schemas import RawPost
 from contentbu.services import (
     EditDeps,
     GenerationDeps,
@@ -63,7 +60,7 @@ async def _wipe(session_factory, business_id):
 async def env(session_factory):
     """A fictional contractor, one capture and one idea. Yields (repo, business_id, capture_id, idea_id)."""
     async with session_factory() as session:
-        repo = MemoryRepository(session)
+        repo = ContentRepository(session)
         business, _, _ = await repo.upsert_business_profile(
             "construction",
             BusinessProfileInput(
@@ -246,7 +243,7 @@ async def test_k2_approve_post_refuses_every_post_missing_the_line(env, en_has, 
 
 async def test_a_one_language_pack_behaves_exactly_as_before(session_factory):
     async with session_factory() as session:
-        repo = MemoryRepository(session)
+        repo = ContentRepository(session)
         business, _, _ = await repo.upsert_business_profile(
             "professional-services", BusinessProfileInput(name=f"One Language Co {uuid4().hex[:8]}")
         )
@@ -298,7 +295,7 @@ async def test_app_setup_endpoint_for_both_industries(session_factory, env):
 
 async def test_app_setup_for_professional_services_lists_only_text(session_factory):
     async with session_factory() as session:
-        business, _, _ = await MemoryRepository(session).upsert_business_profile(
+        business, _, _ = await ContentRepository(session).upsert_business_profile(
             "professional-services", BusinessProfileInput(name=f"PS Setup Co {uuid4().hex[:8]}")
         )
     bid = business.id
@@ -369,7 +366,7 @@ async def test_dropped_claims_carry_a_stable_code(session_factory, env):
     repo, bid, cap_id, idea_id = env
     token = await issue_token(session_factory, bid)
     raw = RawPost(texts={"en": EN, "es": ES}, claims=[])
-    from agentbu.schemas import RawClaim
+    from contentbu.schemas import RawClaim
 
     raw.claims = [RawClaim(text="x", source_capture_id=str(uuid4()))]
     fakes = FakeComponents(generator=FakeGenerator(default=raw))

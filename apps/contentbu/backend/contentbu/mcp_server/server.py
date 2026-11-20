@@ -39,7 +39,8 @@ from agentbu.origin import (
     SourceLink,
     normalize_origin,
 )
-from agentbu.repository import MemoryRepository, NotFoundError
+from agentbu.repository import NotFoundError
+from contentbu.repository import ContentRepository
 from contentbu.services import CaptureDeps, submit_capture
 from contentbu.services.capture import capture_was_stored
 from contentbu.pack import load_style_pack
@@ -118,7 +119,7 @@ def build_server() -> MCPServer:
             raise ToolError(str(exc)) from None
 
         async with app.state.session_factory() as session:
-            repo = MemoryRepository(session)
+            repo = ContentRepository(session)
             # 2. The hourly budget of this token, before any Nebius call.
             try:
                 await RateLimiter(session, limits).check(auth.token_id, "capture")

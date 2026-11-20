@@ -22,13 +22,8 @@ from uuid import UUID
 
 from agentbu.components.nebius import NebiusClient
 from agentbu.config import Settings
-from agentbu.schemas import (
-    BusinessProfileOut,
-    CaptureOut,
-    GenerationMemory,
-    IdeaOut,
-    RawPost,
-)
+from agentbu.schemas import BusinessProfileOut, CaptureOut
+from contentbu.schemas import GenerationMemory, IdeaOut, RawPost
 from agentbu.origin import is_own_material, is_search_query_origin
 from agentbu.style.capabilities import pack_hard_rules, pack_required_lines, resolve_post_languages
 from agentbu.style.types import Network, RuleDataError

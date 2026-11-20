@@ -34,7 +34,7 @@ from agentbu.components.nebius import (
     NebiusResponse,
     NebiusTimeoutError,
 )
-from agentbu.schemas import RawPost
+from contentbu.schemas import RawPost
 
 CTX = BusinessContext(topics=("tax",), audience=("owners",))
 BIZ = uuid4()

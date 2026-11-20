@@ -20,12 +20,20 @@ from contentbu.components.generator import multi_language_schema
 from contentbu.components.fakes import canned_post
 from repo_paths import INDUSTRIES
 from agentbu.config import Settings
-from agentbu.models import Business, ContentPost
-from agentbu.repository import BusinessProfileInput, CaptureInput, IdeaInput, MemoryRepository
-from agentbu.schemas import BusinessProfileOut, CaptureOut, GenerationMemory, IdeaOut, OwnerEditMemory, RawPost
+from agentbu.models import Business
+from contentbu.models import ContentPost
+from agentbu.repository import BusinessProfileInput, CaptureInput
+from contentbu.repository import IdeaInput, ContentRepository
+from agentbu.schemas import BusinessProfileOut, CaptureOut
+from contentbu.schemas import (
+    GenerationMemory,
+    IdeaOut,
+    OwnerEditMemory,
+    RawPost,
+)
 from agentbu.seed import read_seed_file
 from contentbu.services import EditDeps, GenerationDeps, edit_post, generate_content
-from agentbu.postcheck import run_post_checks
+from contentbu.postcheck import run_post_checks
 from agentbu.style.capabilities import pack_required_lines, resolve_post_languages
 from contentbu.pack import load_style_pack
 from agentbu.schemas import RetainedClaim
@@ -223,7 +231,7 @@ async def _wipe(session_factory, business_id):
 async def env(session_factory):
     """A fictional professional-services business with one verified capture and one idea."""
     async with session_factory() as session:
-        repo = MemoryRepository(session)
+        repo = ContentRepository(session)
         business, _, _ = await repo.upsert_business_profile(
             "professional-services",
             BusinessProfileInput(name=f"Languages Co {uuid4().hex[:8]}", topics=("taxes",), audience=("owners",)),

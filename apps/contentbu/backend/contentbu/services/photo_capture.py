@@ -19,7 +19,7 @@ from uuid import UUID
 from contentbu.components.vision import PhotoDescriber
 from agentbu.media.images import DEFAULT_MAX_PIXELS, sanitize_photo
 from agentbu.origin import CaptureOrigin
-from agentbu.schemas import CaptureSubmitOut
+from contentbu.schemas import CaptureSubmitOut
 from contentbu.services.capture import CaptureDeps, MediaAttachment, submit_capture
 from contentbu.services.photo_guard import describe_honestly
 from agentbu.style.capabilities import pack_capture_inputs, pack_trade_terms

@@ -17,7 +17,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from agentbu.repository import MemoryRepository
+from contentbu.repository import ContentRepository
 from agentbu.style.loader import (
     UnknownStylePackError,
     check_slug,
@@ -125,7 +125,7 @@ async def load_style_pack_for_business(
     contentbu_industries_dir: Path | str | None = None,
 ) -> StylePack:
     """Read ``businesses.style_pack`` for the business and return its pack."""
-    slug = await MemoryRepository(session).get_style_pack_slug(business_id)
+    slug = await ContentRepository(session).get_style_pack_slug(business_id)
     return load_style_pack(slug, contentbu_industries_dir)
 
 

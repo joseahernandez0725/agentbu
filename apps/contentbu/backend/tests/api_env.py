@@ -16,23 +16,24 @@ from contentbu.api.app import create_app
 from agentbu.auth.tokens import TokenRepository
 from contentbu.components import FakeGenerator
 from contentbu.limits import ContentBuLimits
-from agentbu.schemas import RawPost
+from contentbu.schemas import RawPost
 from agentbu.models import (
     Business,
     BusinessProfile,
     Capture,
+    RateEvent,
+)
+from contentbu.models import (
     Claim,
     ContentPost,
     Idea,
     OwnerEdit,
-    RateEvent,
 )
-from agentbu.repository import (
-    BusinessProfileInput,
-    CaptureInput,
+from agentbu.repository import BusinessProfileInput, CaptureInput
+from contentbu.repository import (
     ClaimInput,
     IdeaInput,
-    MemoryRepository,
+    ContentRepository,
     PostInput,
 )
 
@@ -60,7 +61,7 @@ class Env:
 
     async def setup(self) -> None:
         async with self.session_factory() as s:
-            repo = MemoryRepository(s)
+            repo = ContentRepository(s)
             a, _, _ = await repo.upsert_business_profile(
                 "professional-services", BusinessProfileInput(name=f"Auth Co A {self.suffix}", topics=("tax",))
             )
@@ -107,7 +108,7 @@ class Env:
             posts = (await s.execute(select(ContentPost.status, ContentPost.post_text).where(ContentPost.business_id == self.a))).all()
             ideas = (await s.execute(select(Idea.status).where(Idea.business_id == self.a))).all()
             profile = (await s.execute(select(BusinessProfile.name, BusinessProfile.timezone).where(BusinessProfile.business_id == self.a))).all()
-            counter = await MemoryRepository(s).get_discarded_count(self.a)
+            counter = await ContentRepository(s).get_discarded_count(self.a)
             return {
                 "captures": await count(Capture, Capture.business_id),
                 "owner_edits": await count(OwnerEdit, OwnerEdit.business_id),

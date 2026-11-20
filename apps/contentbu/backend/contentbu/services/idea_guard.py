@@ -19,7 +19,7 @@ import re
 from collections.abc import Iterable
 
 from contentbu.components.protocols import IdeaConcept
-from agentbu.schemas import clip_title
+from contentbu.schemas import clip_title
 
 _NUMBER_RE = re.compile(r"\d+")
 

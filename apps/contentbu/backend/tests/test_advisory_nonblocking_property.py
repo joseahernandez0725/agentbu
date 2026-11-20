@@ -20,14 +20,12 @@ from sqlalchemy.orm import selectinload
 from agentbu.checks import RuleChecker, non_compliance_reason
 from contentbu.components import FakeGenerator, FakeLLMReviewer
 from contentbu.components.protocols import AdvisoryFlag
-from agentbu.models import Business, ContentPost
-from agentbu.repository import (
-    BusinessProfileInput,
-    CaptureInput,
-    IdeaInput,
-    MemoryRepository,
-)
-from agentbu.schemas import RawClaim, RawPost, RetainedClaim
+from agentbu.models import Business
+from contentbu.models import ContentPost
+from agentbu.repository import BusinessProfileInput, CaptureInput
+from contentbu.repository import IdeaInput, ContentRepository
+from agentbu.schemas import RetainedClaim
+from contentbu.schemas import RawClaim, RawPost
 from contentbu.services import (
     GenerationDeps,
     InvalidTransitionError,
@@ -109,14 +107,14 @@ async def _load_post(session, post_id) -> ContentPost:
 @given(sc=_scenario)
 async def test_advisory_flags_are_non_blocking(session_factory, sc):
     async with session_factory() as s:
-        repo = MemoryRepository(s)
+        repo = ContentRepository(s)
         business, _, _ = await repo.upsert_business_profile(
             "professional-services", BusinessProfileInput(name="Advisory Co")
         )
         business_id = business.id
     try:
         async with session_factory() as session:
-            repo = MemoryRepository(session)
+            repo = ContentRepository(session)
             cap = await repo.add_capture(business_id, CaptureInput(content="Source body"))
             ideas = [
                 await repo.add_idea(

@@ -1,4 +1,4 @@
-"""Claim resolution: keep only claims whose source is a real capture (Req 8.1, 8.2)."""
+"""Claim resolution: keep only claims whose source is a real capture (Req 8.1, 8.2). (Moved from the base by the lean-base spec.)"""
 
 from __future__ import annotations
 
@@ -6,7 +6,8 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
-from agentbu.schemas import RawClaim, RetainedClaim
+from agentbu.schemas import RetainedClaim
+from contentbu.schemas import RawClaim
 
 # Req 8.4: reason reported for every dropped claim.
 UNRESOLVED_SOURCE_REASON = "unresolved source_capture_id"

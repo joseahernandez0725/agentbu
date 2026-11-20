@@ -18,15 +18,11 @@ from sqlalchemy import delete
 
 from contentbu.components import FakeGenerator, FakeLLMReviewer, FakeNebiusClient, NebiusGenerator
 from agentbu.config import Settings
-from agentbu.models import Business, ContentPost
-from agentbu.repository import (
-    BusinessProfileInput,
-    CaptureInput,
-    IdeaInput,
-    MemoryRepository,
-    PostInput,
-)
-from agentbu.schemas import RawPost
+from agentbu.models import Business
+from contentbu.models import ContentPost
+from agentbu.repository import BusinessProfileInput, CaptureInput
+from contentbu.repository import IdeaInput, ContentRepository, PostInput
+from contentbu.schemas import RawPost
 from contentbu.services import GenerationDeps, generate_content
 from contentbu.pack import load_style_pack
 
@@ -66,7 +62,7 @@ async def _seed(session_factory, sc):
     """Seed business A (with scenario memory) and B (marked foreign memory)."""
     marker = f"⟦OTHER-{uuid4()}⟧"
     async with session_factory() as s:
-        repo = MemoryRepository(s)
+        repo = ContentRepository(s)
         a, _, _ = await repo.upsert_business_profile(
             "professional-services",
             BusinessProfileInput(name="Ctx Co", voice_samples=tuple(sc["voice"])),
@@ -147,7 +143,7 @@ async def test_generator_context_contains_all_memory(session_factory, sc):
     a_id, b_id = ids
     try:
         async with session_factory() as session:
-            repo = MemoryRepository(session)
+            repo = ContentRepository(session)
             target, cap, stored_edits = await _populate(repo, a_id, b_id, marker, sc)
             # -- layer 1: the payload handed to the generator ------------------------------------------------
             gen = FakeGenerator.with_sources("A post.", [])

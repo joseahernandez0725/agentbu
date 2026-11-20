@@ -150,11 +150,3 @@ class Industry(Protocol):
 
     slug: str
 
-
-@runtime_checkable
-class CheckPack(Protocol):
-    """What the post checks need from an app's pack: the checks to run. The other capabilities (languages, required
-    lines, first-person words) are read through ``agentbu.style.capabilities`` and have defaults."""
-
-    @property
-    def deterministic_checks(self) -> list[DeterministicCheck]: ...

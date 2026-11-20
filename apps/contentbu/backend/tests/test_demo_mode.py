@@ -16,7 +16,7 @@ from capture_support import bearer
 from sqlalchemy import delete
 
 from agentbu.models import PublicRateEvent
-from agentbu.repository import IdeaInput, MemoryRepository
+from contentbu.repository import IdeaInput, ContentRepository
 from contentbu.api.app import create_app
 from contentbu.limits import ContentBuLimits
 
@@ -63,7 +63,7 @@ def generate_url(env: Env, idea_id=None) -> str:
 async def new_idea(env: Env):
     """A fresh ``new`` idea: a live generation marks its idea used, so each live request needs its own."""
     async with env.session_factory() as session:
-        idea = await MemoryRepository(session).add_idea(env.a, IdeaInput(title="Taxes again", capture_ids=(env.ids["cid"],)))
+        idea = await ContentRepository(session).add_idea(env.a, IdeaInput(title="Taxes again", capture_ids=(env.ids["cid"],)))
         return idea.id
 
 

@@ -38,13 +38,13 @@ from contentbu.api.app import create_app
 from agentbu.auth.tokens import TokenRepository  # noqa: E402
 from agentbu.config import DatabaseTestSettings  # noqa: E402
 from contentbu.limits import ContentBuLimits
-from agentbu.models import Business, ContentPost  # noqa: E402
-from agentbu.repository import (  # noqa: E402
-    BusinessProfileInput,
-    CaptureInput,
+from agentbu.models import Business  # noqa: E402
+from contentbu.models import ContentPost
+from agentbu.repository import BusinessProfileInput, CaptureInput
+from contentbu.repository import (
     ClaimInput,
     IdeaInput,
-    MemoryRepository,
+    ContentRepository,
     PostInput,
 )
 from sqlalchemy import update  # noqa: E402
@@ -113,7 +113,7 @@ async def seed() -> None:
     factory = _factory(url)
     state: dict = {"businesses": {}, "tokens": {}, "demo": []}
     async with factory() as session:
-        repo = MemoryRepository(session)
+        repo = ContentRepository(session)
 
         async def business(slug, name, language, rule_data=None):
             biz, _, _ = await repo.upsert_business_profile(

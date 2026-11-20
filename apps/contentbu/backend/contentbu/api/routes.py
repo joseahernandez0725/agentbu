@@ -13,8 +13,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, File, Form, Request, Response, UploadFile, status
 from fastapi.exceptions import RequestValidationError
 
-from agentbu.api.deps import RepoDep, SessionDep
-from contentbu.api.deps import PipelineDep, StylePackDep
+from agentbu.api.deps import SessionDep
+from contentbu.api.deps import ContentRepoDep, PipelineDep, StylePackDep
 from agentbu.auth.deps import (
     EXTENSION_AUTH,
     EXTENSION_CAPTURE_LIMIT,
@@ -30,19 +30,24 @@ from contentbu.pack import load_style_pack
 from agentbu.style.types import Network
 from agentbu.origin import CaptureOrigin, SourceLink
 from agentbu.profile_rules import find_todo_markers, validate_default_languages, validate_rule_data
-from agentbu.repository import BusinessProfileInput, MemoryRepository, NotFoundError
+from agentbu.repository import BusinessProfileInput, NotFoundError
+from contentbu.repository import ContentRepository
 from agentbu.schemas import (
-    AddSourcesIn,
-    AttachResearchIn,
-    AppSetupOut,
     BusinessOut,
     BusinessProfileOut,
     CaptureOut,
+    DiscardedCountOut,
+    NebiusCallLogOut,
+    UpdateProfileIn,
+)
+from contentbu.schemas import (
+    AddSourcesIn,
+    AttachResearchIn,
+    AppSetupOut,
     CaptureSubmitIn,
     CaptureSubmitOut,
     ContentPostOut,
     DemoBusinessOut,
-    DiscardedCountOut,
     DroppedClaimOut,
     EditPostIn,
     ExtensionCaptureIn,
@@ -52,10 +57,8 @@ from agentbu.schemas import (
     IdeaStatus,
     MarkPostedIn,
     MeOut,
-    NebiusCallLogOut,
     NetworkOut,
     PostStatus,
-    UpdateProfileIn,
 )
 from agentbu.style.capabilities import pack_capture_inputs, pack_languages, resolve_post_languages
 from contentbu.services.photo_capture import (
@@ -107,18 +110,18 @@ def _network_out(n: Network) -> NetworkOut:
 
 
 @router.get("", response_model=BusinessOut)
-async def get_business(business_id: UUID, repo: RepoDep) -> BusinessOut:
+async def get_business(business_id: UUID, repo: ContentRepoDep) -> BusinessOut:
     return BusinessOut.model_validate(await repo.get_business(business_id))
 
 
 @router.get("/profile", response_model=BusinessProfileOut)
-async def get_profile(business_id: UUID, repo: RepoDep) -> BusinessProfileOut:
+async def get_profile(business_id: UUID, repo: ContentRepoDep) -> BusinessProfileOut:
     return BusinessProfileOut.model_validate(await repo.get_profile(business_id))
 
 
 @router.put("/profile", response_model=BusinessProfileOut, dependencies=_AUTH)
 async def put_profile(
-    business_id: UUID, body: UpdateProfileIn, repo: RepoDep, style_pack: StylePackDep
+    business_id: UUID, body: UpdateProfileIn, repo: ContentRepoDep, style_pack: StylePackDep
 ) -> BusinessProfileOut:
     # Same two checks as the seed. Failures name the field and never echo the submitted value.
     problems: list[dict[str, object]] = []
@@ -156,7 +159,7 @@ async def put_profile(
 
 @router.get("/app", response_model=AppSetupOut)
 async def get_app_setup(
-    business_id: UUID, repo: RepoDep, style_pack: StylePackDep
+    business_id: UUID, repo: ContentRepoDep, style_pack: StylePackDep
 ) -> AppSetupOut:
     """How the PWA configures itself: capture screens, languages, networks. No profile content."""
     profile = await repo.get_profile(business_id)
@@ -194,7 +197,7 @@ async def post_capture(
     body: CaptureSubmitIn,
     request: Request,
     response: Response,
-    repo: RepoDep,
+    repo: ContentRepoDep,
     pipeline: PipelineDep,
 ) -> CaptureSubmitOut:
     limits = request.app.state.limits
@@ -233,7 +236,7 @@ async def post_photo_capture(
     business_id: UUID,
     request: Request,
     response: Response,
-    repo: RepoDep,
+    repo: ContentRepoDep,
     pipeline: PipelineDep,
     photo: UploadFile = File(...),  # noqa: B008
     note: str = Form(""),
@@ -284,7 +287,7 @@ async def add_capture_sources(
     capture_id: UUID,
     body: AddSourcesIn,
     request: Request,
-    repo: RepoDep,
+    repo: ContentRepoDep,
     style_pack: StylePackDep,
 ) -> CaptureOut:
     """Give an existing capture a source: it becomes verified and its posts are re-checked."""
@@ -297,13 +300,13 @@ async def add_capture_sources(
 
 
 @router.get("/captures", response_model=list[CaptureOut])
-async def list_captures(business_id: UUID, repo: RepoDep) -> list[CaptureOut]:
+async def list_captures(business_id: UUID, repo: ContentRepoDep) -> list[CaptureOut]:
     return [CaptureOut.model_validate(c) for c in await repo.list_captures(business_id)]
 
 
 @router.get("/captures/{capture_id}/photo")
 async def get_capture_photo(
-    business_id: UUID, capture_id: UUID, repo: RepoDep, download: bool = False
+    business_id: UUID, capture_id: UUID, repo: ContentRepoDep, download: bool = False
 ) -> Response:
     """The stored photo of a photo capture. Open read: every stored photo is one the owner uploaded to publish.
 
@@ -329,7 +332,7 @@ async def get_capture_photo(
 
 
 @router.get("/discarded-count", response_model=DiscardedCountOut)
-async def discarded_count(business_id: UUID, repo: RepoDep) -> DiscardedCountOut:
+async def discarded_count(business_id: UUID, repo: ContentRepoDep) -> DiscardedCountOut:
     return DiscardedCountOut(discarded_count=await repo.get_discarded_count(business_id))
 
 
@@ -338,19 +341,19 @@ async def discarded_count(business_id: UUID, repo: RepoDep) -> DiscardedCountOut
 
 @router.get("/ideas", response_model=list[IdeaOut])
 async def list_ideas(
-    business_id: UUID, repo: RepoDep, status: IdeaStatus | None = None
+    business_id: UUID, repo: ContentRepoDep, status: IdeaStatus | None = None
 ) -> list[IdeaOut]:
     return [IdeaOut.model_validate(i) for i in await repo.list_ideas(business_id, status)]
 
 
 @router.post("/ideas/{idea_id}/reject", response_model=IdeaOut, dependencies=_AUTH)
-async def reject(business_id: UUID, idea_id: UUID, repo: RepoDep) -> IdeaOut:
+async def reject(business_id: UUID, idea_id: UUID, repo: ContentRepoDep) -> IdeaOut:
     return await reject_idea(repo, business_id, idea_id)
 
 
 @router.post("/ideas/{idea_id}/captures", response_model=IdeaOut, dependencies=_AUTH)
 async def attach_idea_research(
-    business_id: UUID, idea_id: UUID, body: AttachResearchIn, repo: RepoDep
+    business_id: UUID, idea_id: UUID, body: AttachResearchIn, repo: ContentRepoDep
 ) -> IdeaOut:
     """Add one of the owner's research captures to a ``new`` idea. No Nebius call, so no rate slot."""
     return await attach_research(repo, business_id, idea_id, body.capture_id)
@@ -365,7 +368,7 @@ async def generate(
     business_id: UUID,
     idea_id: UUID,
     body: GeneratePostIn,
-    repo: RepoDep,
+    repo: ContentRepoDep,
     pipeline: PipelineDep,
     request: Request,
     mode: ModeDep,
@@ -396,7 +399,7 @@ async def generate(
     )
 
 
-async def _earlier_post(repo: MemoryRepository, business_id: UUID, idea_id: UUID, network: str) -> GeneratedPostOut:
+async def _earlier_post(repo: ContentRepository, business_id: UUID, idea_id: UUID, network: str) -> GeneratedPostOut:
     """The newest post generated earlier for the idea and network, else for the network, else any, marked ``demo``."""
     posts = await repo.list_posts(business_id)
     candidates = (
@@ -415,13 +418,13 @@ async def _earlier_post(repo: MemoryRepository, business_id: UUID, idea_id: UUID
 
 @router.get("/posts", response_model=list[ContentPostOut])
 async def list_posts(
-    business_id: UUID, repo: RepoDep, status: PostStatus | None = None
+    business_id: UUID, repo: ContentRepoDep, status: PostStatus | None = None
 ) -> list[ContentPostOut]:
     return [ContentPostOut.model_validate(p) for p in await repo.list_posts(business_id, status)]
 
 
 @router.get("/posts/{post_id}", response_model=ContentPostOut)
-async def get_post(business_id: UUID, post_id: UUID, repo: RepoDep) -> ContentPostOut:
+async def get_post(business_id: UUID, post_id: UUID, repo: ContentRepoDep) -> ContentPostOut:
     return ContentPostOut.model_validate(await repo.get_post(business_id, post_id))
 
 
@@ -432,7 +435,7 @@ async def put_post(
     business_id: UUID,
     post_id: UUID,
     body: EditPostIn,
-    repo: RepoDep,
+    repo: ContentRepoDep,
     pipeline: PipelineDep,
 ) -> ContentPostOut:
     return await edit_post(
@@ -444,7 +447,7 @@ async def put_post(
 
 
 @router.post("/posts/{post_id}/approve", response_model=ContentPostOut, dependencies=_AUTH)
-async def approve(business_id: UUID, post_id: UUID, repo: RepoDep) -> ContentPostOut:
+async def approve(business_id: UUID, post_id: UUID, repo: ContentRepoDep) -> ContentPostOut:
     return await approve_post(repo, business_id, post_id)
 
 
@@ -452,7 +455,7 @@ async def approve(business_id: UUID, post_id: UUID, repo: RepoDep) -> ContentPos
 async def post_it(
     business_id: UUID,
     post_id: UUID,
-    repo: RepoDep,
+    repo: ContentRepoDep,
     style_pack: StylePackDep,
     body: MarkPostedIn | None = None,
 ) -> ContentPostOut:
@@ -464,7 +467,7 @@ async def post_it(
 
 
 @router.get("/nebius-logs", response_model=list[NebiusCallLogOut])
-async def nebius_logs(business_id: UUID, repo: RepoDep) -> list[NebiusCallLogOut]:
+async def nebius_logs(business_id: UUID, repo: ContentRepoDep) -> list[NebiusCallLogOut]:
     return [NebiusCallLogOut.model_validate(r) for r in await repo.list_nebius_logs(business_id)]
 
 
@@ -488,7 +491,7 @@ async def post_extension_capture(
     auth: ExtensionAuthDep,
 ) -> CaptureSubmitOut:
     limits = request.app.state.limits
-    repo = MemoryRepository(session, build_photo_store(limits.photo_store, session))
+    repo = ContentRepository(session, build_photo_store(limits.photo_store, session))
     await repo.get_business(auth.business_id)  # NotFoundError -> 404
     style_pack = load_style_pack(await repo.get_style_pack_slug(auth.business_id), request.app.state.contentbu_industries_dir)
     c = await request.app.state.component_factory(repo, auth.business_id, style_pack)
@@ -526,7 +529,7 @@ PwaTokenAuthDep = Annotated[AuthContext, Depends(PWA_TOKEN_AUTH)]
 @devices_router.get("/me", response_model=MeOut)
 async def get_me(session: SessionDep, auth: PwaTokenAuthDep, request: Request) -> MeOut:
     """Which business a ``pwa`` token belongs to: its id, name and industry, and nothing else."""
-    repo = MemoryRepository(session, build_photo_store(request.app.state.limits.photo_store, session))
+    repo = ContentRepository(session, build_photo_store(request.app.state.limits.photo_store, session))
     profile = await repo.get_profile(auth.business_id)  # NotFoundError -> 404
     return MeOut(id=auth.business_id, name=profile.name, industry=await repo.get_style_pack_slug(auth.business_id))
 
@@ -534,7 +537,7 @@ async def get_me(session: SessionDep, auth: PwaTokenAuthDep, request: Request) -
 @devices_router.get("/demo-businesses", response_model=list[DemoBusinessOut])
 async def list_demo_businesses(session: SessionDep, request: Request) -> list[DemoBusinessOut]:
     """The businesses this deployment declares as public demos (``PUBLIC_DEMO_BUSINESS_IDS``): id and name. Open, no parameters."""
-    repo = MemoryRepository(session, build_photo_store(request.app.state.limits.photo_store, session))
+    repo = ContentRepository(session, build_photo_store(request.app.state.limits.photo_store, session))
     out: list[DemoBusinessOut] = []
     for business_id in request.app.state.limits.public_demo_business_ids:
         try:

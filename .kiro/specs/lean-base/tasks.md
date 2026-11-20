@@ -183,17 +183,17 @@ Working rules for every task:
   - **Stop. The owner looks, answers, and Team A may review before the move starts.**
   - _Requirements: 15.6, 15.7_
 
-- [ ] 10. The Inventory (priority c) and **CHECKPOINT 2**
+- [x] 10. The Inventory (priority c) and **CHECKPOINT 2**
   - [x] 10.1 Write the Inventory
     - `docs/lean-base-inventory.md`: every class, function, module, schema and test that moves, with the destination and the reason;
       everything that stays and why; the mixed methods; what `claims` does (Question 15); the baseline of task 1; the decision for each
       item of "What else is single-app". Corrects the design's lists against the code (counts the lines of `repository.py` that move).
     - _Requirements: 8.1, 8.2, 8.3, 8.5, 9.5_
-  - [ ] 10.2 **Stop for the owner's look.** Nothing moves before the answer.
+  - [x] 10.2 **Stop for the owner's look.** Nothing moves before the answer.
     - _Requirements: 8.4_
 
-- [ ] 11. Guards and snapshots first (priority c)
-  - [ ] 11.1 Metadata baseline and the red guards
+- [x] 11. Guards and snapshots first (priority c)
+  - [x] 11.1 Metadata baseline and the red guards
     - Save `tests/data/metadata_baseline.json` (tables, columns with type and nullability, server defaults, constraint names and texts,
       indexes, foreign keys) from the **current** metadata, in the ContentBu environment.
     - Write the guards that fail on today's base (the tables allowlist of Requirement 11.2, the moved-names scan, the "metadata equals
@@ -202,25 +202,25 @@ Working rules for every task:
       aliases until task 14 ends.
     - _Requirements: 9.3, 11.1, 11.2, 11.3, 11.4_
 
-- [ ] 12. Move `captions.py` and `postcheck.py` (priority c)
-  - [ ] 12.1 Move and repoint
+- [x] 12. Move `captions.py` and `postcheck.py` (priority c)
+  - [x] 12.1 Move and repoint
     - To `contentbu/captions.py` and `contentbu/postcheck.py`; update the three importers in ContentBu; the base no longer has them.
       Suites at the baseline.
     - _Requirements: 9.1, 9.2_
 
-- [ ] 13. Move the ContentBu-only schemas (priority c)
-  - [ ] 13.1 Move and repoint
+- [x] 13. Move the ContentBu-only schemas (priority c)
+  - [x] 13.1 Move and repoint
     - To `contentbu/schemas.py` per the Inventory; the base's `__all__` shrinks; the 14 importers are updated. `test_restructure_guards.py`
       passes unchanged (the OpenAPI hash does not move). The base tests `test_schemas.py` and `test_serialization_roundtrip.py` move
       their ContentBu cases.
     - _Requirements: 9.1, 9.2, 9.6_
 
-- [ ] 14. Move the models, load apps in `env.py`, build `agentbu.migrate` (priority c)
-  - [ ] 14.1 Move the models
+- [x] 14. Move the models, load apps in `env.py`, build `agentbu.migrate` (priority c)
+  - [x] 14.1 Move the models
     - `Idea`, `IdeaCapture`, `ContentPost`, `Claim`, `AdvisoryFlag`, `OwnerEdit` to `contentbu/models.py` on the same `Base`.
       `ContentBuPlugin` imports the module at load. The metadata baseline test and `test_empty_upgrade_matches_baseline` pass.
     - _Requirements: 9.1, 9.3, 10.3_
-  - [ ] 14.2 `env.py` and the wrapper
+  - [x] 14.2 `env.py` and the wrapper
     - `env.py` calls `discover_plugins()` so installed apps register their models, and refuses `check` and autogenerate in a base-only
       environment with a message. `agentbu/migrate.py`: base chain plus each installed plugin's `migrations_dir`, one command
       (`python -m agentbu.migrate upgrade heads`). Plain `alembic` keeps working on the Base_Chain.
@@ -229,8 +229,8 @@ Working rules for every task:
       `docs/lean-base-handover.md`; no `deploy/` file is edited.
     - _Requirements: 10.2, 10.6, 10.7_
 
-- [ ] 15. Split the repository (priority c)
-  - [ ] 15.1 `ContentRepository`
+- [x] 15. Split the repository (priority c)
+  - [x] 15.1 `ContentRepository`
     - The idea and post methods, inputs and errors move to `contentbu/repository.py` (`ContentRepository(MemoryRepository)`); the
       base keeps the rest; ContentBu's dependencies, services and routes use the new class; `apply_capture_sources`,
       `list_posts_citing_capture` and `get_capture_trust` land where the Inventory said. No function exists twice.
@@ -238,8 +238,8 @@ Working rules for every task:
       ContentBu cases to the app's suite (moved, not deleted).
     - _Requirements: 9.1, 9.4, 9.5_
 
-- [ ] 16. Tighten the guards and compare the counts (priority c)
-  - [ ] 16.1 Green guards, the counts
+- [x] 16. Tighten the guards and compare the counts (priority c)
+  - [x] 16.1 Green guards, the counts
     - The red guards of task 11 are green. The old aliases of the model helpers are removed. Run the four suites; compare the counts and
       the names of the failures with the baseline; **every difference is explained** (a test moved, not lost). The web and private-capture
       suites did not change.
@@ -319,6 +319,32 @@ Given on 19 Nov 2026 after reviewing the spec.
 - **Question 21: the base combines the limits of every installed app** instead of reading only the first plugin's, with a test of two
   fake plugins. Done as task 5.5.
 - **Task 10 (the move) is not started.** SupportBu comes first, built with the new-app hook, from a separate brief.
+
+### After Checkpoint 2 (the Inventory, `docs/lean-base-inventory.md`)
+
+- **Checkpoint 2 approved. D1 to D7 accepted as written.** Stay in the base: `origin.py` (with the `Capture` tool), `style/capabilities.py`
+  (whole), `PromptTemplate` and `AdvisoryRule`, the four `PWA_*`/`EXTENSION_*` limit instances, `testing/number_oracle.py`. Move to
+  ContentBu: `claims.py`, `RawClaim` and `Claim` (with `ContentPost`).
+- Tasks 11 to 16 follow section 10 of the Inventory; the plan **stops after task 16 (Checkpoint 3)** with the counts against the baseline
+  of the Inventory (section 1) by failure name. Task 17 is not started.
+- Task 14 is proved before and after: identical metadata snapshot, `alembic check` clean on a test database at the head, and
+  `upgrade head` on an empty test database creating exactly what it creates today. No `DROP`, `RENAME` or `stamp`.
+- Task 15 checks the `business_support.py` cascade risk of the Inventory (3.5).
+- After the PowerShell 7 switch: the order change is approved (task 15 before task 14, same task 14 checks).
+
+### Checkpoint 3 (tasks 11 to 16 done; task 17 not started)
+
+- **Order actually run:** 11, 12, 13, 15, 14, 16. The repository split came before the models because the base's `repository.py`
+  imported the six models; moving the models first would have made the base import the app.
+- **Task 14 proof, before and after** (test database only, `.local/lb_db.py prove`): `upgrade head` exit 0, `alembic check` "No new
+  upgrade operations detected", 16 tables in the metadata and in the database, 0 differences from `metadata_baseline.json` and from
+  `database_baseline.json` (both taken before anything moved). In the suites: `test_the_metadata_equals_the_baseline`,
+  `test_alembic_check_reports_no_pending_change_at_the_head`, `test_check_at_0007_reports_only_what_0008_adds` (ContentBu) and
+  `test_empty_upgrade_matches_baseline` (base) pass. No `DROP`, `RENAME` or `stamp`; no revision file was added; `0001` to `0008` unchanged.
+- **The cascade risk is real:** one `DELETE` of a business fails with `fk_claims_source_capture_id_captures` while a post's claim cites
+  one of its captures. The base's helper deletes only the business (the base cannot create posts any more); ContentBu's fixtures keep
+  deleting posts first. Proved by `apps/contentbu/backend/tests/test_business_delete_cascade.py`, written in the handover note.
+- **Counts against the Inventory baseline, by failure name:** see `docs/lean-base-inventory.md`, section 11.
 
 ## Notes for review
 

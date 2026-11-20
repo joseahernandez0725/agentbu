@@ -12,7 +12,7 @@ from contentbu.api.app import create_app
 from contentbu.components import FakeGenerator, FakeIdeaGenerator, FakeLLMReviewer
 from contentbu.components.protocols import Classification
 from agentbu.origin import CaptureOrigin, SourceLink
-from agentbu.schemas import RawClaim, RawPost
+from contentbu.schemas import RawClaim, RawPost
 from contentbu.services import CaptureDeps, GenerationDeps, generate_content, submit_capture
 from contentbu.pack import load_style_pack
 

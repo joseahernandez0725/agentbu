@@ -22,8 +22,9 @@ from contentbu.components.protocols import Classification
 from contentbu.limits import ContentBuLimits
 from agentbu.models import RateEvent
 from agentbu.origin import CaptureOrigin
-from agentbu.repository import CaptureInput, IdeaInput
-from agentbu.schemas import RawClaim, RawPost
+from agentbu.repository import CaptureInput
+from contentbu.repository import IdeaInput
+from contentbu.schemas import RawClaim, RawPost
 from contentbu.services import CaptureDeps, GenerationDeps, generate_content, submit_capture
 from contentbu.pack import load_style_pack
 
@@ -153,10 +154,10 @@ async def test_the_31st_capture_in_an_hour_gets_429_and_calls_nebius_zero_times(
 
 
 async def _count_captures(session_factory, bid):
-    from agentbu.repository import MemoryRepository
+    from contentbu.repository import ContentRepository
 
     async with session_factory() as s:
-        return await MemoryRepository(s).list_captures(bid)
+        return await ContentRepository(s).list_captures(bid)
 
 
 async def test_a_discarded_personal_capture_still_consumes_a_slot(session_factory):

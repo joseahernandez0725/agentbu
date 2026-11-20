@@ -16,8 +16,10 @@ from photo_support import make_image, temp_construction_business
 from agentbu.checks import OwnVoiceCheck
 from contentbu.components import FakeGenerator, FakeLLMReviewer
 from agentbu.origin import SourceLink, is_own_material
-from agentbu.repository import CaptureInput, IdeaInput
-from agentbu.schemas import RawClaim, RawPost, RetainedClaim
+from agentbu.repository import CaptureInput
+from contentbu.repository import IdeaInput
+from agentbu.schemas import RetainedClaim
+from contentbu.schemas import RawClaim, RawPost
 from contentbu.services import (
     EditDeps,
     GenerationDeps,
@@ -26,7 +28,7 @@ from contentbu.services import (
     edit_post,
     generate_content,
 )
-from agentbu.postcheck import run_post_checks
+from contentbu.postcheck import run_post_checks
 from contentbu.services.sources import SourceDeps, add_sources
 from agentbu.style.capabilities import pack_first_person_words
 from contentbu.pack import load_style_pack

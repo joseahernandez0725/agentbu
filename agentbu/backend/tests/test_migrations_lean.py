@@ -90,7 +90,35 @@ def test_0008_only_adds_and_its_downgrade_drops_exactly_what_it_created():
 
 
 @pytest.mark.integration
+async def test_empty_upgrade_matches_baseline(engine):
+    """``upgrade head`` on an empty test database creates exactly what it created before the lean-base move.
+
+    ``tests/data/database_baseline.json`` was read through the inspector on 19 Nov 2026, before anything moved (tables, columns with
+    type, nullability and server default, primary keys, checks, uniques, foreign keys with ``ondelete``, indexes). The migrations,
+    not the models, build this database, so the comparison holds whichever apps are installed.
+    """
+    import json
+
+    from agentbu.testing.metadata_snapshot import differences, snapshot_database
+
+    baseline = json.loads((Path(__file__).parent / "data" / "database_baseline.json").read_text(encoding="utf-8"))
+    async with engine.connect() as connection:
+        now = await connection.run_sync(snapshot_database)
+    assert differences(baseline, json.loads(json.dumps(now))) == []
+
+
+@pytest.mark.integration
 async def test_the_database_at_the_head_matches_the_models_and_has_the_new_tables(engine):
+    """What ``alembic check`` makes, for the models this environment has.
+
+    Installed apps are loaded first (as ``env.py`` does). A table of the chain that no installed code declares (an app's table,
+    born before the skeleton, in an environment without that app) is not this environment's to judge: its ``remove_table`` is
+    set aside, and that app's suite checks it. Every other difference fails.
+    """
+    from agentbu.plugin import discover_plugins
+
+    discover_plugins()
+
     def inspect_and_compare(sync_connection):
         inspector = inspect(sync_connection)
         context = MigrationContext.configure(sync_connection, opts={"compare_type": True, "compare_server_default": True})
@@ -99,6 +127,23 @@ async def test_the_database_at_the_head_matches_the_models_and_has_the_new_table
     async with engine.connect() as connection:
         tables, diff, profile_columns = await connection.run_sync(inspect_and_compare)
     assert NEW_TABLES <= tables
-    assert diff == [], f"the models and the migrations disagree (what `alembic check` would report): {diff}"
+    undeclared_tables = {
+        d[1].name for d in diff if isinstance(d, tuple) and d[0] == "remove_table" and d[1].name not in Base.metadata.tables
+    }
+
+    def set_aside(d) -> bool:  # the table itself, or one of its indexes
+        if not isinstance(d, tuple):
+            return False
+        if d[0] == "remove_table":
+            return d[1].name in undeclared_tables
+        return d[0] == "remove_index" and d[1].table.name in undeclared_tables
+
+    rest = [d for d in diff if not set_aside(d)]
+    assert rest == [], f"the models and the migrations disagree (what `alembic check` would report): {rest}"
+    # Only tables that existed before the lean-base move may be set aside (read from the database baseline, not named here).
+    import json
+
+    born_before = set(json.loads((Path(__file__).parent / "data" / "database_baseline.json").read_text(encoding="utf-8"))["tables"])
+    assert undeclared_tables <= born_before - set(Base.metadata.tables)
     public_info = next(c for c in profile_columns if c["name"] == "public_info")
     assert public_info["nullable"] is False and "{}" in str(public_info["default"])

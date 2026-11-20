@@ -1,7 +1,7 @@
 # lean-base: handover note for Team A
 
 Nothing under `deploy/` (the Dockerfile, `release.sh`, `check_database.py`, `firebase.json`, `cloudbuild.yaml`) was edited by this work,
-as agreed. This note says what the release will need. It grows as the plan advances; this is the state at Checkpoint 1 (tasks 1 to 8).
+as agreed. This note says what the release will need. It grows as the plan advances; this is the state at Checkpoint 3 (tasks 1 to 16).
 
 ## 1. Migration `0008` (the next release)
 
@@ -46,16 +46,31 @@ is deployed, because it only needs `PUBLIC_DEMO_BUSINESS_IDS`, which already exi
   caches them for at most 6 hours (Firebase's limit), refetches on an unknown `kid` at most once a minute, and accepts only RS256 with
   type JWT. Keys that cannot be fetched close the route for that request (503); a bad token is a 401.
 
-## 4. When an app gets its own tables (not yet)
+## 4. The move of the first app's code (tasks 11 to 16): what changes for the release
 
-Not needed for this release. When it is, the move of the first app's code (tasks 10 to 16) adds `python -m agentbu.migrate upgrade heads`
-and an app's migration folder lives inside its installed package. At that point:
+**Nothing in the database.** The six tables of the first app (`ideas`, `idea_captures`, `content_posts`, `claims`, `advisory_flags`,
+`owner_edits`) stay exactly as `0001` to `0007` created them; only the Python code that declares them moved into the app's package, on
+the same `Base`. Proved on the test database before and after: the metadata equals a snapshot taken before the move, `alembic check`
+at the head reports no new operations, `upgrade head` on an empty database creates exactly the tables, columns, constraints, indexes and
+foreign keys it created before, and a database at `0007` differs from the models only by what `0008` adds.
 
-- the job must run `agentbu.migrate ... upgrade heads` instead of `alembic ... upgrade head` (two heads make `head` fail);
-- `release.sh` line 86 prints `alembic heads | head -1`, the first head only;
-- `check_database.py` runs `upgrade head`.
+What to know for the release job:
 
-The image needs no new `COPY` for this (the branch is inside the installed package).
+- **Run Alembic where the apps are installed.** `agentbu/backend/alembic/env.py` now loads every installed app before reading the
+  metadata. The image installs the apps, so the job is unaffected. In a base-only environment `alembic check` and autogenerate are
+  refused with a message (upgrade and downgrade still work).
+- **`python -m agentbu.migrate`** now exists: the same arguments as `alembic` (without `-c`), over the base chain plus each installed
+  app's branch folder (the plugin's `migrations_dir`). No app has a revision of its own yet, so `alembic ... upgrade head` stays correct
+  for this release. Once an app adds one:
+  - the job must run `python -m agentbu.migrate ... upgrade heads` instead of `alembic ... upgrade head` (two heads make `head` fail);
+  - `release.sh` line 86 prints `alembic heads | head -1`, the first head only;
+  - `check_database.py` runs `upgrade head`.
+  The image needs no new `COPY` (an app's branch is inside its installed package).
+- **Deleting a business that has posts** (a script or a support task, never the app itself): one `DELETE FROM businesses` fails with
+  `fk_claims_source_capture_id_captures` while a post's claim cites one of its captures (`claims.source_capture_id` has no
+  `ON DELETE`, since `0001`). Delete the business's `content_posts` first; their claims, flags and edits cascade, then the business
+  cascades the rest. Measured on the test database (`apps/contentbu/backend/tests/test_business_delete_cascade.py`). This was already
+  true before the move; the move only made it visible.
 
 ## 4b. Limits of several apps
 

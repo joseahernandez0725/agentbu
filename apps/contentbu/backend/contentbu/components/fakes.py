@@ -10,9 +10,8 @@ from typing import Any
 from uuid import UUID
 
 from agentbu.components.fakes import UNSET, ScriptedFake
-from agentbu.schemas import (
-    BusinessProfileOut,
-    CaptureOut,
+from agentbu.schemas import BusinessProfileOut, CaptureOut
+from contentbu.schemas import (
     GenerationMemory,
     IdeaOut,
     RawClaim,

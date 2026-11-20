@@ -24,9 +24,10 @@ from agentbu.origin import (
     normalize_origin,
     verified_for,
 )
-from agentbu.repository import CaptureTrust, MemoryRepository, PostComplianceUpdate
+from agentbu.repository import CaptureTrust
+from contentbu.repository import ContentRepository, PostComplianceUpdate
 from agentbu.schemas import CaptureOut, RetainedClaim
-from agentbu.postcheck import run_post_checks
+from contentbu.postcheck import run_post_checks
 from agentbu.style.capabilities import pack_languages
 from contentbu.pack import StylePack
 
@@ -35,7 +36,7 @@ RECHECKED_STATUSES = ("draft", "approved")
 
 @dataclass(frozen=True)
 class SourceDeps:
-    repository: MemoryRepository
+    repository: ContentRepository
     style_pack: StylePack
     max_sources: int = DEFAULT_MAX_SOURCES
 

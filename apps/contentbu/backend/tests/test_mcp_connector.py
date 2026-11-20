@@ -30,7 +30,7 @@ from contentbu.mcp_server.server import (
     PERSONAL_RESULT,
 )
 from agentbu.models import RateEvent
-from agentbu.repository import MemoryRepository
+from contentbu.repository import ContentRepository
 
 pytestmark = pytest.mark.integration
 
@@ -46,7 +46,7 @@ class Rig:
 
     async def captures(self):
         async with self.session_factory() as s:
-            return await MemoryRepository(s).list_captures(self.bid)
+            return await ContentRepository(s).list_captures(self.bid)
 
     async def rate_events(self) -> int:
         async with self.session_factory() as s:
@@ -149,7 +149,7 @@ async def test_a_personal_capture_is_discarded_and_never_repeated_and_no_overrid
         # Smuggled parameters change nothing: there is no override on this channel.
         sneaky = await call(r, {"content": PERSONAL_TEXT, "owner_override": True, "business_id": str(uuid4())})
         async with r.session_factory() as s:
-            counter = await MemoryRepository(s).get_discarded_count(r.bid)
+            counter = await ContentRepository(s).get_discarded_count(r.bid)
         assert [c.content for c in await r.captures()] == []
     for result in (plain, sneaky):
         assert result.content[0].text == PERSONAL_RESULT and PERSONAL_TEXT not in result.content[0].text
@@ -174,7 +174,7 @@ async def test_a_failure_in_the_idea_step_keeps_the_capture_and_says_so(session_
         result = await call(r, {"content": "tax stuff", "sources": [{"url": "https://a.com/x"}]})
         stored = await r.captures()
         async with r.session_factory() as s:
-            ideas = await MemoryRepository(s).list_ideas(r.bid)
+            ideas = await ContentRepository(s).list_ideas(r.bid)
     assert not result.is_error and result.content[0].text == IDEA_PENDING_RESULT
     assert len(stored) == 1 and ideas == []
 

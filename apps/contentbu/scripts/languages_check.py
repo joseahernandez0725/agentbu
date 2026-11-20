@@ -37,13 +37,13 @@ from contentbu.api.app import create_app
 from agentbu.auth.tokens import TokenRepository  # noqa: E402
 from agentbu.config import DatabaseTestSettings  # noqa: E402
 from contentbu.limits import ContentBuLimits
-from agentbu.models import Business, ContentPost  # noqa: E402
-from agentbu.repository import (  # noqa: E402
-    BusinessProfileInput,
-    CaptureInput,
+from agentbu.models import Business  # noqa: E402
+from contentbu.models import ContentPost
+from agentbu.repository import BusinessProfileInput, CaptureInput
+from contentbu.repository import (
     ClaimInput,
     IdeaInput,
-    MemoryRepository,
+    ContentRepository,
     PostInput,
 )
 
@@ -79,7 +79,7 @@ async def seed() -> None:
     factory = _factory(url)
     state: dict = {"businesses": {}, "tokens": {}}
     async with factory() as session:
-        repo = MemoryRepository(session)
+        repo = ContentRepository(session)
         for key, name, language in (
             ("english", f"{TAG} English Co", "en"),
             ("spanish", f"{TAG} Spanish Co", "es"),

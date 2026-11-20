@@ -1,4 +1,7 @@
-"""Unit tests for ORM model metadata and constraints (no database required)."""
+"""Unit tests for ORM model metadata and constraints (no database required).
+
+These are the base's tables. An app's tables (declared by its own code on the same ``Base``) are tested in that app's suite.
+"""
 
 from __future__ import annotations
 
@@ -14,12 +17,6 @@ EXPECTED_TABLES = {
     "business_profiles",
     "discarded_counters",
     "captures",
-    "ideas",
-    "idea_captures",
-    "content_posts",
-    "claims",
-    "advisory_flags",
-    "owner_edits",
     "nebius_call_logs",
     "api_tokens",
     "rate_events",
@@ -32,9 +29,6 @@ BUSINESS_SCOPED = {
     "business_profiles",
     "discarded_counters",
     "captures",
-    "ideas",
-    "content_posts",
-    "owner_edits",
     "nebius_call_logs",
     "api_tokens",
 }
@@ -57,7 +51,7 @@ def test_metadata_contains_all_tables() -> None:
 
 
 def test_uuid_primary_keys_and_jsonb_columns() -> None:
-    for name in EXPECTED_TABLES - {"idea_captures", "rate_events", "capture_photos", "public_rate_events"}:
+    for name in EXPECTED_TABLES - {"rate_events", "capture_photos", "public_rate_events"}:
         pk = _table(name).c.id
         assert pk.primary_key and isinstance(pk.type, UUID)
     profile = _table("business_profiles")
@@ -88,22 +82,11 @@ def test_check_constraints() -> None:
     assert "source_type IN ('manual','mcp','extension')" in captures
     assert "source_url ~ '^https?://'" in captures
     assert "label IN ('mcp','extension','pwa')" in " ".join(_check_sql("api_tokens"))
-    assert "'new','used','rejected'" in _check_sql("ideas")[0]
-    assert "'draft','approved','posted'" in _check_sql("content_posts")[0]
 
 
 def test_business_style_pack_not_null_and_counter_default() -> None:
     assert _table("businesses").c.style_pack.nullable is False
     assert _table("discarded_counters").c.count.default.arg == 0
-
-
-def test_claim_source_capture_fk_and_join_table_pk() -> None:
-    fks = _table("claims").c.source_capture_id.foreign_keys
-    assert {fk.column.table.name for fk in fks} == {"captures"}
-    assert {c.name for c in _table("idea_captures").primary_key.columns} == {
-        "idea_id",
-        "capture_id",
-    }
 
 
 def test_create_table_compiles_for_postgresql() -> None:

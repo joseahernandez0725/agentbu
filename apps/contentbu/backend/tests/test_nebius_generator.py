@@ -13,9 +13,8 @@ from contentbu.components import FakeNebiusClient, Generator, NebiusGenerator
 from contentbu.components.generator import multi_language_schema
 from agentbu.components.nebius import NebiusAPIError, NebiusParseError, NebiusTimeoutError
 from agentbu.config import Settings
-from agentbu.schemas import (
-    BusinessProfileOut,
-    CaptureOut,
+from agentbu.schemas import BusinessProfileOut, CaptureOut
+from contentbu.schemas import (
     GenerationMemory,
     IdeaOut,
     OwnerEditMemory,

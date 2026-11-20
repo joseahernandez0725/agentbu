@@ -18,8 +18,8 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from agentbu.origin import is_search_query_origin
-from agentbu.repository import AlreadyAttachedError, MemoryRepository, StatusConflictError
-from agentbu.schemas import IdeaOut
+from contentbu.repository import AlreadyAttachedError, ContentRepository, StatusConflictError
+from contentbu.schemas import IdeaOut
 from contentbu.services.generation import InvalidTransitionError
 
 # Why a capture is not research. Stable values: the API returns one as ``reason`` next to ``research_not_eligible``.
@@ -62,7 +62,7 @@ def ineligible_reason(candidate: ResearchCandidate, already_attached: bool) -> s
 
 
 async def attach_research(
-    repo: MemoryRepository, business_id: UUID, idea_id: UUID, capture_id: UUID
+    repo: ContentRepository, business_id: UUID, idea_id: UUID, capture_id: UUID
 ) -> IdeaOut:
     idea = await repo.get_idea(business_id, idea_id)  # NotFoundError: missing or another business's
     capture = await repo.get_capture(business_id, capture_id)  # NotFoundError: missing or another business's

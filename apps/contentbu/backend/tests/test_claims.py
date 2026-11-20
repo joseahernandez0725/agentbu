@@ -1,9 +1,10 @@
-"""Example tests for claim resolution (Req 8.1, 8.2, 8.4)."""
+"""Example tests for claim resolution (Req 8.1, 8.2, 8.4). (Moved from the base's suite with ``claims.py``, lean-base spec.)"""
 
 from uuid import uuid4
 
-from agentbu.schemas import RawClaim, RetainedClaim
-from agentbu.claims import UNRESOLVED_SOURCE_REASON, dropped_reason, resolve_claims
+from agentbu.schemas import RetainedClaim
+from contentbu.schemas import RawClaim
+from contentbu.claims import UNRESOLVED_SOURCE_REASON, dropped_reason, resolve_claims
 
 
 def test_valid_claim_is_retained_as_uuid():
