@@ -14,16 +14,22 @@ describe("the API client", () => {
 
   it("talks to its own origin, never another host", async () => {
     const fetcher = vi.fn(async () => new Response(JSON.stringify({ name: "x" }), { status: 200 }));
-    await getInfo(ID, {}, fetcher as unknown as typeof fetch);
+    await getInfo(ID, "en", {}, fetcher as unknown as typeof fetch);
     await converse(ID, { language: "en", turns: [], choices: [] }, {}, fetcher as unknown as typeof fetch).catch(() => undefined);
     for (const [url] of fetcher.mock.calls as unknown as [string][]) expect(url.startsWith("/api/")).toBe(true);
+  });
+
+  it("asks for the facts in the page's language", async () => {
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ name: "x" }), { status: 200 }));
+    await getInfo(ID, "es", {}, fetcher as unknown as typeof fetch);
+    expect((fetcher.mock.calls as unknown as [string][])[0][0]).toBe(`/api/public/businesses/${ID}/supportbu?language=es`);
   });
 
   it.each([
     [404, "not_found"], [429, "rate_limited"], [413, "too_long"], [422, "too_long"], [401, "unauthorized"], [503, "unavailable"], [502, "unavailable"],
   ])("maps %s to %s", async (status, kind) => {
     const fetcher = vi.fn(async () => new Response(JSON.stringify({ code: "x" }), { status, headers: { "Retry-After": "120" } }));
-    const error = await getInfo(ID, {}, fetcher as unknown as typeof fetch).catch((e) => e);
+    const error = await getInfo(ID, "en", {}, fetcher as unknown as typeof fetch).catch((e) => e);
     expect(error).toBeInstanceOf(ApiFailure);
     expect((error as ApiFailure).error.kind).toBe(kind);
     if (kind === "rate_limited") expect((error as ApiFailure).error).toMatchObject({ retryAfterS: 120 });
@@ -31,7 +37,7 @@ describe("the API client", () => {
 
   it("a network failure is an unavailable error", async () => {
     const fetcher = vi.fn(async () => { throw new TypeError("offline"); });
-    const error = await getInfo(ID, {}, fetcher as unknown as typeof fetch).catch((e) => e);
+    const error = await getInfo(ID, "en", {}, fetcher as unknown as typeof fetch).catch((e) => e);
     expect((error as ApiFailure).error).toEqual({ kind: "unavailable", code: "network" });
   });
 

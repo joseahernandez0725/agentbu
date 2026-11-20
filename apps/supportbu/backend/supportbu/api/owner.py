@@ -1,8 +1,8 @@
 """The owner's view of the quote requests, behind the base's ``PWA_AUTH`` (a ``pwa`` token of that business; no new label).
 
 Only this app's quote requests are listed or opened: ``HandoffRepository`` is scoped to a business, not to an app, so another app's
-item answers the same "not found" as a missing one. The list spends no model budget. A declared-public business is a demo business:
-its expired requests are purged before the list.
+item answers the same "not found" as a missing one. The list spends no model budget. Expired requests are purged before the list:
+24 hours for a demo (declared-public) business, 30 days for a real one.
 """
 from __future__ import annotations
 
@@ -25,8 +25,8 @@ router = APIRouter(prefix="/api/supportbu/businesses/{business_id}", tags=["supp
 async def list_requests(
     business_id: UUID, session: SessionDep, request: Request, status: Literal["open", "seen", "done"] | None = None
 ) -> list[OwnerRequestOut]:
-    if business_id in getattr(request.app.state.limits, "public_business_ids", ()):
-        await purge_expired(session, business_id)
+    demo = business_id in getattr(request.app.state.limits, "public_business_ids", ())
+    await purge_expired(session, business_id, demo_business=demo)
     items = await HandoffRepository(session).list(business_id, status=status)
     return [to_owner(item) for item in items if is_ours(item)]
 

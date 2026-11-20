@@ -848,10 +848,45 @@ reCAPTCHA domain, `check_static.py`); the review of the four base additions; the
 the local file handler under uvicorn).
 
 **For the owner:** the retention of a real business's quote requests (Question 10, still open); whether to raise
-`PUBLIC_PER_IP_PER_HOUR` for the judging window; the judges' code itself (only its hash goes to the service).
+`PUBLIC_PER_IP_PER_HOUR` for the judging window; the judges' code itself (only its hash goes to the service). *(The first two were
+decided after the review: see the next section.)*
 
 **Recommended and not built:** a base purge tool that a scheduled job can call, so expired demo requests are deleted even when the
 service has scaled to zero.
 
 The questions as the owner answered them are in `.kiro/specs/supportbu/tasks.md`, "Answers from the owner".
+
+### After the review: the owner's two decisions and one polish (19 Nov 2026)
+
+The owner passed the review and closed the two open questions above.
+
+- **Question 10, a real business's retention: 30 days.** `supportbu/retention.py` now has `REAL_RETENTION = 30 days` beside
+  `DEMO_RETENTION = 24 hours`, and `purge_expired(..., demo_business=)` picks per request: 24 hours when the business is a demo
+  (declared-public) business **or** the request's own `demo` flag is set, else 30 days. The same purge now runs for every business
+  before a request is created and before the owner's list (before, only for demo businesses), and at startup for the demo businesses.
+  The owner page's retention line says both periods (EN and ES). Tests in `test_retention.py`: the two periods, one minute either side of
+  30 days, a demo-flagged request in a real business still going at 24 hours, and P8 extended to both kinds of business and both flags.
+  **A limit found on the way:** the purge reads the newest 500 requests (the base's list has no paging), enough for a demo business
+  (480 at most in 24 hours) but not for a real one with more than 500 in 30 days. Written in the handover; no real business is public yet.
+- **`PUBLIC_PER_IP_PER_HOUR` stays at 30 for the judging window.** No change; the handover says so.
+- **Polish: the demo's services and hours showed both languages.** The two options were storing `public_info` per language in the
+  profile, or splitting on `" / "` in one helper. **Picked the helper**, the smaller change: `public_info` is read by the base
+  (`agentbu.tools.facts.public_facts`, the seed and the profile schema all expect lists of strings), so per-language storage would
+  have changed the base and the shared profile format; the helper is app-only and leaves the profile file as it is.
+  `supportbu.strings.in_language` returns the English half for `en` and the Spanish half for `es` when a fact has exactly one `" / "`
+  with text on both sides, and any other fact unchanged (so "San José" or "Doors/windows" stay whole). It is used by the demo's replies
+  and by the public info route, which now takes `?language=en|es` (default `en`; anything else is a 422). The page asks for the facts in
+  its language, and again (facts only, the conversation is kept) when the language changes mid-conversation. The live model still
+  reads the whole fact in both languages and answers in the customer's. Tests: `test_facts_language.py` (examples, unchanged facts, a
+  Hypothesis property over both halves, every bilingual line of the demo profile splits cleanly, the demo replies in each language, the
+  route with and without `?language`), `api.test.ts` (the query) and `pages.test.tsx` (the switch mid-conversation).
+
+**Runs** (one after the other on the test database, outputs `.local/polish-sb.txt` and `.local/web-test.txt`): SupportBu backend
+**133 passed** (116 + 17: 2 retention, 15 facts-language); SupportBu web **44 passed** (42 + 2), typecheck clean. My first version of
+the page test failed because its fake server gave the greeting the same text as the reply (two matching bubbles); the fake was fixed,
+not the page. The base, ContentBu and private-capture suites were not run (not asked, and no file of theirs changed). No process left
+running; nothing committed.
+
+**Still open after this:** nothing for the owner from this spec. `tasks.md` still records Question 10 as "stays open" in "Answers from
+the owner"; this section supersedes it.
 

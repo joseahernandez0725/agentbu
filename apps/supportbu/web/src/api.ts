@@ -60,8 +60,9 @@ async function call<T>(fetcher: typeof fetch, url: string, init: RequestInit): P
 
 const publicBase = (businessId: string) => `/api/public/businesses/${encodeURIComponent(businessId)}/supportbu`;
 
-export function getInfo(businessId: string, headers: PublicHeaders, fetcher: typeof fetch = fetch): Promise<BusinessInfo> {
-  return call(fetcher, publicBase(businessId), { method: "GET", headers: publicHeaders(headers) });
+/** The public facts, in `language`: the server shows a fact stored as "English / Spanish" in that language only. */
+export function getInfo(businessId: string, language: "en" | "es", headers: PublicHeaders, fetcher: typeof fetch = fetch): Promise<BusinessInfo> {
+  return call(fetcher, `${publicBase(businessId)}?language=${language}`, { method: "GET", headers: publicHeaders(headers) });
 }
 
 export function converse(

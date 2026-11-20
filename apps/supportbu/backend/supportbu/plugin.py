@@ -73,7 +73,7 @@ class SupportbuPlugin:
         for business_id in getattr(app.state.limits, "public_business_ids", ()):
             try:
                 async with factory() as session:
-                    count = await purge_expired(session, business_id)
+                    count = await purge_expired(session, business_id, demo_business=True)
                 if count:
                     log_event("handoffs_purged", business_id, count=count)
             except Exception:  # a cold start must not fail because of the purge

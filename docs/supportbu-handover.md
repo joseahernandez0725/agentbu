@@ -10,7 +10,7 @@ Build log: `docs/kiro-log.md`, section "supportbu".
 |---|---|---|
 | Backend app | `apps/supportbu/backend` (package `supportbu`, entry point `agentbu.apps: supportbu`) | Registers on the same backend process as ContentBu. No table, **no migration** (its Alembic branch is empty). |
 | Base additions (please review before `main`) | `agentbu/tools/untrusted.py` (+ `PUBLIC_MODULES`), `"conversation": False` in `config.py`, optional `max_tokens` in `NebiusClient.complete` and `FakeNebiusClient`, `agentbu/web-kit/` (`tokens.css`, `logo.svg`, README) | Additive. ContentBu's behaviour does not change (`max_tokens` defaults to `None`, so its requests are byte-identical). Base suite 399 passed. |
-| Data | `agentbu/industries/construction/businesses/demo-home-repairs/profile.json` gained fictional `public_info` (services, hours, areas) | Re-seed Demo Home Repairs so production has it (section 3). |
+| Data | `agentbu/industries/construction/businesses/demo-home-repairs/profile.json` gained fictional `public_info` (services, hours, areas) | Re-seed Demo Home Repairs so production has it (section 3). Services and hours are written "English / Spanish"; the app shows one half per language (`supportbu.strings.in_language`: exactly one `" / "`, English first). The public info route takes `?language=en\|es` (default `en`). |
 | The page | `apps/supportbu/web` (React + Vite, two entries: `/` for customers, `/owner/` for the owner) | Built to `apps/supportbu/web/dist`. Replaces the "coming soon" placeholder on the `supportbu` Hosting site. |
 | Local check | `apps/supportbu/scripts/support_check.py` | A developer tool against a local `*_test` database; not part of the image. |
 
@@ -33,7 +33,7 @@ Build log: `docs/kiro-log.md`, section "supportbu".
 | `FIREBASE_PROJECT_NUMBER` | no | the project number of `contentbu-73210` (the number, not the id). Empty: public routes closed | yes |
 | `JUDGES_CODE_HASHES` | **yes** (Secret Manager) | SHA-256 (hex) of the judges' code. Only the hash; the code goes in the Devpost form | yes |
 | `NEBIUS_PUBLIC_DAILY_COST_CAP_USD`, `NEBIUS_JUDGES_DAILY_COST_CAP_USD` | no | the defaults (0.25, 0.5) are far above what the local run used: 8 conversation turns cost $0.0007 | yes |
-| `PUBLIC_PER_IP_PER_HOUR` | no | default 30. A full conversation is about 10 calls, so one address gets about three conversations an hour; raise it for a judging window if judges share one network (it is the base's setting, shared by every public route) | yes |
+| `PUBLIC_PER_IP_PER_HOUR` | no | **30, the default, also for the judging window (owner's decision: no change).** A full conversation is about 10 calls, so one address gets about three conversations an hour (it is the base's setting, shared by every public route) | yes |
 | `NEBIUS_REASONING_BY_PURPOSE` | no | nothing to do: `conversation` is now off by default in the base | — |
 
 **Seeding Demo Home Repairs** (from your computer, as before; the image drops `businesses/` folders):
@@ -83,10 +83,16 @@ to `CORS_ALLOWED_ORIGINS` is needed with the rewrite, and none should be made: t
 
 ## 6. Retention and logs
 
-- A demo business's quote requests are deleted 24 hours after they arrive, whatever their status, by the app itself: before a request is
-  created, before the owner's list, and once at each cold start. **A service that scales to zero has no timer**: between the last request
-  and the next start an expired request can stay. A scheduled job calling a purge (a base tool, not built) would close the gap.
-- **The retention of a real business's requests is not decided** (owner's open question). No real business is public in this release.
+- Quote requests are deleted by the app itself, whatever their status: **24 hours** after they arrive for a demo business (every business
+  in `PUBLIC_BUSINESS_IDS`), or when the request itself is marked demo; **30 days** for a real business (the owner's decision on
+  Question 10). The same purge (`supportbu/retention.py`) runs before a request is created and before the owner's list for any business,
+  and once at each cold start for the demo businesses. No setting: both periods are constants in the code.
+- **A service that scales to zero has no timer**: between the last request and the next start an expired request can stay, and a real
+  business is purged only when a request arrives or its owner opens the list. A scheduled job calling a purge (a base tool, not built)
+  would close the gap.
+- **The purge looks at the newest 500 requests of a business** (the base's list is newest first, with no paging). That covers a demo
+  business (20 an hour for 24 hours is 480). A real business with more than 500 requests in 30 days would keep its oldest ones until the
+  list shrinks; no real business is public in this release, so none can receive requests yet.
 - The app logs only fixed event names with the business id, the mode, counts and rule names (`supportbu.events`). In the local run under
   uvicorn those lines did not reach the script's own file handler; please check after the first deploy that `supportbu` events reach Cloud
   Logging (they go through the standard `logging` module, logger `supportbu`).

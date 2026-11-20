@@ -45,6 +45,29 @@ describe("the customer page", () => {
     expect(screen.queryByRole("textbox", { name: /message/i })).toBeNull(); // no free text in the demo
   });
 
+  it("asks for the facts in the page's language, and again after a switch in the middle of a conversation", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
+      calls.push(url);
+      if (url.endsWith("/conversation")) {
+        const tapped = (JSON.parse(String(init.body)) as { choices: string[] }).choices.length > 0;
+        return new Response(JSON.stringify(reply(tapped ? { reply: "Services: Gutter cleaning" } : {})), { status: 200 });
+      }
+      const es = url.endsWith("?language=es");
+      return new Response(JSON.stringify({ ...INFO, services: [es ? "Limpieza de canaletas" : "Gutter cleaning"] }), { status: 200 });
+    }));
+    render(<CustomerApp businessId={ID} initialLang="en" tokenSource={noToken} />);
+    expect(await screen.findByText("Gutter cleaning")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "What do you do?" }));
+    expect(await screen.findByText("Services: Gutter cleaning")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Español" }));
+    expect(await screen.findByText("Limpieza de canaletas")).toBeInTheDocument();
+    expect(screen.getByText("Services: Gutter cleaning")).toBeInTheDocument(); // the conversation is kept
+    expect(calls.filter((u) => !u.endsWith("/conversation"))).toEqual([
+      `/api/public/businesses/${ID}/supportbu?language=en`, `/api/public/businesses/${ID}/supportbu?language=es`,
+    ]);
+  });
+
   it("a business that is not public is the not-available page", async () => {
     server({ infoStatus: 404 });
     render(<CustomerApp businessId={ID} initialLang="es" tokenSource={noToken} />);

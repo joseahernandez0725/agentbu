@@ -57,7 +57,7 @@ export function CustomerApp({ businessId, initialLang, tokenSource }: CustomerAp
     setShown([]); setTurns([]); setChoices([]); setOptions([]); setPreview(null); setDone(false); setSent(null);
     try {
       const h = await headers();
-      const facts = await getInfo(businessId, h);
+      const facts = await getInfo(businessId, language, h);
       setInfo(facts);
       setCodeRejected(Boolean(code) && facts.mode === "demo");
       const first = await converse(businessId, { language, turns: [], choices: [] }, h);
@@ -83,7 +83,7 @@ export function CustomerApp({ businessId, initialLang, tokenSource }: CustomerAp
     setDone(reply.done);
     setSent(reply.sent);
     setTurnsLeft(reply.turns_left);
-    if (reply.language !== lang) setLang(reply.language);
+    if (reply.language !== lang) { setLang(reply.language); void refreshFacts(reply.language); }
   };
 
   const sendText = async () => {
@@ -127,6 +127,13 @@ export function CustomerApp({ businessId, initialLang, tokenSource }: CustomerAp
     const other: Lang = lang === "en" ? "es" : "en";
     setLang(other);
     if (!turns.some((x) => x.role === "customer") && choices.length === 0) void start(other);
+    else void refreshFacts(other);
+  };
+
+  // Mid-conversation, only the facts are asked again in the new language; the conversation is kept.
+  const refreshFacts = async (language: Lang) => {
+    if (!businessId) return;
+    try { setInfo(await getInfo(businessId, language, await headers())); } catch (error) { fail(error); }
   };
 
   const mode = info?.mode ?? "demo";

@@ -6,7 +6,7 @@ small household repairs written as plain words.
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 
 Language = str  # "en" or "es"
 LANGUAGES: tuple[str, ...] = ("en", "es")
@@ -121,4 +121,21 @@ def contact_suffix(language: str, contact: str) -> str:
     return text(language, "contact_suffix", contact=contact) if contact else ""
 
 
-__all__ = ["LANGUAGES", "STRINGS", "contact_suffix", "language_of", "text"]
+BILINGUAL_SEPARATOR = " / "
+
+
+def in_language(item: str, language: str) -> str:
+    """One public fact in ``language``. A fact written "English / Spanish" (exactly one separator, both halves non-empty) gives its
+    English half for ``en`` and its Spanish half for ``es``; any other fact is returned unchanged."""
+    parts = item.split(BILINGUAL_SEPARATOR)
+    if len(parts) != 2 or not parts[0].strip() or not parts[1].strip():
+        return item
+    return (parts[1] if language_of(language) == "es" else parts[0]).strip()
+
+
+def facts_in_language(items: Iterable[str], language: str) -> list[str]:
+    """``in_language`` over a list of facts, in order."""
+    return [in_language(item, language) for item in items]
+
+
+__all__ = ["BILINGUAL_SEPARATOR", "LANGUAGES", "STRINGS", "contact_suffix", "facts_in_language", "in_language", "language_of", "text"]

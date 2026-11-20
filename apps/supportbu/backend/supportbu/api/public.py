@@ -7,6 +7,7 @@ per business, ``Cache-Control: no-store``, the ``public`` budget group. The mode
 """
 from __future__ import annotations
 
+from typing import Literal
 from uuid import UUID
 
 from fastapi import HTTPException, Request
@@ -38,7 +39,10 @@ def _contact(profile: object) -> str:
 
 
 @router.get("/supportbu", response_model=PublicBusinessOut)
-async def info(business_id: UUID, session: SessionDep, mode: ModeDep, request: Request) -> PublicBusinessOut:
+async def info(
+    business_id: UUID, session: SessionDep, mode: ModeDep, request: Request, language: Literal["en", "es"] = "en"
+) -> PublicBusinessOut:
+    """The public facts in ``language``: a fact stored as "English / Spanish" is shown in one language only."""
     profile = await MemoryRepository(session).get_profile(business_id)
     facts = public_facts(profile)
     return PublicBusinessOut(
@@ -46,9 +50,9 @@ async def info(business_id: UUID, session: SessionDep, mode: ModeDep, request: R
         phone=facts.business_facts.get("phone"),
         website=facts.business_facts.get("website"),
         email=facts.business_facts.get("email"),
-        services=list(facts.services),
-        hours=list(facts.hours),
-        areas=list(facts.areas),
+        services=strings.facts_in_language(facts.services, language),
+        hours=strings.facts_in_language(facts.hours, language),
+        areas=strings.facts_in_language(facts.areas, language),
         mode=mode,
         max_customer_turns=max_customer_turns(request),
     )

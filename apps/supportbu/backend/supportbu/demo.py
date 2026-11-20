@@ -54,10 +54,10 @@ def _sample(choice: str, language: str) -> str:
 def _list_reply(kind: str, profile: Any, language: str) -> str:
     facts = public_facts(profile)
     if kind == "services":
-        items = list(facts.services)
+        items = strings.facts_in_language(facts.services, language)
         key = "list_services"
     elif kind == "hours":
-        items = list(facts.hours)
+        items = strings.facts_in_language(facts.hours, language)
         key = "list_hours"
     else:
         items = list(facts.business_facts.values())
@@ -66,7 +66,7 @@ def _list_reply(kind: str, profile: Any, language: str) -> str:
         return strings.text(language, "unknown")
     reply = strings.text(language, key, items="; ".join(items))
     if kind == "services" and facts.areas:
-        reply += "\n" + strings.text(language, "list_areas", items="; ".join(facts.areas))
+        reply += "\n" + strings.text(language, "list_areas", items="; ".join(strings.facts_in_language(facts.areas, language)))
     return reply
 
 

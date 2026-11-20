@@ -57,8 +57,7 @@ async def create_request(
     """Purge, check the limits (may raise the 429), then store one quote request. A store failure is ``not_sent``."""
     limits = request.app.state.limits
     demo = business_id in getattr(limits, "public_business_ids", ())
-    if demo:
-        await purge_expired(session, business_id)
+    await purge_expired(session, business_id, demo_business=demo)
     await check_handoff_limits(session, request, business_id)
     try:
         await HandoffRepository(session).create(
