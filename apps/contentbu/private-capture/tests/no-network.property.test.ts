@@ -8,7 +8,7 @@ const loaded = { appCheckModule: 0, appCheckSdk: 0 };
 const initializeAppCheck = vi.fn();
 vi.mock("firebase/app-check", () => {
   loaded.appCheckSdk += 1;
-  return { initializeAppCheck: (...a: unknown[]) => initializeAppCheck(...a), CustomProvider: class {}, ReCaptchaEnterpriseProvider: class {} };
+  return { initializeAppCheck: (...a: unknown[]) => initializeAppCheck(...a), CustomProvider: class {}, ReCaptchaEnterpriseProvider: class {}, getToken: async () => ({ token: "t" }) };
 });
 vi.mock("../src/firebase/appCheck", async (importOriginal) => {
   loaded.appCheckModule += 1;

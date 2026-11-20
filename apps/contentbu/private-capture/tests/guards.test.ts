@@ -92,7 +92,7 @@ describe("folder guards", () => {
     expect(branch).toBeGreaterThan(guard);
     expect(build).toBeGreaterThan(branch);
     expect(source.indexOf("new ReCaptchaEnterpriseProvider", build + 1)).toBe(-1); // built once
-    const branchEnd = source.indexOf("return;", build);
+    const branchEnd = source.indexOf("return () =>", build);
     expect(branchEnd).toBeGreaterThan(build);
     expect(debugToken).toBeGreaterThan(branchEnd); // the debug token is set only after the reCAPTCHA branch has returned
   });

@@ -2,6 +2,12 @@
 > `agentbu/` (the base, Python package `agentbu`) and `apps/contentbu/` (the ContentBu app, package `contentbu`), and
 > `apps/<industry>/` became `agentbu/industries/<industry>/` plus `apps/contentbu/industries/<industry>/`. Paths and module
 > names below are the old ones. See `.kiro/specs/restructure/` for the mapping.
+>
+> **Note (20 Nov 2026, tasks 8 and 10):** this spec was resumed for tasks 8 and 10 with the **current paths**: the module is
+> `apps/contentbu/private-capture/` (was `skeleton/private-capture/`), the PWA is `apps/contentbu/web/` (was `skeleton/web/`), and the
+> backend is `apps/contentbu/backend/` (was `skeleton/backend/`). The task text below keeps the old paths as written; the work and the
+> notes under each task use the new ones. The App Check provider is **reCAPTCHA Enterprise** (`recaptcha-enterprise`), not v3: the
+> deployment spec changed it (its Question 11). Ports used: 5192 only if a server is needed (none was); 8101 not needed.
 
 # Implementation Plan: hybrid-capture
 
@@ -320,8 +326,13 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
       `extension` token with the CLI, send one note, see the idea. Stop the 8101 and 5191 processes this work started, by id.
     - _Requirements: 6.4, 6.5, 6.6, 6.7_
 
-- [ ] 8. Firebase hardening and hosting
-  - [ ] 8.1 reCAPTCHA v3 provider and the provider guard
+- [ ] 8. Firebase hardening and hosting (8.1 and 8.2 done; 8.3 handed to Team A)
+  - [x] 8.1 reCAPTCHA v3 provider and the provider guard
+    - **Done (20 Nov).** Already there: the `recaptcha-enterprise` branch (Enterprise, not v3; see the note at the top), the guard
+      (`debug` only on localhost, site key required, unknown provider refused) and their tests. Added: `requireFirstToken` in
+      `src/firebase/appCheckGuard.ts` (15 s; an SDK error result, empty token, throw or timeout is a plain `ConfigError`);
+      `activateAppCheck` returns the wait and `getCloudFirebase` runs it before `getAI`. Tests: `tests/firstToken.test.ts`, order and
+      no-token tests in `tests/firebase.test.ts`; mocks updated in `summarizer`, `h7`, `no-network` and `appcheck-debug` tests.
     - Add the `recaptcha-v3` branch to `src/firebase/appCheck.ts` (site key from the configuration; token auto-refresh), the check that a
       cloud call waits for the first App Check token and fails with a plain message if there is none, and the config validation
       (`debug` only on localhost; anything else is an error before any request).
@@ -329,7 +340,13 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
       before a token.
     - _Requirements: 8.1, 8.2_
 
-  - [ ] 8.2 Hosting configuration
+  - [x] 8.2 Hosting configuration
+    - **Done (20 Nov), files only.** The deployment spec already serves the page from the root `firebase.json` at `/private-capture/`
+      (Team A's file, not edited). Added in the module: `firebase.json` and `.firebaserc` for a stand-alone copy (`npm run build:standalone`,
+      `--base /`), `build/publicConfig.ts` (the production build bundles only the public config fields and stops on a provider other
+      than `recaptcha-enterprise`; before, the whole JSON was bundled), `tests/hosting.test.ts` (headers; CSP against the SDK's hosts)
+      and `tests/build-config.test.ts` (a real Vite build on a fictional fixture: public values in, planted private values and the debug
+      provider out).
     - `firebase.json` (public `dist`, single-page fallback, `no-store` for `index.html`, security headers including a Content-Security-
       Policy that allows only self, the Firebase and Google endpoints the SDK needs, and the configured backend, `Referrer-Policy:
       no-referrer`, `X-Content-Type-Options: nosniff`), `.firebaserc` with the public project id, the production build config for the
@@ -339,6 +356,9 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
     - _Requirements: 8.4, 8.7_
 
   - [ ] 8.3 Owner step: App Check on the hosted site and deploy
+    - **Handed over (20 Nov):** Team A deploys. The steps are in `docs/hybrid-capture-handover.md` (Enterprise key, App Check, production
+      config, `deploy/build_static.sh`, deploy, token, report the URL), with a proposed CSP block for the root `firebase.json`. No cloud
+      command was run. Pending: Team A's deploy and the URL.
     - Add to `skeleton/private-capture/README.md` the exact owner steps: register the site in the reCAPTCHA v3 console, put the secret key in
       Firebase **App Check > Apps** for the web app, put the site key in `firebase-config.local.json` with `appCheck.provider =
       "recaptcha-v3"`, `npm run build`, `firebase deploy --only hosting` from the module folder, add the hosted origin to the backend's
@@ -365,31 +385,41 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
       screenshots in `.local/screenshots-hybrid/`.
     - _Requirements: 1.3, 1.7, 1.9, 6.4_
 
-- [ ] 10. Ready to hand over
-  - [ ] 10.1 README
+- [ ] 10. Ready to hand over (10.1 to 10.3 and 10.6 done; 10.4 created, firing not yet seen; 10.5 pending)
+  - [x] 10.1 README
+    - **Done (20 Nov):** `apps/contentbu/private-capture/README.md` rewritten (it had only "Try the filter" and "Standalone"). It also
+      documents the Remote Config region condition, which task 6.2 asked for and was missing.
     - `skeleton/private-capture/README.md` in English: the problem, who it is for, how hybrid inference is used (the four modes, which step
       uses which and why), what runs where (a diagram), how to run it, how to try it with and without the on-device model, the privacy
       promises and their limits (the no-cost plan's data terms; the EEA, Switzerland and UK restriction, cited), the hardware list, the
       configuration variables, and "copy this folder to reuse it".
     - _Requirements: 9.1, 9.2_
-  - [ ] 10.2 Manual checklist
+  - [x] 10.2 Manual checklist
+    - **Done (20 Nov):** `apps/contentbu/private-capture/docs/manual-check.md` (also send and basic mode on a phone). Not yet run by the owner.
     - `skeleton/private-capture/docs/manual-check.md`: states, download, personal text, business text, "It's for my business", a Spanish
       text, cloud off and on, the Network panel before the verdict, offline.
     - _Requirements: 9.4_
-  - [ ] 10.3 License and links
+  - [x] 10.3 License and links
+    - **Done (20 Nov):** `LICENSE` (byte copy, MPL 2.0); links in the root `README.md` and `apps/contentbu/web/README.md`.
     - Copy the repository's `LICENSE` to `skeleton/private-capture/LICENSE`; link the module from the repository README and from
       `skeleton/web/README.md`.
     - _Requirements: 1.8, 9.3_
   - [ ] 10.4 Hook: run the module's tests on save
+    - **Created (20 Nov):** `.kiro/hooks/private-capture-tests.json`, matcher `(^|[\\/])apps[\\/]contentbu[\\/]private-capture[\\/]src[\\/].*\.ts$`
+      (Windows and Linux paths, like the other hooks), command `cd apps/contentbu/private-capture && npx vitest --run`. The matcher was
+      checked on nine paths. **Pending:** proof that it fires once. Hooks load at session start; an edit of `src/config.ts` through Kiro's
+      edit tool in the creating session produced no run (the edit was reverted). Repeat in a new session.
     - With `createHook`: trigger `PostFileSave`, matcher `skeleton/private-capture/src/.*\\.ts$`, command `cd skeleton/private-capture && npx vitest
       --run`. The existing `en-es-strings-check` hook already covers the PWA's tables.
     - _Requirements: 9.7_
   - [ ] 10.5 Public URL in basic mode
+    - **Pending (20 Nov):** waits for Team A's deploy and URL (task 8.3, `docs/hybrid-capture-handover.md`). Recorded as pending in the log.
     - With the owner's deployed URL (task 8.3): open it in a browser without the on-device model (the Playwright headless Chrome; no local
       port is needed because the page is public), paste a business text and a personal text, confirm the page works with nothing installed, and record the
       result and a screenshot. If the URL is not deployed yet, write it as pending in the log.
     - _Requirements: 9.5_
-  - [ ] 10.6 Build log
+  - [x] 10.6 Build log
+    - **Done (20 Nov):** "Hybrid capture (tasks 8 and 10)" at the end of `docs/kiro-log.md`.
     - Add "Hybrid capture" to `docs/kiro-log.md`: what was built, the task 1 findings, the manual checks and their results, the decisions
       and the answers to the Questions.
     - _Requirements: 9.6_

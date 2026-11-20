@@ -46,7 +46,8 @@ export function getCloudFirebase(config: PrivateCaptureConfig): Promise<Firebase
       import("./appCheck"),
     ]);
     const app = initializeApp(config.firebase, CLOUD_APP_NAME);
-    await activateAppCheck(app, config.appCheck);
+    const firstToken = await activateAppCheck(app, config.appCheck);
+    await firstToken(); // no cloud AI service without an App Check token
     return { ai: getAI(app, { backend: new GoogleAIBackend() }) };
   })().catch((error) => {
     cloud = null;

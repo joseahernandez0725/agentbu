@@ -1080,3 +1080,69 @@ private-capture and SupportBu suites did not change.
 
 The figures are the owner's, read from the session logs; I did not measure them myself. The rows add up to 566.2; the total is given as
 566.1, so the difference is rounding in the logs.
+
+## Hybrid capture (tasks 8 and 10, 20 Nov 2026, branch `esqueleto`)
+
+The spec's paths are the old ones: the module is now `apps/contentbu/private-capture/` (was `skeleton/private-capture/`) and the PWA
+`apps/contentbu/web/` (was `skeleton/web/`). This work uses the current paths; `tasks.md` says so at the top.
+
+### What was built, over the whole spec
+
+A self-contained folder that filters personal text on the owner's computer before anything is sent: device state detection, a
+device verdict through `ONLY_ON_DEVICE` with strict enum parsing, simple rules in English and Spanish for basic mode, a summary on
+the device (or in the cloud only with the owner's yes, the region switch and an App Check token), a review screen with the original
+beside the Note, and a send to the dedicated `POST /api/extension/captures`. The stand-alone page (`page/`) and the PWA's Capture
+screen both use it. Property tests H1 to H8. The task 1 findings are in "Hybrid capture: real check results" above (no request during
+on-device classification; about 2 s per verdict in English and Spanish; `gemini-3.5-flash-lite` as the cloud model; the device answer
+arrives as a JSON string).
+
+### Tasks 8 and 10, this session
+
+- **8.1, App Check.** The reCAPTCHA Enterprise branch and the guard already existed (the deployment spec moved the provider from v3 to
+  Enterprise). Added: a cloud summary waits for the first App Check token (`requireFirstToken`, 15 s). With no token (an SDK error
+  result, an empty token, a throw or the timeout) the cloud AI service is not created and the owner reads a plain sentence.
+  `activateAppCheck` returns the wait; `getCloudFirebase` runs it before `getAI`. Tests: `firstToken.test.ts`, and the order test in
+  `firebase.test.ts` (app, App Check, token, AI; a failed token never reaches `getAI` and the next click retries).
+- **8.2, hosting (files only).** Found: a production build bundled the **whole** configuration JSON, so any extra field in
+  `firebase-config.production.json` would have been served. Now `build/publicConfig.ts` bundles only the public fields and stops the
+  build if the provider is not `recaptcha-enterprise`. `build-config.test.ts` runs a real Vite build on a fixture with fictional values
+  and checks the public values are in `dist/` and four planted private values and the debug provider are not. The module also has its
+  own `firebase.json` and `.firebaserc` for a stand-alone copy (`npm run build:standalone`): CSP, `no-store` for the page,
+  `Referrer-Policy: no-referrer`, `nosniff`. `hosting.test.ts` checks the CSP against the Google API hosts in the installed SDK.
+  The reCAPTCHA CSP hosts are Google's ([Fraud Defense FAQ](https://docs.cloud.google.com/recaptcha/docs/faq)). The root
+  `firebase.json` is Team A's and was not edited; the matching header block is proposed in the handover note.
+- **8.3** is Team A's deploy: `docs/hybrid-capture-handover.md`. No cloud command was run.
+- **10.1 to 10.3.** The module README (problem, modes per step, what runs where, run and try, privacy promises and limits with the
+  plan's data terms and the EEA/CH/UK rule, hardware, configuration including the Remote Config condition that task 6.2 asked for and
+  was missing), `docs/manual-check.md`, `LICENSE` (a byte copy of the repository's MPL 2.0), links from the root and web READMEs.
+- **10.4, hook** `.kiro/hooks/private-capture-tests.json` (`PostFileSave`, matcher `(^|[\\/])apps[\\/]contentbu[\\/]private-capture[\\/]src[\\/].*\.ts$`,
+  `npx vitest --run` in the module). The matcher was checked against nine paths (Windows and Linux paths under `src/` match; `tests/`,
+  `page/`, `.tsx`, the web app and a look-alike prefix do not). **Not yet seen firing:** hooks load at session start, and an edit of
+  `src/config.ts` through Kiro's edit tool in the creating session produced no hook run. To prove next session.
+- **10.5 pending:** needs the public URL from Team A.
+
+### Manual checks and their results
+
+- Task 5 checkpoint (owner's Chrome 157, real model): passed, with the App Check finding fixed (see above).
+- `docs/manual-check.md` is new; the owner has not run it yet.
+
+### Decisions
+
+Two model factories in one file; the filter never uses the cloud; the device summarizes whenever it can; cloud off by default, asked
+once, region switch failing closed; the numbers check compares numbers as written; the server's decision wins on the Minimal_Page;
+the ledger is in memory only; App Check only on a separate `cloud` app, right before a cloud call, and now only after its first token;
+a production build carries only the public configuration fields.
+
+### Answers to the Questions
+
+1. Dedicated `POST /api/extension/captures`: built (task 7.1). 2. The server's decision wins on the Minimal_Page and the screen says so.
+3. Confirmed on the terms page; the cloud summary is asked once and is off in the EEA, Switzerland and the UK. The deployment later put
+`contentbu-73210` on Blaze (paid tier, $2 Gemini cap). 4. Task 1 ran with the flag Enabled on Chrome 157; the Default pass was moved to the
+task 5 checkpoint and is not recorded separately. 5. The extension (task 12) decides after its own check; not started.
+
+### Results
+
+Private-capture: typecheck clean; 428 of 431 tests pass. The 3 failures are H5 and H6 timing out at vitest's 5 s default (60 runs each)
+on this computer; they fail the same way on the committed code (HEAD `27cc275`, checked in a temporary worktree), so they are not from
+this work. The backend's `test_private_capture_standalone.py` cannot run here: it needs a symlink, and Windows refuses it without the
+privilege (WinError 1314). Both are left for task 11.

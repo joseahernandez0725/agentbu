@@ -4,6 +4,10 @@ React + Vite + TypeScript installable PWA, mobile-first. Three screens: Submit C
 Copy `.env.example` to `.env` and set `VITE_BUSINESS_ID` to the seeded business id. It is the **default business**: the one shown
 when the device has chosen none, so a setup with one business keeps working.
 
+The Submit Capture screen uses [private capture](../private-capture/README.md) (a `file:` dependency): personal text is filtered out
+on the device before anything is sent. Without the module's Firebase configuration the screen shows the plain form and
+"Private capture is off".
+
 ## Businesses on a device (publishing spec)
 The device keeps a list of businesses, each with its own `pwa` token (in `localStorage`, key `contentbu.devices`). In **Settings** the owner
 pastes a token; the app asks `GET /api/me` which business it belongs to and adds it. The header shows the current business's name; tapping it

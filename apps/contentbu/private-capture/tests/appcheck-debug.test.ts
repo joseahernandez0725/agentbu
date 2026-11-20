@@ -26,7 +26,7 @@ describe("App Check in debug mode", () => {
   it("the production provider runs on a hosting host with a site key, and sets no debug token", async () => {
     delete (globalThis as { FIREBASE_APPCHECK_DEBUG_TOKEN?: unknown }).FIREBASE_APPCHECK_DEBUG_TOKEN;
     const app = initializeApp({ apiKey: "k", projectId: "p", appId: "1:1:web:3" }, "recaptcha-test");
-    await expect(activateAppCheck(app, { provider: "recaptcha-enterprise", siteKey: "test-site-key" }, "contentbu.web.app")).resolves.toBeUndefined();
+    await expect(activateAppCheck(app, { provider: "recaptcha-enterprise", siteKey: "test-site-key" }, "contentbu.web.app")).resolves.toBeTypeOf("function");
     expect((globalThis as { FIREBASE_APPCHECK_DEBUG_TOKEN?: unknown }).FIREBASE_APPCHECK_DEBUG_TOKEN).toBeUndefined();
   });
   it("the production provider without a site key is refused before anything is loaded", async () => {

@@ -1,6 +1,6 @@
 import type { FirebaseApp } from "firebase/app";
 import type { PrivateCaptureConfig } from "../config";
-import { assertAppCheckAllowed, ConfigError } from "./appCheckGuard";
+import { assertAppCheckAllowed, ConfigError, requireFirstToken } from "./appCheckGuard";
 /**
  * Activate App Check on an app. Called only by `getCloudFirebase`, right before the first cloud call (a cloud summary), never for
  * an on-device operation: initializing App Check makes network requests (the debug token exchange, and with the reCAPTCHA provider
@@ -19,16 +19,17 @@ export async function activateAppCheck(
   app: FirebaseApp,
   appCheck: PrivateCaptureConfig["appCheck"],
   hostname: string = globalThis.location?.hostname ?? "",
-): Promise<void> {
+): Promise<() => Promise<void>> {
   assertAppCheckAllowed(appCheck.provider, hostname, appCheck.siteKey);
+  // The returned function waits for the first token (`requireFirstToken`). The caller runs it before the first cloud call.
   if (appCheck.provider === "recaptcha-enterprise") {
-    const { initializeAppCheck, ReCaptchaEnterpriseProvider } = await import("firebase/app-check");
-    initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(appCheck.siteKey.trim()), isTokenAutoRefreshEnabled: true });
-    return;
+    const { initializeAppCheck, ReCaptchaEnterpriseProvider, getToken } = await import("firebase/app-check");
+    const instance = initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(appCheck.siteKey.trim()), isTokenAutoRefreshEnabled: true });
+    return () => requireFirstToken(() => getToken(instance));
   }
   (globalThis as { FIREBASE_APPCHECK_DEBUG_TOKEN?: boolean | string }).FIREBASE_APPCHECK_DEBUG_TOKEN = true;
-  const { initializeAppCheck, CustomProvider } = await import("firebase/app-check");
-  initializeAppCheck(app, {
+  const { initializeAppCheck, CustomProvider, getToken } = await import("firebase/app-check");
+  const instance = initializeAppCheck(app, {
     provider: new CustomProvider({
       getToken: async () => {
         throw new ConfigError("The debug provider does not issue tokens itself.");
@@ -36,4 +37,5 @@ export async function activateAppCheck(
     }),
     isTokenAutoRefreshEnabled: true,
   });
+  return () => requireFirstToken(() => getToken(instance));
 }

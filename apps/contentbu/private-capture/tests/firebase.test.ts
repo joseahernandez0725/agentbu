@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const order: string[] = [];
+let tokenError: Error | null = null;
 const getGenerativeModel = vi.fn((_ai: unknown, params: unknown) => ({ params }));
 vi.mock("firebase/ai", () => ({
   getGenerativeModel: (ai: unknown, params: unknown) => getGenerativeModel(ai, params),
@@ -11,7 +12,7 @@ vi.mock("firebase/ai", () => ({
 }));
 const initializeApp = vi.fn(() => { order.push("initializeApp"); return { fake: "app" }; });
 vi.mock("firebase/app", () => ({ initializeApp: () => initializeApp() }));
-vi.mock("../src/firebase/appCheck", () => ({ activateAppCheck: vi.fn(async () => { order.push("appCheck"); }) }));
+vi.mock("../src/firebase/appCheck", () => ({ activateAppCheck: vi.fn(async () => { order.push("appCheck"); return async () => { order.push("token"); if (tokenError) throw tokenError; }; }) }));
 
 import { parseConfig } from "../src/config";
 import { assertAppCheckAllowed, ConfigError } from "../src/firebase/appCheckGuard";
@@ -27,7 +28,7 @@ const FULL = {
   backendUrl: "http://localhost:8101",
 };
 
-beforeEach(() => { order.length = 0; vi.clearAllMocks(); resetFirebaseForTests(); });
+beforeEach(() => { tokenError = null; order.length = 0; vi.clearAllMocks(); resetFirebaseForTests(); });
 
 describe("configuration", () => {
   it("accepts a full configuration", () => {
@@ -92,11 +93,22 @@ describe("lazy Firebase", () => {
     await Promise.all([getFirebase(cfg.config), getFirebase(cfg.config)]);
     expect(order).toEqual(["initializeApp", "getAI"]);
   });
-  it("the cloud service starts in a fixed order: app, App Check, then AI; and only once", async () => {
+  it("the cloud service starts in a fixed order: app, App Check, first token, then AI; and only once", async () => {
     const cfg = parseConfig(FULL);
     if (!cfg.ok) throw new Error("config");
     await Promise.all([getCloudFirebase(cfg.config), getCloudFirebase(cfg.config)]);
-    expect(order).toEqual(["initializeApp", "appCheck", "getAI"]);
+    expect(order).toEqual(["initializeApp", "appCheck", "token", "getAI"]);
+  });
+  it("no cloud AI service is created without an App Check token, and the next click may retry", async () => {
+    const cfg = parseConfig(FULL);
+    if (!cfg.ok) throw new Error("config");
+    tokenError = new ConfigError("no token");
+    await expect(getCloudFirebase(cfg.config)).rejects.toThrow(ConfigError);
+    expect(order).toEqual(["initializeApp", "appCheck", "token"]); // never "getAI"
+    tokenError = null;
+    order.length = 0;
+    await getCloudFirebase(cfg.config);
+    expect(order).toEqual(["initializeApp", "appCheck", "token", "getAI"]);
   });
   it("the device port builds the device-only model and refuses an answer that is not from the device", async () => {
     const cfg = parseConfig(FULL);

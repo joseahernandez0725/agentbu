@@ -31,7 +31,7 @@ vi.mock("firebase/ai", () => ({
   },
 }));
 vi.mock("firebase/app", () => ({ initializeApp: (_c: unknown, name?: string) => { sdk.apps.push(name); return { fake: "app" }; } }));
-vi.mock("firebase/app-check", () => { sdk.appCheckLoads += 1; return { initializeAppCheck: () => { sdk.appCheckInits += 1; }, CustomProvider: class {}, ReCaptchaEnterpriseProvider: class {} }; });
+vi.mock("firebase/app-check", () => { sdk.appCheckLoads += 1; return { initializeAppCheck: () => { sdk.appCheckInits += 1; }, CustomProvider: class {}, ReCaptchaEnterpriseProvider: class {}, getToken: async () => ({ token: "t" }) }; });
 vi.mock("firebase/remote-config", () => {
   sdk.rcLoads += 1;
   return {

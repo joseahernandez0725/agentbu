@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Private capture tests on save",
+      "trigger": "PostFileSave",
+      "description": "When a TypeScript file in the private-capture module's src/ is saved, run the module's tests (vitest, fakes only, no network).",
+      "matcher": "(^|[\\\\/])apps[\\\\/]contentbu[\\\\/]private-capture[\\\\/]src[\\\\/].*\\.ts$",
+      "action": {
+        "type": "command",
+        "command": "cd apps/contentbu/private-capture && npx vitest --run",
+        "timeout": 180
+      }
+    }
+  ]
+}

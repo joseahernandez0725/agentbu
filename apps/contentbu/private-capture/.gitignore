@@ -6,3 +6,8 @@ dist/
 node_modules/
 # Production web configuration (public values; kept out of git until the deployment decides).
 firebase-config.production.json
+# build/ holds build-time source (publicConfig.ts, imported by vite.page.config.ts), not output; the repository root ignores
+# build/ everywhere, so it is re-included here. Build output goes to dist/.
+!build/
+# Written and removed by tests/build-config.test.ts (fictional values).
+firebase-config.build-test*.json

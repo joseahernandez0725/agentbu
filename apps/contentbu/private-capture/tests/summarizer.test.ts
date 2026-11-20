@@ -10,7 +10,7 @@ vi.mock("firebase/ai", () => ({
   GoogleAIBackend: class {},
 }));
 vi.mock("firebase/app", () => ({ initializeApp: (_c: unknown, name?: string) => { order.push(`initializeApp:${name ?? "default"}`); return { fake: "app" }; } }));
-vi.mock("../src/firebase/appCheck", () => ({ activateAppCheck: vi.fn(async () => { order.push("appCheck"); }) }));
+vi.mock("../src/firebase/appCheck", () => ({ activateAppCheck: vi.fn(async () => { order.push("appCheck"); return async () => { order.push("token"); }; }) }));
 import { parseConfig } from "../src/config";
 import { createFirebaseSummarizer } from "../src/firebase/summarizer";
 import { resetFirebaseForTests } from "../src/firebase/lazy";
@@ -37,7 +37,7 @@ describe("the Firebase summary port", () => {
     getGenerativeModel.mockReturnValue(answer("in_cloud"));
     const out = await createFirebaseSummarizer(cfg.config).summarize({ mode: "cloud", modelId: "gemini-3.5-flash-lite" }, "t", "i");
     expect(out.ranOn).toBe("cloud");
-    expect(order).toEqual(["initializeApp:cloud", "appCheck", "getAI"]);
+    expect(order).toEqual(["initializeApp:cloud", "appCheck", "token", "getAI"]);
     const params = getGenerativeModel.mock.calls[0][1] as any;
     expect(params.mode).toBe("prefer_on_device");
     expect(params.inCloudParams.model).toBe("gemini-3.5-flash-lite");

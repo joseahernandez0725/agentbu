@@ -36,6 +36,10 @@ docs/           briefs and the build log
 Start with [`apps/contentbu/README.md`](apps/contentbu/README.md) to run the product, or
 [`agentbu/README.md`](agentbu/README.md) for the base.
 
+**Private capture** ([`apps/contentbu/private-capture/`](apps/contentbu/private-capture/README.md)) is the step that keeps personal
+text on the owner's computer: an on-device model (Firebase AI Logic hybrid inference, Gemini Nano in Chrome) drops it before
+anything is sent. It is a self-contained folder with its own license, usable outside this repository.
+
 ## Honesty rules
 
 Every post is built from material the owner captured and every claim links to its source. No invented projects, clients or
