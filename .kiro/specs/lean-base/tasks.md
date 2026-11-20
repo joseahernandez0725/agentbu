@@ -292,8 +292,8 @@ Working rules for every task:
       startup site's inline tokens are tested equal to `tokens.css`.
     - _Requirements: 14.1, 14.2, 14.3_
 
-- [ ] 20. Final checks and write-up
-  - [ ] 20.1 Everything together
+- [x] 20. Final checks and write-up
+  - [x] 20.1 Everything together
     - The four suites against the baseline, the K9 tests, the migration tests, the all-apps test, the EN/ES strings hook, `git status`.
       A summary in `docs/kiro-log.md`: what was built, the hook's measured time, the honest note (ContentBu came first), the answers
       to Questions 1 to 4, and what is left for Team A (the handover note).

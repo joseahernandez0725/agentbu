@@ -931,3 +931,150 @@ names); base `test_brand_folders.py` (a non-demo `brand/` folder tracked or pres
 reading in the browser is not in a test; it was run by hand on the rehearsal and the real logo.
 
 **Task 19 is cut** by the owner: the kit already exists (SupportBu's task 5) and SupportBu uses it. Nothing is committed.
+
+
+## lean-base: summary and final checks (task 20, 20 Nov 2026, branch `esqueleto`)
+
+### What lean-base built
+
+AgentBu became a lean base with tools, and ContentBu and SupportBu became two apps built the same way. In order of the spec:
+
+- **Five tools in the base** (priority a, tasks 2 to 6), used first by SupportBu and open to any app:
+  1. *Never a price*: `find_prices` with an English and Spanish word table, `NeverAPriceCheck`, a price reviewer and `guard_answer`, with a
+     property test that generated price text never survives.
+  2. *Public versus private*: `public_facts` and `public_context`, an allowlist projection of a business's profile, with a property test
+     that no private value reaches a customer.
+  3. *Owner hand-off*: `HandoffRepository` and its table, in the base's revision `0008` (additive; `0001` to `0007` untouched).
+  4. *Public access with limits*: a router for a customer with no token, per-IP and per-business limits in the database with a keyed hash,
+     a real App Check verifier (PyJWT, accepted by Team A), no cookie, an access log without personal data, and the limits of every
+     installed app combined.
+  5. *The judges' code and demo mode*: only the code's hash is read from settings; without the code a demo business shows posts generated
+     earlier, marked as such, and spends no model call.
+  Also added for SupportBu (owner-approved): `untrusted_block`, a conversation default for reasoning, `max_tokens` in the Nebius client,
+  and `agentbu/web-kit/` (tokens, logo, README).
+- **The new-app hook** (priority b, task 7): `.kiro/hooks/new-app.json`, the recipe `.kiro/steering/new-app.md`, `new_app.py` writing nine
+  files from `.kiro/templates/new-app/`, `verify_app.py`, and one checker (`agentbu.testing.app_shape.check_app`) shared by the hook and
+  the all-apps test. SupportBu's skeleton came from its script, run by hand (see the honest note below). The startup site and the developer guide say the same (task 8).
+- **The move** (priority c, tasks 10 to 16): an Inventory first (`docs/lean-base-inventory.md`, approved at Checkpoint 2), then the
+  ContentBu-only code left the base: `captions`, `postcheck`, `claims`, the schemas, the six models (`ideas`, `idea_captures`,
+  `content_posts`, `claims`, `advisory_flags`, `owner_edits`) and `ContentRepository`. `agentbu.migrate` runs the base chain and then each
+  app's branch. The metadata and the database were proved identical before and after (`alembic check` clean, 0 differences from the
+  baselines taken first); no `DROP`, `RENAME` or `stamp`; no revision file added. The base now imports no app, names no app and no
+  industry (the K9 tests).
+- **ContentBu in the hook's shape** (priority d, task 17): `GET /api/contentbu/health`, `migrations/versions/`, `tests/test_app_shape.py`,
+  a README section and `.kiro/steering/contentbu.md`; and `test_all_apps_shape.py`, which runs the one checker on every folder under
+  `apps/` that has a `backend/`. ContentBu uses only the modules in `agentbu.PUBLIC_MODULES`.
+- **The brand hook** (priority e, task 18): `.kiro/hooks/new-brand.json`, `brand_from_logo.mjs`, an invented hand-drawn logo for Demo Home
+  Repairs and the `brand.json` made from it. The owner chose the **build-time option** (`VITE_DEMO_BRANDS`), not the database: no
+  revision `0009`, no change to `AppSetupOut` or the OpenAPI snapshot. A real business's logo never goes in the repository (an allowlist,
+  and a test that fails otherwise).
+- **Cut, by the owner:** task 19, the shared visual kit in ContentBu's PWA. The kit itself exists (`agentbu/web-kit/`, from SupportBu's
+  work) and SupportBu's page uses it; the alias in ContentBu's `vite.config.ts` and the move of the states were not done.
+
+### The honest note: ContentBu came first
+
+ContentBu was not built by the new-app hook. It came first: the base was extracted from it (the restructure spec), and the hook's
+skeleton was extracted from it afterwards. SupportBu is the first app made from that skeleton: its nine files were written by the hook's
+own script (`new_app.py supportbu`), run by hand on 18 Nov because the hook had not fired yet; the hook itself was proved later, on a
+throwaway app (`zz-hookcheck`, 29.2 s). Task 17 brought ContentBu into the same shape
+as an app the hook builds, and the all-apps test now proves that both have it, but ContentBu is bigger than the skeleton (a web app, a
+private-capture folder, industry packs, no `APP.md`) and its six tables still live in the base's chain, `0001` to `0008`, because
+applied migrations are never rewritten. Its `migrations/versions/` folder starts empty. "Built the same way" is therefore true of the
+shape and the rules, not of the history.
+
+### The three hooks, measured
+
+All times are from the computer's clock and file times, on this Windows machine.
+
+| Hook | Measured | What the time covers | Source |
+|---|---|---|---|
+| **new-app** | **29.2 s** | `APP.md` created 18:58:51 to a passing verification at about 18:59:20: about 20 s for the agent to read the instruction and start, 0.25 s to write nine files, 9.2 s for `verify_app.py` | the section "The hook, proven" above |
+| **new-brand** | **8.7 s** | `logo.svg` created 02:01:59 to `brand.json` written 02:02:08 (6.7 s for the agent to start, 2.1 s for the script). That first result chose a blended edge colour; after the fix (a 5 % minimum share) the script alone took 2.1 s again. The fix is not counted in the hook's time | the section on task 18 above |
+| **new-industry** | **not measured** | No firing of this hook is recorded in this log. Its matcher was fixed on 19 Nov (the same Windows-path bug as the other hooks), and nothing here shows it running since. The demo's third industry, restaurant, has not been created | the log's earlier sections |
+
+The EN/ES strings check (`en-es-strings-check.json`) is a command hook; it was not seen firing either. Its command, run by hand, takes
+2.3 s (14 tests).
+
+### Questions 1 to 4 of the brief, answered
+
+1. **Which migration approach lets each app own its tables without touching production's?** The base keeps one chain, `0001` to `0008`
+   (`0008` is the base's own, additive, this spec's). The models moved but stay on the same `Base`, so the metadata is identical. An app
+   owns a branch in `<package>/migrations/versions/`, found through its plugin and run by `python -m agentbu.migrate upgrade heads`; plain
+   `alembic` still works on the base chain. Tested with a database at `0007` (only `0008`'s additions appear), an empty database, a
+   temporary app whose revision depends on `0007` (two heads, its own downgrade), and the before and after snapshots.
+2. **What else is single-app?** The table in `docs/lean-base-inventory.md`, sections 3 and 4: moved to ContentBu `claims.py`, `RawClaim`
+   and `Claim` (with `ContentPost`), `captions.py`, `postcheck.py` with `CheckPack`, the ContentBu schemas, the six models and the idea and
+   post half of the repository. Stayed: `origin.py` (with `Capture`), `style/capabilities.py`, `PromptTemplate` and `AdvisoryRule`, the
+   `PWA_*` and `EXTENSION_*` limit instances, `testing/number_oracle.py`.
+3. **The smallest public-access design.** A business the deployment declares public, no token, per-IP and per-business limits in the
+   database with a keyed hash, App Check as a protocol (real verifier plus a fake for tests), no cookie, allowlisted models and a separate
+   spend cap; owner tokens are never read on these routes. Demo mode is the default without the judges' code.
+4. **Where the kit lives.** `agentbu/web-kit/`, imported by an alias, so a second app does not copy files. Alternatives weighed:
+   copying from ContentBu, an npm workspace and a published package. **What is built:** the folder, the tokens, the logo and a test that
+   keeps the tokens equal to ContentBu's stylesheet; SupportBu's page imports it. **Not built:** the alias in ContentBu's PWA and the
+   shared states (task 19, cut).
+
+### Final checks, by failure name
+
+Run together on 20 Nov (about 6 min, one suite after the other on the one test database; the long ones with `Start-Process`; the
+outputs are `.local/t20-*.txt`). The baseline is `docs/lean-base-inventory.md`, section 1 (taken before the move and after tasks 2 to 8).
+
+| Suite | Baseline | Now | Failures now | Same as baseline? |
+|---|---|---|---|---|
+| Base | 399 (398 passed, 1 failed) | **384** (383 passed, 1 failed) | `test_public_facts_property.py::test_the_check_agrees_with_the_function` | yes (Hypothesis, random substring) |
+| ContentBu backend | 795 (792, 3) | **858** (855, 3) | `test_d7_seeding_the_shipped_unfilled_profile_exits_non_zero_and_names_the_file`, `test_private_capture_standalone.py::test_the_folder_type_checks_and_passes_its_tests_when_copied_alone`, `test_photo_privacy_property.py::test_k1_privacy_boundary_for_photos` | yes, the same three |
+| ContentBu web | 306 | **342** | none | yes; `tsc` clean |
+| Private capture | 415 (412, 3) | **415** (411, 4) | H5 (2 tests) and H6 (2 tests): 5000 ms timeouts | the same family; the count varies with load (4 in task 1 and at Checkpoint 3) |
+| SupportBu backend | 133 | **133** | none | yes |
+| SupportBu web | 44 | **44** | none | yes |
+
+No new failure name in any suite. Nothing was fixed or hidden. The failing ones are the known Windows causes (a path separator, a
+symlink privilege, a 5 s timeout) and two Hypothesis tests that fail by chance; the last two are listed for Team A.
+
+**Differences from the baseline, explained.** Base 399 to 384: 42 tests moved to ContentBu and 13 were written for the base at the move
+(370 at Checkpoint 3), then +8 `test_all_apps_shape.py` (task 17, 378) and +6 `test_brand_folders.py` (task 18, 384). ContentBu 795 to
+858: +42 moved, +16 new at the move (853), +5 `test_app_shape.py` (858). Web +36: `brandScript.test.ts` and `brand.test.tsx`. The
+private-capture and SupportBu suites did not change.
+
+**The named checks** (each run alone, verbose, all passed):
+
+- **K9**: `test_agnostic_base.py` 7 passed (the base names no industry, no app, imports no app, and each scan finds a planted word);
+  `test_agnostic_app.py` 2 passed; `test_photo_privacy_property.py -k k9` 1 passed.
+- **Migrations**: `test_migrations_lean.py` and `test_migrate_branches.py` 9 passed; `test_lean_move.py` and
+  `test_business_delete_cascade.py` 11 passed (metadata equals the baseline, `alembic check` clean at the head, check at `0007` shows only
+  `0008`'s additions).
+- **All apps**: `test_all_apps_shape.py` 8 passed (ContentBu and SupportBu both have the shape and use only public modules), plus
+  `test_app_shape_checker.py` and `test_brand_folders.py`: 37 passed together.
+- **EN/ES strings**: `src/i18n.test.tsx` 14 passed (the hook's own command).
+
+`git status` after the run showed only this task's edits (`tasks.md` and this log). Nothing is committed, pushed, merged or released.
+
+### What is left for Team A
+
+- **`docs/lean-base-handover.md`**: the revision `0008` for the next release, the new settings (all optional and failing closed, including
+  `PUBLIC_IP_HASH_KEY`, the judges' code hash and `FIREBASE_PROJECT_NUMBER`), the App Check verifier, what the move changes for the release
+  and for `deploy/`, the combined limits of several apps, CORS as one list, the demo-brand build variable `VITE_DEMO_BRANDS`, and the
+  startup site's `TODO(owner)` link. `deploy/` was not edited by any task of this spec.
+- **`docs/supportbu-handover.md`**: the image, settings, seeding, the rewrite, the page build, the App Check values, the reCAPTCHA domain
+  and `check_static.py`.
+- **From the move**: a `DELETE` of a business fails while a post's claim cites one of its captures (`test_business_delete_cascade.py`);
+  the base's test helper deletes only the business, ContentBu's fixtures delete posts first.
+- **Also open**: the two Hypothesis oracles that fail by chance, the review of the base additions, the hook template's `pyproject.toml`
+  lacking the async test settings, and whether SupportBu's events reach Cloud Logging.
+- **For the owner**: the new-industry hook has never been seen to fire or been timed, and the EN/ES hook has not been seen firing; both are
+  worth one live try before the demo.
+
+### Kiro credits (measured from the session logs, as the owner gave them)
+
+| Work | Credits |
+|---|---|
+| lean-base: the spec and tasks 1 to 8 | 313.9 |
+| lean-base: the move (tasks 11 to 16) | about 190 |
+| lean-base: task 17 | 15.0 |
+| lean-base: task 18 | 37.1 |
+| **lean-base, subtotal** | **about 556.0** |
+| SupportBu | 407.6 + 17.4 = 425.0 |
+| **Both** | **about 981.0** |
+
+The figures are the owner's, read from the session logs; I did not measure them myself. Tasks 9 and 10 (the Checkpoints and the
+Inventory) and task 20 itself (this write-up and the final run) are not in the table: no figure was given for them.
