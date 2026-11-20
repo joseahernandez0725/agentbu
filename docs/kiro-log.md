@@ -1069,12 +1069,14 @@ private-capture and SupportBu suites did not change.
 | Work | Credits |
 |---|---|
 | lean-base: the spec and tasks 1 to 8 | 313.9 |
-| lean-base: the move (tasks 11 to 16) | about 190 |
+| lean-base: the Inventory (task 10) | 24.8 |
+| lean-base: the move (tasks 11 to 16) | 163.7 (about 76 of them were turns lost to the Windows terminal before PowerShell 7) |
 | lean-base: task 17 | 15.0 |
 | lean-base: task 18 | 37.1 |
-| **lean-base, subtotal** | **about 556.0** |
+| lean-base: task 20 | 11.7 |
+| **lean-base, total** | **566.1** |
 | SupportBu | 407.6 + 17.4 = 425.0 |
-| **Both** | **about 981.0** |
+| **Both** | **991.1** |
 
-The figures are the owner's, read from the session logs; I did not measure them myself. Tasks 9 and 10 (the Checkpoints and the
-Inventory) and task 20 itself (this write-up and the final run) are not in the table: no figure was given for them.
+The figures are the owner's, read from the session logs; I did not measure them myself. The rows add up to 566.2; the total is given as
+566.1, so the difference is rounding in the logs.
