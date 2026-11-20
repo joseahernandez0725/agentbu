@@ -562,3 +562,42 @@ Nothing is committed.
 - **Docs changed since:** this log, the two steering recipes and `agentbu/README.md` (how to start a hook).
 - **App's own work, hours column:** starts at task 3, after the owner's go.
 
+### Why the hook did not fire, found by a diagnostic hook (19 Nov 2026)
+
+A temporary hook `.kiro/hooks/zz-diagnose.json` (trigger `PostFileCreate`, **no matcher**, a command action that appended its STDIN
+and a timestamp to `.local/hook-diag.txt`) was added, then Kiro created `apps/zz-diag/APP.md` with its file tool. The event arrived in
+under a second, 18:57:37, with this payload (only the fields Kiro sent):
+
+```
+{"hook_event_name":"PostFileCreate","cwd":"d:\\Proyectos\\Kiroween\\contentbu",
+ "file_path":"d:\\Proyectos\\Kiroween\\contentbu\\apps\\zz-diag\\APP.md"}
+```
+
+**The path is absolute, with backslashes and a lower-case drive letter.** The trigger name `PostFileCreate` is right. The old matchers
+(`apps/[^/]+/APP\.md$` and `agentbu/industries/[^/]+/INDUSTRY\.md$`) need forward slashes, so on Windows they never matched. That is
+the second cause, besides "manual editor changes never fire file hooks".
+
+**Fix** (both hook files, the matcher only): `(^|[\\/])apps[\\/][^\\/]+[\\/]APP\.md$` and
+`(^|[\\/])agentbu[\\/]industries[\\/][^\\/]+[\\/]INDUSTRY\.md$`. Checked against nine paths, all as expected: the real Windows path,
+a relative `/` path and an absolute `/` path match; a deeper folder, `myapps`, `APP.md.bak` and an `INDUSTRY.md` under `businesses/`
+do not. The diagnostic hook, `apps/zz-diag/` and its output were deleted at 18:58:37.
+
+### The hook, proven (19 Nov 2026)
+
+Kiro created `apps/zz-hookcheck/APP.md` (two lines, a throwaway that talks to nobody and uses no tools) with its file tool.
+
+| Event | Time (computer's clock) | Source |
+|---|---|---|
+| `APP.md` created | 18:58:51.03 | file system, creation time |
+| The hook's instruction reached the agent's conversation | right after the file tool returned | the agent's context (no clock time is attached to it) |
+| `new_app.py zz-hookcheck` wrote 9 files | 18:59:10.79 to 18:59:11.06 (0.25 s) | `Measure-Command` |
+| `verify_app.py zz-hookcheck`: shape PASS, the app's 3 tests PASS, base guard `test_agnostic_base.py` 7 PASS | to 18:59:20.28 (9.22 s) | `Measure-Command` |
+| The hook agent's final message (this report) | about 19:00 | the agent's reading of its last command's time plus the cleanup |
+
+**From `APP.md` to a passing verification: 29.2 s. Passed.** About 20 s of it is the agent reading the instruction and starting the
+script (18:58:51 to 18:59:10); the scripts themselves take about 9.5 s. The steering note's one `TODO(owner)` was filled from `APP.md`
+("None"), as the recipe says. `apps/zz-hookcheck/` and `.kiro/steering/zz-hookcheck.md` were deleted at 18:59:48; `apps/` holds
+only the two real apps.
+
+SupportBu's own skeleton was built by hand on 18 Nov (before the fix) with the same script; it is not rebuilt. Nothing is committed.
+

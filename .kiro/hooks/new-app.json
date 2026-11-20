@@ -5,7 +5,7 @@
       "name": "New app from APP.md",
       "trigger": "PostFileCreate",
       "description": "When the owner creates apps/<name>/APP.md, build the app skeleton on AgentBu (plugin, health route, migration branch, tests, README, steering note) from the new-app recipe, then verify it.",
-      "matcher": "apps/[^/]+/APP\\.md$",
+      "matcher": "(^|[\\\\/])apps[\\\\/][^\\\\/]+[\\\\/]APP\\.md$",
       "action": {
         "type": "agent",
         "prompt": "The owner just created apps/<name>/APP.md (the file that triggered this hook; <name> is its folder name). Build that app's skeleton now.\n\n1. Read .kiro/steering/new-app.md and follow it exactly. It defines the stop conditions, the exact output and the checks.\n2. Read apps/<name>/APP.md. Use only what it says. Invent nothing.\n3. Use the virtualenv's interpreter of the base: 'agentbu/backend/.venv/Scripts/python' on Windows, 'agentbu/backend/.venv/bin/python' on Linux or macOS (below, <python>). Run from the repository root: '<python> .kiro/scripts/new_app.py <name>'. It checks the stop conditions and writes the files from .kiro/templates/new-app/. Never write those files by hand. If it prints STOP, change nothing, report the message and stop.\n4. Do not change anything under agentbu/backend, any other app, deploy/ or alembic.ini, and name no other app in anything you write. If the app would need a change there, stop and say what is missing.\n5. Then run '<python> .kiro/scripts/verify_app.py <name>'. Fix the app (never the base, the tests or the checker) until it passes, and report each command's result and what the app still needs."
