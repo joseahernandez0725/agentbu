@@ -177,14 +177,14 @@ Working rules for every task:
     - Screenshots at 390 and 1280 px (Playwright through the web app's `@playwright/test`) to `.local/screenshots-lean-base/`.
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5_
 
-- [ ] 9. **CHECKPOINT 1: tools and hook**
+- [x] 9. **CHECKPOINT 1: tools and hook**
   - Run the base suite and the ContentBu suite (one after the other), the K9 tests, and `git status` (only the paths above). Report the
     counts against the baseline, the answers needed (Questions 5, 7, 8, 9, 10, 13, 14, 16, 17, 18), and the measured hook time.
   - **Stop. The owner looks, answers, and Team A may review before the move starts.**
   - _Requirements: 15.6, 15.7_
 
 - [ ] 10. The Inventory (priority c) and **CHECKPOINT 2**
-  - [ ] 10.1 Write the Inventory
+  - [x] 10.1 Write the Inventory
     - `docs/lean-base-inventory.md`: every class, function, module, schema and test that moves, with the destination and the reason;
       everything that stays and why; the mixed methods; what `claims` does (Question 15); the baseline of task 1; the decision for each
       item of "What else is single-app". Corrects the design's lists against the code (counts the lines of `repository.py` that move).

@@ -6,6 +6,9 @@ read by any existing test**, the new `agentbu/tools/` package, two new checks, a
 `DEFAULT_REASONING_BY_PURPOSE`, one fake, `agentbu.PUBLIC_MODULES` and the new-app templates and scripts. Every later count is compared
 to this table.
 
+> **Note (19 Nov):** these counts were taken before tasks 2 to 8 added tests. The reference for tasks 16 and 20, which also covers
+> SupportBu's two suites, is section 1 of `docs/lean-base-inventory.md`.
+
 ## The four suites
 
 | Suite | Command (output to `.local/baseline-*.txt`) | Passed | Failed | Skipped |

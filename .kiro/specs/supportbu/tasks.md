@@ -368,7 +368,8 @@ was updated (Requirements 2.4 to 2.6, 9.2, 11.9, 14.2, 15.3, 16.3, 16.4 and the 
 6. **Questions 7, 8 and 9.** Yes: build the three small base additions in this spec, each with its test, and use them from SupportBu:
    the delimiter helper (3.7), `"conversation": False` in `DEFAULT_REASONING_BY_PURPOSE` (3.8), an optional `max_tokens` in
    `NebiusClient.complete` (3.9).
-7. **Question 10.** The app's own purge loop with the 24-hour demo rule now. The retention of a real business **stays open**.
+7. **Question 10. Answered.** The app's own purge loop: quote requests of a real business are kept 30 days, demo ones 24 hours. The
+   per-address limit stays at 30 per hour.
 8. **Question 11.** Team A owns it (they have been told): the `/api/**` rewrite, the page build step, the static check. Nothing in
    `firebase.json` or `deploy/` is touched here; the handover note lists it.
 9. **Question 12.** The owner moves `apps/supportbu/README.md` to `.local/` before creating `APP.md`.
