@@ -1,0 +1,153 @@
+name: CI
+
+# Runs on every push and on pull requests. No repository secrets are used: the database is a throwaway service
+# container and the Nebius key below is a fake. Third-party actions are pinned to a full commit SHA (version in the comment).
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: python
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: ci_user
+          POSTGRES_PASSWORD: ci_pass
+          POSTGRES_DB: agentbu_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci_user -d agentbu_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      # Settings come from the environment: the suites need no settings file. All values are throwaway.
+      DATABASE_URL: postgresql+asyncpg://ci_user:ci_pass@localhost:5432/agentbu_ci
+      TEST_DATABASE_URL: postgresql+asyncpg://ci_user:ci_pass@localhost:5432/agentbu_ci_test
+      NEBIUS_API_KEY: fake-key-for-ci-not-a-real-key
+      HYPOTHESIS_PROFILE: ci
+      PGPASSWORD: ci_pass
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: |
+            agentbu/backend/pyproject.toml
+            apps/contentbu/backend/pyproject.toml
+
+      # The private-capture test copies the folder and runs tsc and vitest in it; it skips without node_modules.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: apps/contentbu/private-capture/package-lock.json
+
+      - name: Install private-capture dependencies
+        working-directory: apps/contentbu/private-capture
+        run: npm ci
+
+      - name: Create the test database
+        run: psql -h localhost -U ci_user -d agentbu_ci -c "CREATE DATABASE agentbu_ci_test"
+
+      - name: Install the base alone
+        working-directory: agentbu/backend
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -e ".[dev]"
+
+      - name: Base suite (agentbu/backend)
+        working-directory: agentbu/backend
+        run: |
+          .venv/bin/python -m pytest -q -rs --junitxml="$PWD/junit.xml"
+          grep -o '<testsuite [^>]*' junit.xml | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -q 'skipped="0"' junit.xml
+
+      - name: Install ContentBu with the base
+        working-directory: apps/contentbu/backend
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -e ../../../agentbu/backend -e ".[dev]"
+
+      # After the base suite: both suites use the same test database.
+      - name: ContentBu suite (apps/contentbu/backend)
+        working-directory: apps/contentbu/backend
+        run: |
+          .venv/bin/python -m pytest -q -rs --junitxml="$PWD/junit.xml"
+          grep -o '<testsuite [^>]*' junit.xml | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -q 'skipped="0"' junit.xml
+
+  web:
+    name: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            apps/contentbu/private-capture/package-lock.json
+            apps/contentbu/web/package-lock.json
+
+      # The web app type-checks against private-capture, so private-capture is installed first.
+      - name: Install private-capture
+        working-directory: apps/contentbu/private-capture
+        run: npm ci
+
+      - name: Install web
+        working-directory: apps/contentbu/web
+        run: npm ci
+
+      - name: private-capture tests
+        working-directory: apps/contentbu/private-capture
+        run: npm test
+
+      - name: private-capture typecheck
+        working-directory: apps/contentbu/private-capture
+        run: npm run typecheck
+
+      - name: web tests
+        working-directory: apps/contentbu/web
+        run: npm test
+
+      - name: web typecheck
+        working-directory: apps/contentbu/web
+        run: npm run typecheck
+
+  secrets:
+    name: secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Scan for secret-shaped strings
+        run: python deploy/scan_secrets.py

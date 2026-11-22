@@ -155,7 +155,7 @@ smoke() {
   say "smoke check on $SITE_URL"
   local extra=()
   [ "${ALLOW_NO_DEMO:-0}" = "1" ] && extra+=(--allow-no-demo)
-  "$PY" "$ROOT/deploy/smoke_check.py" "$SITE_URL" "${extra[@]}"
+  "$PY" "$ROOT/deploy/smoke_check.py" "$SITE_URL" --agentbu "https://agentbu.web.app" --supportbu "https://supportbu.web.app" "${extra[@]}"
 }
 
 run() {

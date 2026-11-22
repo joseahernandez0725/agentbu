@@ -7,10 +7,14 @@
 3. ``GET /api/businesses/<demo id>/ideas`` answers 200 for the first demo business.
 4. A write without a token answers 401 (the request is refused before anything is read or stored).
 5. ``GET /private-capture/`` returns the page.
+6. Cache-Control (``HEAD``) of the addresses people use: every HTML address is ``no-cache``, ``/sw.js`` and ``/manifest.json`` too, hashed
+   assets stay ``public, max-age=31536000, immutable``, ``/logo.svg`` of agentbu is ``max-age=300``. The agentbu and supportbu sites are
+   checked when ``--agentbu <url>`` and ``--supportbu <url>`` are given (``release.sh`` passes both).
 """
 from __future__ import annotations
 
 import json
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -70,13 +74,82 @@ def run_checks(base: str, *, allow_no_demo: bool = False) -> list[str]:
     return problems
 
 
+NO_CACHE = "no-cache"
+IMMUTABLE = "public, max-age=31536000, immutable"
+SHORT = "max-age=300"
+# The addresses people really use, and the Cache-Control each must answer (firebase.json, "headers"). Every HTML response is no-cache:
+# Hosting matches a header rule against the address requested, not against the file a rewrite serves, so a rule for "/index.html"
+# does not reach "/" or "/ideas" (firebase.json has a "**" rule first, then the asset and logo rules); a cached index.html would ask for hashed assets that a later release removed.
+HEADER_CHECKS: dict[str, list[tuple[str, str]]] = {
+    "contentbu": [
+        ("/", NO_CACHE), ("/index.html", NO_CACHE), ("/ideas", NO_CACHE), ("/capture/photo", NO_CACHE),
+        ("/private-capture/", NO_CACHE), ("/private-capture/index.html", NO_CACHE), ("/sw.js", NO_CACHE), ("/manifest.json", NO_CACHE),
+    ],
+    "agentbu": [("/", NO_CACHE), ("/index.html", NO_CACHE), ("/es/", NO_CACHE), ("/es/index.html", NO_CACHE), ("/logo.svg", SHORT)],
+    "supportbu": [("/", NO_CACHE), ("/index.html", NO_CACHE)],
+}
+
+
+ASSET_LINK = re.compile(r"""["'](/(?:private-capture/)?assets/[^"'?#\s]+)""")
+
+
+def head(base: str, path: str) -> tuple[int, str]:
+    """Status and Cache-Control of ``HEAD <path>`` (an empty string when the header is missing)."""
+    request = urllib.request.Request(base.rstrip("/") + path, method="HEAD")
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT_S) as response:
+            return response.status, response.headers.get("Cache-Control", "")
+    except urllib.error.HTTPError as error:
+        return error.code, error.headers.get("Cache-Control", "")
+
+
+def check_header_value(path: str, status: int, seen: str, expected: str) -> str | None:
+    """None when the answer is right, else one line naming the address and what was seen."""
+    if status != 200:
+        return f"HEAD {path} -> {status}, expected 200"
+    directives = {part.strip().lower() for part in seen.split(",")}
+    ok = directives == {d.strip() for d in expected.split(",")}
+    return None if ok else f"HEAD {path}: Cache-Control is {seen!r}, expected {expected!r}"
+
+
+def run_header_checks(site: str, base: str) -> list[str]:
+    """Cache-Control of the addresses of one site (``contentbu``, ``agentbu`` or ``supportbu``), and, for contentbu, of one hashed asset
+    of the PWA and one of the private-capture page (found in the pages themselves), which must stay immutable."""
+    problems: list[str] = []
+    checks = list(HEADER_CHECKS[site])
+    if site == "contentbu":
+        for page, prefix in (("/", "/assets/"), ("/private-capture/", "/private-capture/assets/")):
+            status, text = fetch(base, page)
+            links = [m for m in ASSET_LINK.findall(text) if m.startswith(prefix)]
+            if status == 200 and links:
+                checks.append((links[0], IMMUTABLE))
+            else:
+                problems.append(f"GET {page} -> {status}: no hashed asset under {prefix} to check")
+    for path, expected in checks:
+        status, seen = head(base, path)
+        problem = check_header_value(path, status, seen, expected)
+        if problem:
+            problems.append(f"[{site}] {problem}")
+    return problems
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
-    urls = [a for a in args if not a.startswith("--")]
-    if len(urls) != 1:
-        print("usage: smoke_check.py <https://site> [--allow-no-demo]", file=sys.stderr)
+    others: dict[str, str] = {}
+    urls: list[str] = []
+    rest = iter(args)
+    for arg in rest:
+        if arg in ("--agentbu", "--supportbu"):
+            others[arg[2:]] = next(rest, "")
+        elif not arg.startswith("--"):
+            urls.append(arg)
+    if len(urls) != 1 or not all(others.values()):
+        print("usage: smoke_check.py <https://contentbu-site> [--agentbu <https://site>] [--supportbu <https://site>] [--allow-no-demo]", file=sys.stderr)
         return 2
     problems = run_checks(urls[0], allow_no_demo="--allow-no-demo" in args)
+    problems += run_header_checks("contentbu", urls[0])
+    for site, url in others.items():
+        problems += run_header_checks(site, url)
     for problem in problems:
         print(f"smoke_check: {problem}", file=sys.stderr)
     if not problems:
