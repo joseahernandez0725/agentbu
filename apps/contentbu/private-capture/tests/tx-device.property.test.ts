@@ -34,7 +34,7 @@ import { createFirebaseTransactionDevice } from "../src/firebase/transactionDevi
 import { resetFirebaseForTests } from "../src/firebase/lazy";
 import { classifyRows } from "../src/transactions/router";
 import { applyDecisions, columnOf } from "../src/transactions/columns";
-import { instruction, TX_CONSTRAINT } from "../src/transactions/prompt";
+import { instruction, STORE_RULE, TX_CONSTRAINT } from "../src/transactions/prompt";
 import { prepareRows } from "../src/transactions/rows";
 import type { Raw } from "../src/transactions/types";
 import { ManualClock, SpyNetwork } from "./fakes";
@@ -90,11 +90,11 @@ describe("the transaction device port", () => {
     expect(params.onDeviceParams.createOptions.initialPrompts[0].content[0].value).toBe(instruction());
     expect(params.onDeviceParams.promptOptions.responseConstraint).toEqual(TX_CONSTRAINT);
   });
-  it("the store rule is only in the prompt when it is asked for", async () => {
+  it("the store rule is always in the device prompt", async () => {
     getGenerativeModel.mockImplementation(() => ({ generateContent: async () => ({ response: { inferenceSource: "on_device", text: () => "mixed" } }) }));
-    await createFirebaseTransactionDevice(cfg(), { storeRule: true }).classify("t");
+    await createFirebaseTransactionDevice(cfg()).classify("t");
     const params = getGenerativeModel.mock.calls[0][1] as { onDeviceParams: { createOptions: { initialPrompts: { content: { value: string }[] }[] } } };
-    expect(params.onDeviceParams.createOptions.initialPrompts[0].content[0].value).toBe(instruction({ storeRule: true }));
+    expect(params.onDeviceParams.createOptions.initialPrompts[0].content[0].value).toContain(STORE_RULE);
   });
   it("refuses an answer that did not come from the device", async () => {
     getGenerativeModel.mockImplementation(() => ({ generateContent: async () => ({ response: { inferenceSource: "in_cloud", text: () => "business" } }) }));

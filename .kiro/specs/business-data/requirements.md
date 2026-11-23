@@ -98,10 +98,10 @@ requirements above already follow the answer.
 - **Confidence**: not used by the product. In the real-model check (run 1, the first object variant) it was `high` for right and wrong
   answers alike (16 high, 2 medium, 0 low with the line), so it is **not a safety signal**; the product's device variant has no confidence
   and the verdict is used as it is. (The check page keeps the variant that has one, for the record.)
-- **Device_Variant**: The one prompt and answer shape the product uses on the device: the **tuned enum** (check H3: one word, `personal`,
-  `business`, `mixed` or `unsure`, with the tuned generic rules). Decided on 22 Nov after run 2 (H3: 3 unacceptable `business` answers,
-  median 4.6 s; H4, the tuned object: 4 and 7.7 s). The router has no other variant. One more generic rule (the store rule, check H5) joins
-  the product's prompt only after the owner has measured it once.
+- **Device_Variant**: The one prompt and answer shape the product uses on the device: the **tuned enum plus the store rule** (check H5: one
+  word, `personal`, `business`, `mixed` or `unsure`, with the tuned generic rules and the store rule). Decided on 22 Nov after run 2
+  (H3: 3 unacceptable `business` answers, median 4.6 s; H4, the tuned object: 4 and 7.7 s) and run 3 (H5: 1 unacceptable `business`, 7 of
+  14, median 5.6 s). The store rule is always on; there is no setting. The router has no other variant.
 - **Label**: One of `personal`, `business`, `mixed`, `unsure`.
 - **Label_Source**: Which step produced the label: `device-model`, `basic-rules`, `merchant-rule` or `owner`.
 - **Reason**: Why a row has its label, **made by code, never by the model**: the owner's rule, the person-to-person rule, the name of the
@@ -345,8 +345,8 @@ spending never leaves it.
     all stores of one trade under the line of another; groceries, streaming, health care, phone and fuel never `business`; median 4.6 s;
     H4: 7 of 14, 4 unacceptable, 7.7 s). The router has no other variant; the check page keeps the others for the record. **Run 3 (H5)**
     adds one generic rule: a store that mainly sells the supplies of a different trade than the one in the owner's line is `mixed` for
-    this business (repairs or upkeep of the place), never `business`. The product's prompt gets it (a setting, off until the owner has
-    measured H5 once). The per-call time-out is 30 seconds (the first call may be slow).
+    this business (repairs or upkeep of the place), never `business`. **Run 3 result (22 Nov):** 7 of 14 matches, 1 unacceptable
+    `business` (`c02`), 0 failed, median 5.6 s. The product's prompt always has the rule (no setting): the device prompt is H5's. The per-call time-out is 30 seconds (the first call may be slow).
 
 ### Requirement 7: Without the model
 

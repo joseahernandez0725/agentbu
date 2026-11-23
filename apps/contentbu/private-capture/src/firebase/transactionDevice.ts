@@ -3,15 +3,15 @@ import type { GenerativeModel } from "firebase/ai";
 import type { PrivateCaptureConfig } from "../config";
 import { detectDeviceState } from "../device/availability";
 import type { TransactionModelPort } from "../ports";
-import { instruction, TX_CONSTRAINT, type PromptOptions } from "../transactions/prompt";
+import { instruction, TX_CONSTRAINT } from "../transactions/prompt";
 import { getFirebase } from "./lazy";
 
-export function createFirebaseTransactionDevice(config: PrivateCaptureConfig, options: PromptOptions = {}): TransactionModelPort {
+export function createFirebaseTransactionDevice(config: PrivateCaptureConfig): TransactionModelPort {
   let model: Promise<GenerativeModel> | null = null;
   const getModel = () =>
     (model ??= (async () => {
       const [{ ai }, models] = await Promise.all([getFirebase(config), import("./models")]);
-      return models.deviceOnlyModel(ai, { systemInstruction: instruction(options), responseConstraint: TX_CONSTRAINT });
+      return models.deviceOnlyModel(ai, { systemInstruction: instruction(), responseConstraint: TX_CONSTRAINT });
     })().catch((error) => {
       model = null;
       throw error;

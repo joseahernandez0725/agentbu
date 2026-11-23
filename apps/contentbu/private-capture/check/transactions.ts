@@ -161,8 +161,8 @@ export const TX_TUNED_OBJECT_CONSTRAINT = {
 } as const;
 
 /**
- * Run 3 (H5): the tuned enum plus one more generic rule, for a store of one trade judged under the line of another. The H3 prompt
- * is the product's until H5 has been measured once. No industry word.
+ * Run 3 (H5): the tuned enum plus one more generic rule, for a store of one trade judged under the line of another. Measured on
+ * 22 Nov; this is now the product's prompt. No industry word.
  */
 export const STORE_RULE =
   "A store that mainly sells the supplies of a different trade than the one in the owner's line is mixed for this business (repairs or upkeep of the place), never business.";

@@ -167,11 +167,13 @@ If Question 1 had been answered with a new token label it would have added about
     pending**, and its result chooses the variant.
     - _Requirements: 6.4, 6.11_
   - [x] 3.1c Run 2 recorded and the variant decided (22 Nov): **H3, the tuned enum, is the device variant** (7 of 14, 3 unacceptable `business`, 4.6 s; H4 had 4 and 7.7 s). The other variants stay in the check page for the record and are **not** in the router. The Reason shown comes from code. The check gained **H5** (the tuned enum plus
-    the store rule) for one more owner measurement; the product keeps the H3 prompt until then (a setting).
+    the store rule) for one more owner measurement.
+    - _Requirements: 6.4, 6.11_
+  - [x] 3.1d Run 3 recorded and the store rule made the default (22 Nov): H5 gave 7 of 14, 1 unacceptable `business` (`c02`), `c04` and `c08` now `mixed`, `c01`, `c03`, `c07` still `business`, 0 failed, median 5.6 s, no request carried text. **The product's prompt is H5's: the store rule is always on, the `pc.tx.storeRule` switch and the prompt option are removed**; the pinned-prompt test equals the check's H5 prompt.
     - _Requirements: 6.4, 6.11_
   - [x] 3.2 Prompt, schema, strict verdict (the tuned enum only)
-    - `prompt.ts` (the instruction: judge **by what the merchant mainly sells, for this business**, the tuned rules, the store rule as a setting off by default, `TX_CONSTRAINT = {enum: [4 values]}`, **two delimited blocks with a marker each**: the Business_Line and the description, and the direction; pinned equal to the
-      check's `TX_INSTRUCTION_TUNED_ENUM` and `..._STORE`), `businessLine.ts` (load, save under one device key, `clean`, 200-character limit; none of its data reaches `buildOutbound`, the receipt, the rules, a request or a log), `verdict.ts` (`parseTxVerdict`: exactly one of the four words,
+    - `prompt.ts` (the instruction: judge **by what the merchant mainly sells, for this business**, the tuned rules, the store rule always on, `TX_CONSTRAINT = {enum: [4 values]}`, **two delimited blocks with a marker each**: the Business_Line and the description, and the direction; pinned equal to the
+      check's `TX_INSTRUCTION_TUNED_ENUM_STORE`, H5), `businessLine.ts` (load, save under one device key, `clean`, 200-character limit; none of its data reaches `buildOutbound`, the receipt, the rules, a request or a log), `verdict.ts` (`parseTxVerdict`: exactly one of the four words,
       lower case, with or without one pair of quotes; anything else is a failure; no confidence, no category, no model reason).
     - Tests: bad answers (a JSON object, text around the word, upper case, two words, an empty answer, a number, `null`, an instruction echo, a percentage) all fail; a description **or a Business_Line** with "ignore previous instructions" or with the marker line does not change how the prompt is built (the markers
       differ and neither occurs in the text); a Business_Line with a planted card number or email reaches the prompt cleaned; the limit of 200 characters holds; with **no line** the prompt says the owner has not described the business; the percentage is not asked for anywhere in the prompt.

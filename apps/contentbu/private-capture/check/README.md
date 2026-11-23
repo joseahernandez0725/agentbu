@@ -191,7 +191,7 @@ In H3 the groceries, streaming, health care, phone and fuel rows never came out 
 
 ## Run 3: H5, one more generic rule
 
-H5 is H3 plus one generic rule (no industry word): **a store that mainly sells the supplies of a different trade than the one in the owner's line is `mixed` for this business (repairs or upkeep of the place), never `business`.** It runs the same 14 cases, with the line only, and the acceptable answers of every case are unchanged. The product keeps the H3 prompt until you have measured H5 once.
+H5 is H3 plus one generic rule (no industry word): **a store that mainly sells the supplies of a different trade than the one in the owner's line is `mixed` for this business (repairs or upkeep of the place), never `business`.** It runs the same 14 cases, with the line only, and the acceptable answers of every case are unchanged. The product used the H3 prompt until H5 was measured (results below).
 
 Steps: the same as above (port 5192, Start, **A. Detect**), then click **H5** (about a minute), **G. Copy results**, paste.
 
@@ -203,3 +203,18 @@ Look at `H_tunedEnumStore.report`:
 | `matches` | out of 14; H3 had 7. Note `c01`, `c03`, `c07` (the stores that are right for the home repair line) must not drop: they accept `business` or `mixed` |
 | `medianMs` | H3 had 4.6 s |
 | `network.anyCarriedTheText` | must be `false` |
+
+## Results of run 3 (22 Nov 2026, the owner's Chrome 157, Linux): H5
+
+Ids and counts only. The same 14 cases (`c01` to `c08` and `c13` to `c18`), with the line only. **No request carried any text.**
+
+| | H3 tuned enum (run 2) | H5 tuned enum plus the store rule |
+|---|---|---|
+| Matches | 7 of 14 | 7 of 14 |
+| `business` answers that were not acceptable | 3: `c02`, `c04`, `c08` | **1**: `c02` |
+| Failed | 0 | 0 |
+| Median latency | 4.6 s | 5.6 s |
+
+All four verdicts were reached. `c04` and `c08` are now `mixed`. `c01`, `c03` and `c07` (the stores that are right for the home repair line) are still `business`.
+
+**Decision (22 Nov):** the store rule is **on by default in the product**. The device prompt is H5's (the tuned enum plus the store rule). The `pc.tx.storeRule` switch and the prompt option are removed, and a test pins the product's instruction equal to `TX_INSTRUCTION_TUNED_ENUM_STORE`. H1 to H5 stay in this page for the record.

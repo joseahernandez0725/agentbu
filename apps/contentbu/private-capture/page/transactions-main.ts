@@ -18,8 +18,7 @@ async function start(): Promise<void> {
   if (import.meta.env.MODE === "fakes" && params.has("fakes")) {
     model = (await import("./txFakes")).fakeTransactionModel(params.get("fakes"));
   } else if (parsed.ok) {
-    // The store rule (check H5) is off until the owner has measured it once: `localStorage.setItem("pc.tx.storeRule", "on")` turns it on.
-    model = createFirebaseTransactionDevice(parsed.config, { storeRule: storage.get("pc.tx.storeRule") === "on" });
+    model = createFirebaseTransactionDevice(parsed.config);
   }
   mountTransactions(document.getElementById("app")!, { storage, model });
 }

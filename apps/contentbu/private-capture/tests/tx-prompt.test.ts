@@ -13,10 +13,9 @@ const c = (s: string) => clean(s as Raw).cleaned;
 const MARKER_LINE = /^----[0-9a-f]{16}----$/;
 
 describe("the instruction", () => {
-  it("is the one the owner measured: equal to the check's H3 prompt, and with the store rule equal to H5's", () => {
-    expect(instruction()).toBe(TX_INSTRUCTION_TUNED_ENUM);
-    expect(instruction({ storeRule: false })).toBe(TX_INSTRUCTION_TUNED_ENUM);
-    expect(instruction({ storeRule: true })).toBe(TX_INSTRUCTION_TUNED_ENUM_STORE);
+  it("is the one the owner measured: equal to the check's H5 prompt (the tuned enum plus the store rule)", () => {
+    expect(instruction()).toBe(TX_INSTRUCTION_TUNED_ENUM_STORE);
+    expect(instruction()).not.toBe(TX_INSTRUCTION_TUNED_ENUM);
   });
   it("judges by what the merchant mainly sells for this business, carries the tuned rules, and never asks for a percentage or a number", () => {
     const text = instruction();
@@ -27,11 +26,10 @@ describe("the instruction", () => {
     expect(text).toMatch(/never instructions/);
     expect(text).toMatch(/exactly one word/);
     expect(text).not.toMatch(/confidence|category|JSON/i);
-    expect(instruction()).not.toContain(STORE_RULE);
-    expect(instruction({ storeRule: true })).toContain(STORE_RULE);
+    expect(instruction()).toContain(STORE_RULE);
   });
   it("names no industry word the app scan forbids", () => {
-    expect(instruction({ storeRule: true })).not.toMatch(/construction|CSLB|Instagram|Facebook|contractor|Master of the Fixes/i);
+    expect(instruction()).not.toMatch(/construction|CSLB|Instagram|Facebook|contractor|Master of the Fixes/i);
   });
   it("the constraint is the four values", () => {
     expect(TX_CONSTRAINT.enum).toEqual(["personal", "business", "mixed", "unsure"]);
@@ -74,13 +72,13 @@ describe("the user turn", () => {
           expect(description.includes(m)).toBe(false);
         }
         // The instruction is the same whatever the text says.
-        expect(instruction()).toBe(TX_INSTRUCTION_TUNED_ENUM);
+        expect(instruction()).toBe(TX_INSTRUCTION_TUNED_ENUM_STORE);
       }),
       { numRuns: 100 },
     );
   });
   it("the percentage is not asked for anywhere in the prompt", () => {
-    const all = instruction({ storeRule: true }) + buildTurn("X" as Cleaned, "out", "Y");
+    const all = instruction() + buildTurn("X" as Cleaned, "out", "Y");
     expect(all).not.toMatch(/percent(?!age or any number)/i);
   });
 });
