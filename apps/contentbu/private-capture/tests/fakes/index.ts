@@ -1,6 +1,6 @@
 /** Test doubles for the private-capture module. Headless browsers have no on-device model, so tests use these. */
 import type {
-  ClockPort, DeviceModelPort, RemotePort, RemoteSettings, SendPayload, SendPort, SendResult, StoragePort, SummaryMode, SummaryModelPort, UiPort,
+  ClockPort, CloudSummaryPort, DeviceModelPort, RemotePort, RemoteSettings, SendPayload, SendPort, SendResult, StoragePort, SummaryMode, SummaryModelPort, UiPort,
 } from "../../src/ports";
 import type { DeviceState } from "../../src/types";
 
@@ -251,5 +251,27 @@ export class FakeTransactionModel {
     onProgress(0.5);
     onProgress(1);
     this.deviceState = "available";
+  }
+}
+
+/** How the fake cloud model answers the summary of the business column. */
+export type CloudSummaryScript =
+  | { kind: "answer"; text: string }
+  | { kind: "sentences"; sentences: string[] }
+  | { kind: "throw" }
+  | { kind: "hang" };
+/**
+ * The cloud model of the summary, faked: no network, no Firebase. It records every request (the model id, the instruction and the turn),
+ * so a test can look at exactly what would go out. A test must never reach the real cloud.
+ */
+export class FakeCloudSummary implements CloudSummaryPort {
+  calls: { modelId: string; instruction: string; turn: string }[] = [];
+  constructor(public script: CloudSummaryScript = { kind: "sentences", sentences: ["One sentence.", "Two sentences.", "Three sentences."] }) {}
+  async summarize(request: { modelId: string; instruction: string; turn: string }): Promise<{ text: string }> {
+    this.calls.push({ ...request });
+    const s = this.script;
+    if (s.kind === "throw") throw new Error("cloud failed");
+    if (s.kind === "hang") return new Promise<{ text: string }>(() => {});
+    return { text: s.kind === "answer" ? s.text : JSON.stringify({ sentences: s.sentences }) };
   }
 }

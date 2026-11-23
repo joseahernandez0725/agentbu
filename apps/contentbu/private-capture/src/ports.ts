@@ -49,6 +49,14 @@ export interface SummaryModelPort {
    */
   summarize(request: SummaryMode, turn: string, instruction: string): Promise<{ text: string; ranOn: "device" | "cloud" }>;
 }
+/** The cloud model that summarizes the business column (business-data 6A). One call is one attempt. */
+export interface CloudSummaryPort {
+  /**
+   * `instruction` is fixed by the caller and `turn` holds the rows between two marker lines. The port reads where the answer came from
+   * (`inferenceSource`) and throws unless it was the cloud. It returns the answer text and never retries.
+   */
+  summarize(request: { modelId: string; instruction: string; turn: string }): Promise<{ text: string }>;
+}
 /** What Remote Config says, already validated, with the defaults in code when it could not be read. */
 export interface RemoteSettings {
   modelId: string;

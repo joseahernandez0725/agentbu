@@ -293,7 +293,10 @@ recognized the same way every time, so that nothing identifies people and my cor
    Two transfers from the same company with different identifiers or dates SHALL give the same key; transfers from different
    companies SHALL give different keys, so that not every transfer shares one key and one answer. Where no company name can be found,
    the format words and identifiers are dropped and what is left is the key (`unknown` when nothing is left). A person-to-person
-   format is already reduced by Requirement 5.1 before the key is built.
+   format is already reduced by Requirement 5.1 before the key is built. **The common unlabeled form** (found at the checkpoint, 22 Nov:
+   `ACH DEBIT <company> PPD ID 1234`) SHALL also give the company: the leading `ACH DEBIT`, `ACH CREDIT`, `ACH PMT` (and `PAYMENT`,
+   `DEPOSIT`, `WITHDRAWAL`, `TRANSFER`) and the trailing `PPD ID`, `CCD ID`, `WEB ID`, `CTX ID`, `TEL ID` with what follows are dropped from
+   that one description only; the same company with another ID is one key and different companies are different keys.
 7. **Never merge merchants that share no word.** THE Merchant_Key builder SHALL only normalize (it SHALL NOT compare two descriptions,
    and SHALL NOT use prefixes, edit distance or any other similarity to join keys). Two descriptions whose words (after the
    normalization of Requirement 5.3) have **no word in common** SHALL NEVER give the same key. A truncated or garbled name
@@ -456,7 +459,9 @@ is right.
 4. THE Business_Amount SHALL be computed by code in integer cents: `share = round_half_away_from_zero(abs(cents) * percent / 100)`
    with the sign of the original. The share SHALL be at most the original amount in absolute value, SHALL keep its sign, and
    SHALL be the only amount of that row that is ever sent. The personal share and the original amount SHALL NOT be sent, and
-   neither SHALL the percentage (Question 8: the percentage is a device-only rule).
+   neither SHALL the percentage (Question 8: the percentage is a device-only rule). The rounding is **half away from zero**, in
+   integers (0.5 cents becomes 1, -0.5 becomes -1), and a share that rounds to zero is `0`. A percentage set for a merchant applies like
+   a Merchant_Rule to every row of the key and to later uploads; "Only this row" sets it for one row and saves no rule.
 5. THE screen SHALL show, per mixed merchant, the percentage and the totals sent, and let the owner change the percentage; a change
    applies to rows not yet sent in this session and to later uploads.
 

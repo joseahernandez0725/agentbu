@@ -1,6 +1,6 @@
 // Test builds only (`vite --mode fakes`): `?fakes=<scenario>` gives the transactions page a fake on-device model. Never in a production
 // build. Headless Chrome has no on-device model, so this is how the model states are tried on screen.
-import type { TransactionModelPort } from "../src/ports";
+import type { CloudSummaryPort, RemotePort, TransactionModelPort } from "../src/ports";
 import type { DeviceState } from "../src/types";
 
 /** A fake that answers by a word in the turn (never stored): hardware or paint is business, groceries and streaming are personal, the rest unsure. */
@@ -10,6 +10,23 @@ function answerFor(turn: string): string {
   if (/netflix|safeway|grocery|spotify/i.test(description)) return "personal";
   if (/verizon|shell/i.test(description)) return "mixed";
   return "unsure";
+}
+
+/**
+ * A fake cloud for the summary and a fake region parameter (allowed). It answers with fixed sentences that hold no number, so the number
+ * check passes; `?fakes=cloud-bad` answers text that is not the expected structure. No network, no Firebase.
+ */
+export function fakeCloudSummary(scenario: string | null): { cloud: CloudSummaryPort; remote: RemotePort } {
+  return {
+    remote: { load: async () => ({ modelId: "gemini-fake", instructions: "", regionAllowed: scenario !== "region" }) },
+    cloud: {
+      summarize: async () => {
+        await new Promise((r) => setTimeout(r, 300));
+        if (scenario === "cloud-bad") return { text: "Here are your sentences." };
+        return { text: JSON.stringify({ sentences: ["Most of the business spending is on materials and tools.", "Insurance and utilities repeat every month.", "Income arrives in a few larger payments."] }) };
+      },
+    },
+  };
 }
 
 export function fakeTransactionModel(scenario: string | null): TransactionModelPort | null {

@@ -1,10 +1,13 @@
 // The transactions screen (business-data tasks 1.4 and 4.2 to 4.4). DOM code lives here and nowhere else in the feature.
 // Every owner-facing string comes from the strings tables (English and Spanish); text from the file is always inserted as text,
 // never as HTML. Descriptions as written in the file never get here: the screen only ever holds cleaned descriptions.
-import type { ClockPort, StoragePort, TransactionModelPort } from "../src/ports";
+import type { ClockPort, CloudSummaryPort, RemotePort, StoragePort, TransactionModelPort } from "../src/ports";
+import { makeCancelToken } from "../src/summary/summarize";
+import { readSummaryConsent, summarizeBusinessColumn, writeSummaryConsent } from "../src/transactions/summary";
+import type { SummaryTotals } from "../src/transactions/summaryPayload";
 import type { DeviceState } from "../src/types";
 import { readBusinessLine, saveBusinessLine, BUSINESS_LINE_MAX, clearBusinessLine } from "../src/transactions/businessLine";
-import { applyDecisions, columnOf, confirmSuggestions, counts, decideMerchant, move, unsureMerchants, type Column, type LabeledRow } from "../src/transactions/columns";
+import { applyDecisions, businessAmount, columnOf, confirmSuggestions, counts, decideMerchant, mixedMerchants, move, setPercent, unsureMerchants, validPercent, type Column, type LabeledRow } from "../src/transactions/columns";
 import { DATE_FORMATS, type DateFormat } from "../src/transactions/csv/dates";
 import type { Mapping } from "../src/transactions/csv/mapping";
 import { DELIMITERS, type Delimiter } from "../src/transactions/csv/parse";
@@ -31,6 +34,9 @@ export interface TransactionsDeps {
   /** The on-device model, or none: then simple rules and the owner decide. */
   model?: TransactionModelPort | null;
   clock?: ClockPort;
+  /** The cloud model for the summary of the business column, and Remote Config for its region parameter. Absent: the button says it is not available. */
+  cloud?: CloudSummaryPort | null;
+  remote?: RemotePort | null;
   /** The date written in a rule. */
   today?: () => string;
 }
@@ -86,6 +92,15 @@ export function mountTransactions(root: HTMLElement, deps: TransactionsDeps) {
   let downloadPercent: number | null = null;
   let status = "";
   let tab: Column = "stays";
+  /** The percentage dialog: for one merchant (all its rows, saved as a rule) or for one row only (no rule saved). */
+  let percentFor: { merchantKey: string; rowKey?: string; scope: "merchant" | "row"; invalid: boolean } | null = null;
+  /** The cloud summary: only ever in memory. */
+  let summaryUi:
+    | { kind: "idle" }
+    | { kind: "consent" }
+    | { kind: "running"; cancel: ReturnType<typeof makeCancelToken> }
+    | { kind: "done"; sentences: string[]; leftOut: number; totals: SummaryTotals }
+    | { kind: "problem"; problem: keyof TxStrings["summaryProblems"] } = { kind: "idle" };
   const limit: Record<Column, number> = { stays: PAGE, cloud: PAGE };
   let progressText: HTMLElement | null = null;
   let progressBar: HTMLProgressElement | null = null;
@@ -93,7 +108,7 @@ export function mountTransactions(root: HTMLElement, deps: TransactionsDeps) {
   const directionText = (key: string) => (merchantDirection(key) === "in" ? t().directionIn : t().directionOut);
 
   function resetResults(): void {
-    txn = null; rows = null; stats = null; cancelled = false; checking = null; status = ""; tab = "stays"; limit.stays = PAGE; limit.cloud = PAGE;
+    txn = null; rows = null; stats = null; cancelled = false; checking = null; status = ""; tab = "stays"; limit.stays = PAGE; limit.cloud = PAGE; percentFor = null; dropSummary();
   }
 
   function header(): HTMLElement {
@@ -363,6 +378,83 @@ export function mountTransactions(root: HTMLElement, deps: TransactionsDeps) {
     rows = next;
     rules = nextRules;
     saveRules(deps.storage, rules);
+    dropSummary(); // the sentences were about other rows
+  }
+
+  // ---- the cloud summary of the business column (task 6A) ----
+
+  /** The sentences are kept in memory only, for as long as the rows they describe are unchanged. */
+  function dropSummary(): void {
+    if (summaryUi.kind === "running") summaryUi.cancel.cancel();
+    summaryUi = { kind: "idle" };
+  }
+
+  async function runSummary(): Promise<void> {
+    if (!rows) return;
+    if (!deps.cloud || !deps.remote) { summaryUi = { kind: "problem", problem: "unavailable" }; render(); return; }
+    const cancel = makeCancelToken();
+    summaryUi = { kind: "running", cancel };
+    render();
+    const out = await summarizeBusinessColumn({ model: deps.cloud, remote: deps.remote, storage: deps.storage, clock, language: fixed ? "en" : lang }, rows, cancel);
+    if (summaryUi.kind !== "running" || summaryUi.cancel !== cancel) return; // the rows changed meanwhile: this answer is about other rows
+    if (out.kind === "summary") summaryUi = { kind: "done", sentences: out.sentences, leftOut: out.leftOut, totals: out.totals };
+    else if (out.kind === "needs-consent") summaryUi = { kind: "consent" };
+    else summaryUi = { kind: "problem", problem: out.problem };
+    render();
+  }
+
+  function renderSummary(): HTMLElement {
+    const s = t();
+    const box = el("section", { class: "tx-summary", id: "tx-summary" }, el("h3", {}, s.summaryTitle), el("p", { class: "tx-note" }, s.summaryNote));
+    const ui = summaryUi;
+    if (ui.kind === "consent") {
+      const allow = el("button", { type: "button", id: "tx-summary-allow" }, s.summaryConsentAllow);
+      allow.addEventListener("click", () => { writeSummaryConsent(deps.storage, true); void runSummary(); });
+      const decline = el("button", { type: "button", class: "secondary", id: "tx-summary-decline" }, s.summaryConsentDecline);
+      decline.addEventListener("click", () => { writeSummaryConsent(deps.storage, false); summaryUi = { kind: "problem", problem: "declined" }; render(); });
+      box.append(el("div", { class: "tx-consent", id: "tx-summary-consent-panel", role: "group", aria: { labelledby: "tx-summary-consent-title" } },
+        el("h4", { id: "tx-summary-consent-title" }, s.summaryConsentTitle),
+        el("p", {}, s.summaryConsentWhat), el("p", {}, s.summaryConsentTo),
+        el("p", { class: "tx-note" }, s.summaryConsentTerms), el("p", { class: "tx-note" }, s.summaryConsentRegion), el("p", { class: "tx-note" }, s.summaryConsentChange),
+        el("p", {}, allow, " ", decline)));
+      return box;
+    }
+    if (ui.kind === "running") {
+      box.append(el("p", { id: "tx-summary-running", role: "status" }, s.summaryRunning),
+        el("button", { type: "button", class: "secondary", id: "tx-summary-cancel", onclick: () => ui.cancel.cancel() }, s.cancel));
+      return box;
+    }
+    const button = el("button", { type: "button", id: "tx-summarize" }, s.summaryButton);
+    button.addEventListener("click", () => {
+      summaryUi = { kind: "idle" };
+      if (!deps.cloud || !deps.remote) { summaryUi = { kind: "problem", problem: "unavailable" }; render(); return; }
+      // The consent question comes first and needs no call: nothing is asked of anyone until the owner has said yes.
+      const answer = readSummaryConsent(deps.storage);
+      const hasRows = (rows ?? []).some((r) => columnOf(r) === "cloud");
+      if (hasRows && answer === "unasked") { summaryUi = { kind: "consent" }; render(); return; }
+      if (hasRows && answer === "off") { summaryUi = { kind: "problem", problem: "declined" }; render(); return; }
+      void runSummary();
+    });
+    box.append(el("p", {}, button));
+    const consent = readSummaryConsent(deps.storage);
+    if (consent !== "unasked") {
+      const toggle = el("input", { type: "checkbox", id: "tx-summary-consent", checked: consent === "on" });
+      toggle.addEventListener("change", () => { writeSummaryConsent(deps.storage, toggle.checked); summaryUi = { kind: "idle" }; render(); });
+      box.append(el("p", { class: "tx-check" }, toggle, " ", el("label", { htmlFor: "tx-summary-consent" }, s.summaryConsentToggle)));
+    }
+    if (ui.kind === "problem") box.append(el("p", { class: "tx-error", id: "tx-summary-problem", role: "alert" }, s.summaryProblems[ui.problem]));
+    if (ui.kind === "done") {
+      const list = el("ol", { class: "tx-summary-sentences" });
+      for (const sentence of ui.sentences) list.append(el("li", {}, sentence)); // text, never HTML
+      box.append(
+        el("div", { class: "tx-answer", id: "tx-summary-answer" },
+          el("p", { class: "tx-answer-label" }, el("strong", {}, s.summaryLabel)), list,
+          el("p", { class: "tx-note" }, s.summaryTotals(formatMoney(ui.totals.income), formatMoney(ui.totals.expenses), formatMoney(ui.totals.net))),
+          ...(ui.leftOut > 0 ? [el("p", { class: "tx-note", id: "tx-summary-left-out" }, s.summaryLeftOut(ui.leftOut))] : []),
+          el("p", { class: "tx-note" }, s.summaryNotStored)),
+      );
+    }
+    return box;
   }
 
   function rowItem(row: LabeledRow, perMerchant: Map<string, number>): HTMLElement {
@@ -378,14 +470,64 @@ export function mountTransactions(root: HTMLElement, deps: TransactionsDeps) {
         el("strong", {}, row.suggested ? s.toConfirmLabel : s.labels[row.label]), " · ", s.sources[row.source], " · ", reasonText(row.reason),
         row.removed.total > 0 ? ` · ${s.removedCount(row.removed.total)}` : ""),
     );
-    if (row.label === "mixed" && row.percent === undefined) li.append(el("div", { class: "tx-note" }, s.mixedStays));
+    if (row.label === "mixed") {
+      li.append(el("div", { class: "tx-note tx-mixed-note" }, row.percent === undefined ? s.mixedStays : s.mixedRowLine(row.percent, formatMoney(businessAmount(row)))));
+    }
     const target: Column = column === "cloud" ? "stays" : "cloud";
     const all = el("button", { type: "button", class: "tx-move" }, target === "cloud" ? s.moveToCloud(name, n) : s.moveToStays(name, n));
     all.addEventListener("click", () => doMove(row, target, "merchant"));
     const one = el("button", { type: "button", class: "secondary tx-move-one" }, s.onlyThisRow(name));
     one.addEventListener("click", () => doMove(row, target, "row"));
-    li.append(el("div", { class: "tx-actions" }, all, " ", one));
+    const actions = el("div", { class: "tx-actions" }, all, " ", one);
+    if (row.label === "mixed") {
+      const setAll = el("button", { type: "button", class: "secondary tx-set-percent" }, row.percent === undefined ? s.setPercentButton(name) : s.changePercentButton(name));
+      setAll.addEventListener("click", () => openPercent(row.merchantKey, "merchant", row.rowKey));
+      const setOne = el("button", { type: "button", class: "secondary tx-set-percent-one" }, s.setPercentOneRow(name));
+      setOne.addEventListener("click", () => openPercent(row.merchantKey, "row", row.rowKey));
+      actions.append(" ", setAll, " ", setOne);
+    }
+    li.append(actions);
     return li;
+  }
+
+  function openPercent(merchantKey: string, scope: "merchant" | "row", rowKey?: string): void {
+    percentFor = { merchantKey, scope, ...(rowKey !== undefined ? { rowKey } : {}), invalid: false };
+    render();
+    (root.querySelector("#tx-percent-input") as HTMLInputElement | null)?.focus();
+  }
+
+  /** The percentage dialog: a labelled number input from 1 to 99, a way to confirm and a way to cancel. 0 and 100 are refused. */
+  function percentDialog(): HTMLElement | null {
+    if (!percentFor || !rows) return null;
+    const s = t();
+    const pf = percentFor;
+    const name = merchantName(pf.merchantKey);
+    const current = rows.find((r) => r.merchantKey === pf.merchantKey && r.percent !== undefined)?.percent;
+    const input = el("input", { type: "number", id: "tx-percent-input", min: "1", max: "99", step: "1", value: current === undefined ? "" : String(current) });
+    input.setAttribute("inputmode", "numeric");
+    input.setAttribute("aria-describedby", "tx-percent-help");
+    const error = el("p", { class: "tx-error", id: "tx-percent-error", role: "alert" }, pf.invalid ? s.percentInvalid : "");
+    const save = (): void => {
+      const text = input.value.trim();
+      const value = /^\d{1,3}$/.test(text) ? Number(text) : NaN;
+      if (!validPercent(value) || !rows) { percentFor = { ...pf, invalid: true }; render(); (root.querySelector("#tx-percent-input") as HTMLInputElement | null)?.focus(); return; }
+      const r = setPercent(rows, { merchantKey: pf.merchantKey, ...(pf.rowKey !== undefined ? { rowKey: pf.rowKey } : {}) }, value, pf.scope, rules, today());
+      if (!r.ok) return;
+      changeRows(r.rows, r.rules);
+      percentFor = null;
+      status = t().percentSaved(name, value, r.changed);
+      render();
+    };
+    const saveButton = el("button", { type: "button", id: "tx-percent-save" }, pf.scope === "merchant" ? s.percentSave : s.percentSaveOne);
+    saveButton.addEventListener("click", save);
+    input.addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") { e.preventDefault(); save(); } if ((e as KeyboardEvent).key === "Escape") { percentFor = null; render(); } });
+    const cancel = el("button", { type: "button", class: "secondary", id: "tx-percent-cancel" }, s.percentCancel);
+    cancel.addEventListener("click", () => { percentFor = null; render(); });
+    return el("section", { class: "tx-percent", id: "tx-percent", role: "group", aria: { labelledby: "tx-percent-title" } },
+      el("h3", { id: "tx-percent-title" }, s.percentTitle(name)),
+      el("label", { htmlFor: "tx-percent-input" }, s.percentLabel), " ", input,
+      el("p", { class: "tx-note", id: "tx-percent-help" }, s.percentHelp), error,
+      el("p", {}, saveButton, " ", cancel));
   }
 
   function doMove(row: LabeledRow, to: Column, scope: "merchant" | "row"): void {
@@ -412,6 +554,8 @@ export function mountTransactions(root: HTMLElement, deps: TransactionsDeps) {
     );
     if (stats && stats.modelFailures > 0) root.append(el("p", { class: "tx-note" }, s.modeFailed(stats.modelFailures)));
     if (c.cloud === 0) root.append(el("p", { class: "tx-note", id: "tx-all-stay" }, s.everythingStays));
+    const dialog = percentDialog();
+    if (dialog) root.append(dialog);
 
     // The helper: unsure merchants, largest first, three buttons each.
     const unsure = unsureMerchants(rows);
@@ -434,6 +578,8 @@ export function mountTransactions(root: HTMLElement, deps: TransactionsDeps) {
             const r = decideMerchant(rows!, m.merchantKey, label, rules, today());
             changeRows(r.rows, r.rules);
             status = s.movedN(m.count);
+            // A mixed merchant needs its percentage: ask for it now (the rows stay on the device until it is set).
+            if (label === "mixed") { openPercent(m.merchantKey, "merchant"); return; }
             render();
           });
           buttons.append(b, " ");
@@ -481,7 +627,20 @@ export function mountTransactions(root: HTMLElement, deps: TransactionsDeps) {
       }
       columns.append(section);
     }
-    root.append(tabs, columns);
+    root.append(tabs, columns, renderSummary());
+
+    // The mixed bills: per merchant the percentage and the total that counts (and can be sent), and a way to change it.
+    const mixed = mixedMerchants(rows);
+    if (mixed.length > 0) {
+      const ul = el("ul", { class: "tx-mixed-list" });
+      for (const m of mixed) {
+        const name = merchantName(m.merchantKey);
+        const change = el("button", { type: "button", class: "secondary tx-set-percent-merchant" }, m.percent === undefined ? s.setPercentButton(name) : s.changePercentButton(name));
+        change.addEventListener("click", () => openPercent(m.merchantKey, "merchant"));
+        ul.append(el("li", {}, m.percent === undefined ? `${name}: ${s.mixedNoPercent}` : s.mixedLine(name, m.percent, m.count, formatMoney(m.sent)), " ", change));
+      }
+      root.append(el("section", { class: "tx-mixed", id: "tx-mixed" }, el("h3", {}, s.mixedTitle), el("p", { class: "tx-note" }, s.mixedHelp), ul));
+    }
 
     // The rules.
     const ruleKeys = Object.keys(rules);
@@ -500,7 +659,7 @@ export function mountTransactions(root: HTMLElement, deps: TransactionsDeps) {
           saveRules(deps.storage, rules);
           render();
         });
-        ul.append(el("li", {}, s.ruleLine(name, directionText(key), s.labels[rules[key].label]), " ", del));
+        ul.append(el("li", {}, s.ruleLine(name, directionText(key), rules[key].percent !== undefined ? s.mixedRuleLabel(s.labels.mixed, rules[key].percent!) : s.labels[rules[key].label]), " ", del));
       }
       rulesBox.append(ul);
     }

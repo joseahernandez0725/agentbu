@@ -7,7 +7,9 @@ import { es } from "../page/strings.tx.es";
 import { LANG_KEY, mountTransactions } from "../page/transactions";
 import { BUSINESS_LINE_KEY } from "../src/transactions/businessLine";
 import { RULES_KEY } from "../src/transactions/rules";
-import { FakeTransactionModel, MemoryStorage, SpyNetwork, type TxScript } from "./fakes";
+import { SUMMARY_CONSENT_KEY } from "../src/transactions/summary";
+import { cloudSummaryInstruction } from "../src/transactions/summary";
+import { FakeCloudSummary, FakeRemote, FakeTransactionModel, MemoryStorage, SpyNetwork, type CloudSummaryScript, type TxScript } from "./fakes";
 
 const CSV = [
   "Date,Description,Amount",
@@ -39,8 +41,11 @@ afterEach(() => { net.uninstall(); vi.restoreAllMocks(); });
 
 const click = (sel: string) => (root.querySelector(sel) as HTMLElement).click();
 const text = () => root.textContent ?? "";
-async function open(model: FakeTransactionModel | null, opts: { csv?: string; strings?: typeof en } = {}) {
-  const app = mountTransactions(root, { storage: store, model, readFile: async () => opts.csv ?? CSV, ...(opts.strings ? { strings: opts.strings } : {}) });
+async function open(model: FakeTransactionModel | null, opts: { csv?: string; strings?: typeof en; cloud?: FakeCloudSummary | null; remote?: FakeRemote | null } = {}) {
+  const app = mountTransactions(root, {
+    storage: store, model, readFile: async () => opts.csv ?? CSV, ...(opts.strings ? { strings: opts.strings } : {}),
+    ...(opts.cloud !== undefined ? { cloud: opts.cloud } : {}), ...(opts.remote !== undefined ? { remote: opts.remote } : {}),
+  });
   await app.chooseFile(new File(["x"], "a.csv"));
   click("#tx-continue");
   await vi.waitFor(() => expect(root.querySelector("#tx-model-state")?.textContent).not.toBe(""));
@@ -308,6 +313,261 @@ describe("Confirm suggestions: one owner action for the merchants the model sugg
     expect(li.textContent).toContain(en.ruleReason(en.ruleNames.health));
     click("#tx-confirm-suggestions");
     expect(root.querySelector("#tx-list-cloud")!.textContent).not.toContain("KAISER");
+  });
+});
+
+describe("mixed bills and the owner's percentage", () => {
+  const MIXED_CSV = ["Date,Description,Amount", "2026-03-01,VERIZON WIRELESS PAYMENT,-120.00", "2026-03-02,VERIZON WIRELESS PAYMENT,-33.33", "2026-03-03,MYSTERY MERCHANT,-7.00"].join("\n");
+  const typeAndSave = (value: string) => {
+    (root.querySelector("#tx-percent-input") as HTMLInputElement).value = value;
+    click("#tx-percent-save");
+  };
+  const verizonRow = () => [...root.querySelectorAll("li.tx-row")].find((x) => x.textContent!.includes("VERIZON"))!;
+
+  it("a mixed row says it stays and offers the dialog; the dialog is labelled, has a 1 to 99 number input, a confirm and a cancel", async () => {
+    await check(await open(null, { csv: MIXED_CSV }));
+    expect(verizonRow().textContent).toContain(en.mixedStays);
+    expect(root.querySelector("#tx-mixed")!.textContent).toContain(en.mixedNoPercent);
+    (verizonRow().querySelector(".tx-set-percent") as HTMLButtonElement).click();
+    const input = root.querySelector("#tx-percent-input") as HTMLInputElement;
+    expect(root.querySelector('label[for="tx-percent-input"]')!.textContent).toBe(en.percentLabel);
+    expect([input.type, input.min, input.max, input.step]).toEqual(["number", "1", "99", "1"]);
+    expect(root.querySelector("#tx-percent")!.getAttribute("aria-labelledby")).toBe("tx-percent-title");
+    expect(root.querySelector("#tx-percent-title")!.textContent).toBe(en.percentTitle("verizon wireless payment"));
+    expect(root.querySelector("#tx-percent-save")).not.toBeNull();
+    click("#tx-percent-cancel");
+    expect(root.querySelector("#tx-percent")).toBeNull();
+    expect(store.get(RULES_KEY)).toBeNull();
+  });
+  it("0, 100, a fraction and an empty field are refused with a message and change nothing", async () => {
+    await check(await open(null, { csv: MIXED_CSV }));
+    (verizonRow().querySelector(".tx-set-percent") as HTMLButtonElement).click();
+    for (const bad of ["0", "100", "1.5", "", "-5", "150"]) {
+      typeAndSave(bad);
+      expect(root.querySelector("#tx-percent-error")!.textContent, bad).toBe(en.percentInvalid);
+      expect(store.get(RULES_KEY), bad).toBeNull();
+    }
+    expect(root.querySelector("#tx-list-cloud")!.textContent).not.toContain("VERIZON");
+  });
+  it("a percentage applies to the merchant like a rule: every row goes to the cloud with its share, a rule with the percentage is saved, and the totals are shown", async () => {
+    const app = await open(null, { csv: MIXED_CSV });
+    await check(app);
+    (verizonRow().querySelector(".tx-set-percent") as HTMLButtonElement).click();
+    typeAndSave("60");
+    expect(text()).toContain(en.percentSaved("verizon wireless payment", 60, 2));
+    const cloud = root.querySelector("#tx-list-cloud")!;
+    expect(cloud.querySelectorAll("li.tx-row")).toHaveLength(2);
+    expect(cloud.textContent).toContain(en.mixedRowLine(60, "-72.00"));
+    expect(cloud.textContent).toContain(en.mixedRowLine(60, "-20.00")); // 60% of 33.33 = 19.998 -> 20.00 (half away from zero)
+    expect(JSON.parse(store.get(RULES_KEY)!)["verizon wireless payment|out"]).toMatchObject({ label: "mixed", percent: 60 });
+    expect(root.querySelector("#tx-mixed")!.textContent).toContain(en.mixedLine("verizon wireless payment", 60, 2, "-92.00"));
+    expect(root.querySelector("#tx-rules")!.textContent).toContain(en.mixedRuleLabel(en.labels.mixed, 60));
+    expect(net.calls).toEqual([]);
+  });
+  it("a change of the percentage updates the rows on screen; the next upload applies the rule with no model call", async () => {
+    const app = await open(null, { csv: MIXED_CSV });
+    await check(app);
+    (verizonRow().querySelector(".tx-set-percent") as HTMLButtonElement).click();
+    typeAndSave("60");
+    (verizonRow().querySelector(".tx-set-percent") as HTMLButtonElement).click();
+    expect((root.querySelector("#tx-percent-input") as HTMLInputElement).value).toBe("60");
+    typeAndSave("25");
+    expect(verizonRow().textContent).toContain(en.mixedRowLine(25, "-30.00"));
+    document.body.innerHTML = '<main id="app"></main>'; root = document.getElementById("app")!;
+    const model = new FakeTransactionModel("available", script);
+    model.failIfCalled = true;
+    await check(await open(model, { csv: MIXED_CSV }));
+    expect(model.turns.some((t) => /VERIZON/.test(t))).toBe(false);
+    expect(root.querySelector("#tx-list-cloud")!.textContent).toContain(en.mixedRowLine(25, "-30.00"));
+    expect(verizonRow().textContent).toContain(en.sources["merchant-rule"]);
+  });
+  it("'Only this row' sets the percentage of one row and saves no rule", async () => {
+    await check(await open(null, { csv: MIXED_CSV }));
+    (verizonRow().querySelector(".tx-set-percent-one") as HTMLButtonElement).click();
+    expect(root.querySelector("#tx-percent-save")!.textContent).toBe(en.percentSaveOne);
+    typeAndSave("50");
+    expect(text()).toContain(en.percentSaved("verizon wireless payment", 50, 1));
+    expect(store.get(RULES_KEY)).toBeNull();
+    expect(root.querySelector("#tx-list-cloud")!.querySelectorAll("li.tx-row")).toHaveLength(1);
+    expect(root.querySelector("#tx-list-stays")!.textContent).toContain("VERIZON");
+  });
+  it("choosing Mixed in the To confirm list opens the dialog, and the rows stay on the device until a percentage is saved", async () => {
+    await check(await open(null, { csv: MIXED_CSV }));
+    click(`[id="tx-decide-mixed-mystery merchant|out"]`);
+    expect(root.querySelector("#tx-percent-title")!.textContent).toBe(en.percentTitle("mystery merchant"));
+    expect(root.querySelector("#tx-list-cloud")!.textContent).not.toContain("MYSTERY");
+    typeAndSave("30");
+    expect(root.querySelector("#tx-list-cloud")!.textContent).toContain(en.mixedRowLine(30, "-2.10"));
+  });
+  it("moving a mixed merchant without a percentage to the cloud says to set one first and does not move it", async () => {
+    await check(await open(null, { csv: MIXED_CSV }));
+    (verizonRow().querySelector(".tx-move") as HTMLButtonElement).click();
+    expect(text()).toContain(en.needsPercent);
+    expect(root.querySelector("#tx-list-cloud")!.textContent).not.toContain("VERIZON");
+  });
+  it("Spanish: the dialog, the row line and the totals are in Spanish", async () => {
+    const app = await open(null, { csv: MIXED_CSV });
+    click("#tx-lang-es");
+    await check(app);
+    (verizonRow().querySelector(".tx-set-percent") as HTMLButtonElement).click();
+    expect(root.querySelector("#tx-percent-title")!.textContent).toBe(es.percentTitle("verizon wireless payment"));
+    typeAndSave("0");
+    expect(root.querySelector("#tx-percent-error")!.textContent).toBe(es.percentInvalid);
+    typeAndSave("60");
+    expect(root.querySelector("#tx-list-cloud")!.textContent).toContain(es.mixedRowLine(60, "-72.00"));
+    expect(root.querySelector("#tx-mixed")!.textContent).toContain(es.mixedLine("verizon wireless payment", 60, 2, "-92.00"));
+  });
+});
+
+describe("the cloud summary of the business column", () => {
+  const SUM_CSV = [
+    "Date,Description,Amount",
+    "2026-03-01,MONTHLY RENT STUDIO LEASE PAYMENT,-1800.00",
+    "2026-03-02,GENERAL LIABILITY INSURANCE PREMIUM,-90.00",
+    "2026-03-03,ADP PAYROLL FEES,-48.00",
+    "2026-03-04,NETFLIX.COM,-15.49",
+    "2026-03-05,Zelle payment from Pat Lee fence memo,500.00",
+  ].join("\n");
+  const GOOD: CloudSummaryScript = { kind: "sentences", sentences: ["The business had 3 rows.", "Rent was the largest cost at 1,800.00.", "Nothing else can be said from these rows."] };
+  async function summaryScreen(script: CloudSummaryScript = GOOD, over: { remote?: FakeRemote | null; cloud?: FakeCloudSummary | null } = {}) {
+    const cloud = over.cloud !== undefined ? over.cloud : new FakeCloudSummary(script);
+    const remote = over.remote !== undefined ? over.remote : new FakeRemote({ regionAllowed: true });
+    const app = await open(null, { csv: SUM_CSV, cloud, remote });
+    await check(app);
+    return { cloud, remote, app };
+  }
+  const answered = () => vi.waitFor(() => expect(root.querySelector("#tx-summary-answer, #tx-summary-problem")).not.toBeNull());
+
+  it("is a separate button under the two columns; nothing is asked of anyone before the owner has answered the consent question", async () => {
+    const { cloud, remote } = await summaryScreen();
+    expect(root.querySelector("#tx-summarize")!.textContent).toBe("Summarize my business column");
+    expect(root.querySelector("#tx-summary")!.previousElementSibling!.classList.contains("tx-columns")).toBe(true);
+    click("#tx-summarize");
+    const panel = root.querySelector("#tx-summary-consent-panel")!;
+    expect(panel.textContent).toContain(en.summaryConsentWhat);
+    expect(panel.textContent).toContain(en.summaryConsentTo);
+    expect(panel.textContent).toContain(en.summaryConsentTerms);
+    expect(panel.textContent).toContain(en.summaryConsentRegion);
+    expect(panel.textContent).toContain(en.summaryConsentChange);
+    expect((cloud as FakeCloudSummary).calls).toHaveLength(0);
+    expect((remote as FakeRemote).loads).toBe(0);
+    expect(store.get(SUMMARY_CONSENT_KEY)).toBeNull();
+    expect(net.calls).toEqual([]);
+  });
+  it("declining keeps it off, calls nothing, and says so; the choice can be changed from the checkbox", async () => {
+    const { cloud, remote } = await summaryScreen();
+    click("#tx-summarize");
+    click("#tx-summary-decline");
+    expect(store.get(SUMMARY_CONSENT_KEY)).toBe("off");
+    expect(store.get("pc.cloud")).toBeNull();
+    expect(root.querySelector("#tx-summary-problem")!.textContent).toBe(en.summaryProblems.declined);
+    click("#tx-summarize");
+    expect(root.querySelector("#tx-summary-problem")!.textContent).toBe(en.summaryProblems.declined);
+    expect((cloud as FakeCloudSummary).calls).toHaveLength(0);
+    expect((remote as FakeRemote).loads).toBe(0);
+    const toggle = root.querySelector("#tx-summary-consent") as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event("change"));
+    expect(store.get(SUMMARY_CONSENT_KEY)).toBe("on");
+  });
+  it("accepting makes ONE call with only the business rows; the sentences appear under the column, labelled 'Answered in the cloud', as text, and are not stored", async () => {
+    const { cloud } = await summaryScreen({ kind: "sentences", sentences: ["The business had 3 rows <b>bold</b> <img src=x onerror=alert(x)>.", "Rent was the largest cost at 1,800.00.", "Nothing else can be said."] });
+    click("#tx-summarize");
+    click("#tx-summary-allow");
+    await answered();
+    expect(store.get(SUMMARY_CONSENT_KEY)).toBe("on");
+    const calls = (cloud as FakeCloudSummary).calls;
+    expect(calls).toHaveLength(1);
+    expect(calls[0].modelId).toBe("gemini-test");
+    expect(calls[0].instruction).toBe(cloudSummaryInstruction("en"));
+    // Only the rows of "Goes to the cloud" (the rent, the insurance and the payroll fee), cleaned; nothing from "Stays on this device".
+    for (const d of ["MONTHLY RENT STUDIO LEASE PAYMENT", "GENERAL LIABILITY INSURANCE PREMIUM", "ADP PAYROLL FEES"]) expect(calls[0].turn).toContain(d);
+    expect(calls[0].turn).not.toMatch(/NETFLIX|Pat Lee|fence memo|customer payment|payment to a person/);
+    expect(calls[0].turn).toContain("-180000");
+    const box = root.querySelector("#tx-summary-answer")!;
+    expect(box.textContent).toContain(en.summaryLabel);
+    expect(box.textContent).toContain("Rent was the largest cost at 1,800.00.");
+    expect(box.querySelector("img")).toBeNull();
+    expect(box.querySelector("b")).toBeNull();
+    expect(box.textContent).toContain("<b>bold</b> <img src=x onerror=alert(x)>");
+    expect(box.querySelectorAll("li")).toHaveLength(3);
+    expect(box.textContent).toContain(en.summaryTotals("0.00", "-1,938.00", "-1,938.00"));
+    // The sentences are not stored: only the rules, the line, the language, the mapping and the consent were ever written.
+    expect(JSON.stringify(store.writes)).not.toContain("largest cost");
+    for (const k of new Set(store.writes.map((w) => w.key))) expect(k === BUSINESS_LINE_KEY || k === RULES_KEY || k === SUMMARY_CONSENT_KEY || k === LANG_KEY || k.startsWith("pc.tx.mapping."), k).toBe(true);
+    expect(root.querySelector("#tx-mode")!.textContent).toContain(en.answeredOnDevice);
+    expect(net.calls).toEqual([]); // the fake cloud makes no network request; the real port is tested apart
+  });
+  it("one click is one call: another click is another call, and a failed answer is never retried by itself", async () => {
+    const { cloud } = await summaryScreen();
+    store.set(SUMMARY_CONSENT_KEY, "on");
+    click("#tx-summarize");
+    await answered();
+    click("#tx-summarize");
+    await answered();
+    expect((cloud as FakeCloudSummary).calls).toHaveLength(2);
+    (cloud as FakeCloudSummary).script = { kind: "sentences", sentences: ["Costs were 7,777.00.", "b.", "c."] };
+    click("#tx-summarize");
+    await vi.waitFor(() => expect(root.querySelector("#tx-summary-problem")).not.toBeNull());
+    await new Promise((r) => setTimeout(r, 30));
+    expect((cloud as FakeCloudSummary).calls).toHaveLength(3);
+    expect(root.querySelector("#tx-summary-problem")!.textContent).toBe("The summary did not match your numbers. Try again.");
+    expect(root.querySelector("#tx-summary-answer")).toBeNull();
+  });
+  it("every failure shows a plain message and no text: a wrong structure, a thrown error, the region, nothing to send", async () => {
+    for (const [script, problem] of [[{ kind: "answer", text: "Sure, here you go." }, "bad-answer"], [{ kind: "throw" }, "error"], [{ kind: "sentences", sentences: ["a", "b"] }, "bad-answer"]] as [CloudSummaryScript, "bad-answer" | "error"][]) {
+      document.body.innerHTML = '<main id="app"></main>'; root = document.getElementById("app")!; store = new MemoryStorage();
+      const { cloud } = await summaryScreen(script);
+      store.set(SUMMARY_CONSENT_KEY, "on");
+      click("#tx-summarize");
+      await answered();
+      expect(root.querySelector("#tx-summary-problem")!.textContent, problem).toBe(en.summaryProblems[problem]);
+      expect(root.querySelector("#tx-summary-answer")).toBeNull();
+      expect((cloud as FakeCloudSummary).calls).toHaveLength(1);
+    }
+    document.body.innerHTML = '<main id="app"></main>'; root = document.getElementById("app")!; store = new MemoryStorage();
+    const region = await summaryScreen(GOOD, { remote: new FakeRemote({ regionAllowed: false }) });
+    store.set(SUMMARY_CONSENT_KEY, "on");
+    click("#tx-summarize");
+    await answered();
+    expect(root.querySelector("#tx-summary-problem")!.textContent).toBe(en.summaryProblems.region);
+    expect((region.cloud as FakeCloudSummary).calls).toHaveLength(0);
+    document.body.innerHTML = '<main id="app"></main>'; root = document.getElementById("app")!; store = new MemoryStorage();
+    const none = await summaryScreen(GOOD, { cloud: null, remote: null });
+    click("#tx-summarize");
+    expect(root.querySelector("#tx-summary-problem")!.textContent).toBe(en.summaryProblems.unavailable);
+    expect(none.cloud).toBeNull();
+  });
+  it("shows a Cancel while it runs, and Cancel keeps nothing", async () => {
+    await summaryScreen({ kind: "hang" });
+    store.set(SUMMARY_CONSENT_KEY, "on");
+    click("#tx-summarize");
+    await vi.waitFor(() => expect(root.querySelector("#tx-summary-cancel")).not.toBeNull());
+    expect(root.querySelector("#tx-summary-running")!.textContent).toBe(en.summaryRunning);
+    click("#tx-summary-cancel");
+    await vi.waitFor(() => expect(root.querySelector("#tx-summary-problem")).not.toBeNull());
+    expect(root.querySelector("#tx-summary-problem")!.textContent).toBe(en.summaryProblems.cancelled);
+  });
+  it("a change to the rows removes the sentences: they were about other rows", async () => {
+    await summaryScreen();
+    store.set(SUMMARY_CONSENT_KEY, "on");
+    click("#tx-summarize");
+    await answered();
+    expect(root.querySelector("#tx-summary-answer")).not.toBeNull();
+    (root.querySelector("#tx-list-cloud .tx-move-one") as HTMLButtonElement).click();
+    expect(root.querySelector("#tx-summary-answer")).toBeNull();
+  });
+  it("Spanish: the instruction asks for Spanish, and the label, the consent and the totals are in Spanish", async () => {
+    store.set(LANG_KEY, "es");
+    const { cloud } = await summaryScreen({ kind: "sentences", sentences: ["El negocio tuvo 3 filas.", "El alquiler fue lo más caro: 1,800.00.", "No se puede decir nada más."] });
+    click("#tx-summarize");
+    expect(root.querySelector("#tx-summary-consent-panel")!.textContent).toContain(es.summaryConsentWhat);
+    click("#tx-summary-allow");
+    await answered();
+    expect((cloud as FakeCloudSummary).calls[0].instruction).toBe(cloudSummaryInstruction("es"));
+    expect(root.querySelector("#tx-summary-answer")!.textContent).toContain(es.summaryLabel);
+    expect(root.querySelector("#tx-summary-answer")!.textContent).toContain(es.summaryTotals("0.00", "-1,938.00", "-1,938.00"));
   });
 });
 

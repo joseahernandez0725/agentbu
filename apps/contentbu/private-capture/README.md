@@ -98,9 +98,13 @@ The full manual checklist is [`docs/manual-check.md`](docs/manual-check.md).
 
 ## Try the transactions screen (business-data)
 
-Your bank's CSV is read on this computer. Code removes private numbers and person-to-person names, the model on this computer
-suggests which merchants are business, and you see two columns: "Stays on this device" and "Goes to the cloud". Nothing is sent yet
-(sending comes in a later task); this screen only decides.
+Your bank's CSV is read on this computer. Code removes private numbers and person-to-person names, health spending is personal by
+code, the model on this computer only **suggests** which merchants are business, and you see two columns: "Stays on this device" and
+"Goes to the cloud". Only a rule (rent, utilities, insurance, bank fees, payroll, tax agencies) or **your own rule** puts a row in
+"Goes to the cloud". What the model suggests waits in **To confirm** (first in the list, Business pre-selected): one click confirms a
+merchant, or **Confirm suggestions** confirms all of them at once, and either way it becomes your rule. A mixed bill (a phone, fuel)
+asks for the business percentage once (1 to 99); only that share can leave, never the percentage. Nothing is sent to the base yet
+(sending comes in a later task). The only cloud step is optional: **Summarize my business column** (below).
 
 1. In this folder: `npx vite --port 5192 --strictPort` (5191 is the capture page's port; any free port works).
 2. Open `http://localhost:5192/page/transactions.html` in desktop Chrome, with the **Network** panel open.
@@ -108,6 +112,13 @@ suggests which merchants are business, and you see two columns: "Stays on this d
 4. Write one line about your business ("What does your business do and buy?"). It stays on this computer.
 5. If the page says the model is not downloaded, click **Download the model**. Then click **Check what stays on this computer**.
 6. Move a merchant to the other column (all its rows, or **Only this row**). A move of all rows is saved as a rule and used next time.
+
+7. **Summarize my business column** (optional, under the two columns). The first click asks for your consent (off until you accept; its
+   own answer, separate from the cloud summary of notes). Then, with App Check (the debug provider on localhost) and the region
+   parameter allowing it, one request goes to Gemini with **only the rows in "Goes to the cloud"**, as `date | description | cents |
+   category` lines (the share for a mixed row), at most the 400 most recent. The answer is three to five sentences, checked against your
+   numbers, labelled "Answered in the cloud". In the Network panel you should see one Firebase AI request, and its text holds only those
+   business rows, cleaned; nothing from "Stays on this device". The sentences are not saved and go away when a row changes.
 
 Without the model (another browser, or the model removed), the simple rules decide what they can and list the merchants they are not
 sure about, each with **Business**, **Personal** and **Mixed**. The page says "Checked by simple rules on this computer" when that is

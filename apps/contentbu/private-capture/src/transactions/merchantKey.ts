@@ -32,6 +32,11 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\#]/g, "\\$&");
 const ALL_LABELS = [...COMPANY_LABELS, ...OTHER_LABELS].sort((a, b) => b.length - a.length);
 const LABEL = new RegExp(`(?:^|[^a-z])(${ALL_LABELS.map(escape).join("|")})\\s*:`, "gi");
 
+// The unlabeled format: leading "ACH DEBIT / ACH CREDIT / ACH PMT ..." and trailing "PPD ID / CCD ID / WEB ID / CTX ID / TEL ID" with
+// their number (a long number is already "[removed]" by the code layer) or an optional colon. Written for this product.
+const ACH_LEADING = /^ach\s+(?:debit|credit|pmt|payment|deposit|withdrawal|transfer)\s+(?=\S)/;
+const ACH_TRAILING = /\s+(?:ppd|ccd|web|ctx|tel)\s*id\b.*$/;
+
 interface Transfer { prefix: string; company: string | null }
 
 function parseTransfer(text: string): Transfer | null {
@@ -54,6 +59,10 @@ function normalize(cleaned: string): string {
   const transfer = parseTransfer(text);
   if (transfer) text = transfer.company !== null ? transfer.company : transfer.prefix;
   text = text.toLowerCase().replace(/\s+/g, " ").trim();
+  // The common unlabeled bank format "ACH DEBIT <company> PPD ID 1234": the company is what is between the leading transfer words and the
+  // trailing "<class> ID <number>". Only these exact format words are dropped, from this description alone; nothing is compared with
+  // another description, so two different companies never share a key and the same company with another ID is one key.
+  if (!transfer) text = text.replace(ACH_LEADING, "").replace(ACH_TRAILING, "");
   text = text.replace(/^(?:sq \*|tst\*|pp\*|paypal \*)\s*/, "");
   // A reference glued to a name with an asterisk ("us*2k4d1") is dropped from the asterisk on.
   text = text.replace(/(\S)\*\S*/g, "$1");

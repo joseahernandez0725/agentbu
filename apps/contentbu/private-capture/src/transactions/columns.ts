@@ -120,6 +120,51 @@ export function confirmSuggestions(
   return { rows: next, rules: nextRules, merchants: targets.size, rowsMoved };
 }
 
+/** A business percentage is a whole number from 1 to 99: 0 is "Personal" and 100 is "Business". */
+export const PERCENT_MIN = 1;
+export const PERCENT_MAX = 99;
+export const validPercent = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= PERCENT_MIN && (value as number) <= PERCENT_MAX;
+
+/**
+ * The owner sets the business percentage of a mixed merchant. Scope `merchant` changes every row with the key and saves a Merchant_Rule
+ * `mixed` with the percentage (it applies to later uploads like any rule); scope `row` changes the one row and saves nothing ("Only this
+ * row"). The percentage stays on the device: the only amount that is ever sent is the share (`businessAmount`). A change applies to every
+ * row of the screen, so rows not yet sent use the new share.
+ */
+export function setPercent(
+  rows: readonly LabeledRow[],
+  target: { merchantKey: string; rowKey?: string },
+  percent: number,
+  scope: "merchant" | "row",
+  rules: Readonly<Record<string, MerchantRule>>,
+  now: string,
+): { ok: true; rows: LabeledRow[]; rules: Record<string, MerchantRule>; changed: number } | { ok: false; problem: "bad-percent" } {
+  if (!validPercent(percent)) return { ok: false, problem: "bad-percent" };
+  const hit = (r: LabeledRow) => (scope === "merchant" ? r.merchantKey === target.merchantKey : r.rowKey === target.rowKey);
+  let changed = 0;
+  const next = rows.map((r) => {
+    if (!hit(r)) return r;
+    changed += 1;
+    const { suggested: _suggested, ...rest } = r;
+    return { ...rest, label: "mixed" as const, percent, source: "owner" as LabelSource, reason: (scope === "merchant" ? "owner-rule" : "owner-move") as ReasonId };
+  });
+  const nextRules: Record<string, MerchantRule> = scope === "merchant" ? { ...rules, [target.merchantKey]: { label: "mixed", percent, at: now } } : { ...rules };
+  return { ok: true, rows: next, rules: nextRules, changed };
+}
+
+/** The mixed merchants on screen, with their percentage (if set), their rows and the total that would be sent (the sum of the shares). */
+export function mixedMerchants(rows: readonly LabeledRow[]): { merchantKey: string; percent?: number; count: number; sample: string; sent: Cents }[] {
+  const groups = new Map<string, { merchantKey: string; percent?: number; count: number; sample: string; sent: Cents }>();
+  for (const r of rows) {
+    if (r.label !== "mixed") continue;
+    const g = groups.get(r.merchantKey) ?? { merchantKey: r.merchantKey, count: 0, sample: r.cleaned, sent: 0 };
+    g.count += 1;
+    if (r.percent !== undefined) { g.percent = r.percent; g.sent += businessAmount(r); }
+    groups.set(r.merchantKey, g);
+  }
+  return [...groups.values()].sort((a, b) => b.count - a.count || (a.merchantKey < b.merchantKey ? -1 : 1));
+}
+
 /** The label the owner gives a whole merchant in the helper (Business, Personal, Mixed): a rule for every row of the key. */
 export function decideMerchant(
   rows: readonly LabeledRow[],

@@ -172,6 +172,37 @@ describe("the Merchant_Key", () => {
         expect(k).not.toMatch(/orig|desc|entry|sec|ppd|payment|5551234|1105/);
       }
     });
+    describe("the common unlabeled format: ACH DEBIT / ACH CREDIT / ACH PMT, company, PPD ID / CCD ID / WEB ID and a number", () => {
+      const rows: [string, string][] = [
+        ["ACH DEBIT BRIGHTLINE SUPPLY CO PPD ID 1234", "brightline supply co|out"],
+        ["ACH CREDIT NORTHWIND PRINTING LLC CCD ID 98765", "northwind printing llc|out"],
+        ["ACH PMT CEDAR RIDGE LANDSCAPING WEB ID 4412", "cedar ridge landscaping|out"],
+        ["ACH DEBIT HARBOR LIGHT BAKERY PPD ID: 1234567890", "harbor light bakery|out"],
+        ["ACH CREDIT SUNSET TILE AND STONE CTX ID 77", "sunset tile and stone|out"],
+      ];
+      it("the key is the company name for five invented companies, and they are five different keys", () => {
+        expect(rows.map(([d]) => key(d))).toEqual(rows.map(([, k]) => k));
+        expect(new Set(rows.map(([d]) => key(d))).size).toBe(5);
+      });
+      it("the same company with another ID, another transfer word or another class is one key", () => {
+        const same = ["ACH DEBIT BRIGHTLINE SUPPLY CO PPD ID 1234", "ACH PMT BRIGHTLINE SUPPLY CO CCD ID 99", "ACH CREDIT BRIGHTLINE SUPPLY CO WEB ID 5", "ACH DEBIT BRIGHTLINE SUPPLY CO PPD ID 1234567890123", "ACH DEBIT BRIGHTLINE SUPPLY CO PPD ID"];
+        expect(new Set(same.map((d) => key(d))).size).toBe(1);
+        expect(key(same[0])).toBe("brightline supply co|out");
+      });
+      it("never merges by similarity: a longer, a shorter or a similar company name is its own key", () => {
+        const names = ["ACH DEBIT BRIGHTLINE SUPPLY CO PPD ID 1", "ACH DEBIT BRIGHTLINE SUPPLY PPD ID 1", "ACH DEBIT BRIGHTLINE SUPPLIES CO PPD ID 1", "ACH DEBIT BRIGHT LINE SUPPLY CO PPD ID 1"];
+        expect(new Set(names.map((d) => key(d))).size).toBe(4);
+      });
+      it("does not strip words of an ordinary description: a name with web or ach inside is left alone", () => {
+        expect(key("WEB DESIGN STUDIO #12")).toBe("web design studio|out");
+        expect(key("MACH AUTO PARTS")).toBe("mach auto parts|out");
+        expect(key("ACHESON HARDWARE")).toBe("acheson hardware|out");
+        expect(key("COOP ID CARDS PRINTING")).toBe("coop id cards printing|out");
+      });
+      it("a labeled transfer (ORIG CO NAME) is unchanged", () => {
+        expect(key("ORIG CO NAME:BRIGHTLINE SUPPLY CO ORIG ID:1234 DESC DATE:1105 SEC:PPD")).toBe("brightline supply co|out");
+      });
+    });
     it("works with the company field in another place, other label spellings and money in", () => {
       expect(key("CO ENTRY DESCR:PAYROLL SEC:PPD CO NAME:ACME PAYROLL SVCS TRACE#:12345", "in")).toBe("acme payroll svcs|in");
       expect(key("ACH CREDIT ORIG CO NAME:RIVERSIDE LUMBER CO ORIG ID:1234 DESC DATE:", "in")).toBe("riverside lumber co|in");

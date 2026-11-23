@@ -2,7 +2,9 @@
 // build for this page is decided at the checkpoint (task 5).
 import { parseConfig } from "../src/config";
 import { createFirebaseTransactionDevice } from "../src/firebase/transactionDevice";
-import type { TransactionModelPort } from "../src/ports";
+import { createFirebaseCloudSummary } from "../src/firebase/cloudSummary";
+import { createFirebaseRemote } from "../src/firebase/remoteConfig";
+import type { CloudSummaryPort, RemotePort, TransactionModelPort } from "../src/ports";
 import { browserStorage } from "../src/settings";
 import { mountTransactions } from "./transactions";
 import "./styles.css";
@@ -15,11 +17,18 @@ const storage = browserStorage();
 async function start(): Promise<void> {
   const params = new URLSearchParams(location.search);
   let model: TransactionModelPort | null = null;
+  let cloud: CloudSummaryPort | null = null;
+  let remote: RemotePort | null = null;
   if (import.meta.env.MODE === "fakes" && params.has("fakes")) {
-    model = (await import("./txFakes")).fakeTransactionModel(params.get("fakes"));
+    const fakes = await import("./txFakes");
+    model = fakes.fakeTransactionModel(params.get("fakes"));
+    ({ cloud, remote } = fakes.fakeCloudSummary(params.get("fakes")));
   } else if (parsed.ok) {
     model = createFirebaseTransactionDevice(parsed.config);
+    // Nothing is loaded or requested here: Firebase, App Check and Remote Config start only when the owner asks for the summary.
+    cloud = createFirebaseCloudSummary(parsed.config);
+    remote = createFirebaseRemote(parsed.config);
   }
-  mountTransactions(document.getElementById("app")!, { storage, model });
+  mountTransactions(document.getElementById("app")!, { storage, model, cloud, remote });
 }
 void start();

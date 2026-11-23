@@ -63,7 +63,27 @@ describe("folder guards", () => {
     expect(device).not.toMatch(/hybridModel/);
     const models = read(join(ROOT, "src/firebase/models.ts"));
     const exported = [...models.matchAll(/export (?:async )?function (\w+)/g)].map((m) => m[1]).sort();
-    expect(exported).toEqual(["deviceOnlyModel", "hybridModel"]);
+    // Changed on purpose (business-data task 6A): the summary of the business column adds `cloudOnlyModel`, whose only caller is
+    // `cloudSummary.ts` (checked below). Classification still has only the device-only factory.
+    expect(exported).toEqual(["cloudOnlyModel", "deviceOnlyModel", "hybridModel"]);
+    // The classification files and the transactions device port never mention a cloud-capable factory, in code or in comments.
+    for (const f of ["src/firebase/device.ts", "src/firebase/transactionDevice.ts"]) {
+      expect(read(join(ROOT, f)), f).not.toMatch(/hybridModel|cloudOnlyModel|ONLY_IN_CLOUD|getCloudFirebase/);
+    }
+    for (const f of codeFiles("src/transactions").filter((x) => !x.endsWith("summary.ts") && !x.endsWith("summaryPayload.ts"))) {
+      expect(read(f), relative(ROOT, f)).not.toMatch(/hybridModel|cloudOnlyModel|ONLY_IN_CLOUD|getCloudFirebase|firebase\//);
+    }
+  });
+  it("cloudOnlyModel is built only by the cloud summary port, and only that port asks for the cloud AI service of the transactions", () => {
+    const callers = codeFiles("src", "page").filter((f) => /cloudOnlyModel/.test(read(f))).map((f) => relative(ROOT, f)).sort();
+    expect(callers).toEqual([`src${sep}firebase${sep}cloudSummary.ts`, `src${sep}firebase${sep}models.ts`]);
+    // The mode ONLY_IN_CLOUD appears in models.ts alone (the other guard already keeps `InferenceMode` there).
+    expect(codeFiles("src", "page").filter((f) => /ONLY_IN_CLOUD/.test(read(f))).map((f) => relative(ROOT, f))).toEqual([`src${sep}firebase${sep}models.ts`]);
+    // The port reaches the cloud only through getCloudFirebase (App Check first), never through the device-only handle.
+    const port = read(join(ROOT, "src/firebase/cloudSummary.ts"));
+    expect(port).toMatch(/getCloudFirebase/);
+    expect(port).not.toMatch(/getFirebase\(|hybridModel|deviceOnlyModel/);
+    expect(port).toMatch(/inferenceSource !== "in_cloud"/);
   });
   it("App Check starts only in getCloudFirebase, and the device-only path never reaches it", () => {
     const lazy = read(join(ROOT, "src/firebase/lazy.ts"));

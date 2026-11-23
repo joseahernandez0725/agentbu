@@ -88,6 +88,41 @@ export interface TxStrings {
   movedN: (n: number) => string;
   needsPercent: string;
   mixedStays: string;
+  summaryTitle: string;
+  summaryNote: string;
+  summaryButton: string;
+  summaryRunning: string;
+  summaryLabel: string;
+  summaryLeftOut: (n: number) => string;
+  summaryTotals: (income: string, expenses: string, net: string) => string;
+  summaryNotStored: string;
+  summaryConsentTitle: string;
+  summaryConsentWhat: string;
+  summaryConsentTo: string;
+  summaryConsentTerms: string;
+  summaryConsentRegion: string;
+  summaryConsentChange: string;
+  summaryConsentAllow: string;
+  summaryConsentDecline: string;
+  summaryConsentToggle: string;
+  summaryProblems: Record<"nothing" | "declined" | "region" | "cancelled" | "timeout" | "error" | "bad-answer" | "mismatch" | "unavailable", string>;
+  percentTitle: (merchant: string) => string;
+  percentLabel: string;
+  percentHelp: string;
+  percentSave: string;
+  percentSaveOne: string;
+  percentCancel: string;
+  percentInvalid: string;
+  percentSaved: (merchant: string, percent: number, rows: number) => string;
+  setPercentButton: (merchant: string) => string;
+  changePercentButton: (merchant: string) => string;
+  setPercentOneRow: (merchant: string) => string;
+  mixedRowLine: (percent: number, share: string) => string;
+  mixedTitle: string;
+  mixedHelp: string;
+  mixedNoPercent: string;
+  mixedLine: (merchant: string, percent: number, rows: number, sent: string) => string;
+  mixedRuleLabel: (label: string, percent: number) => string;
   showMore: string;
   helperTitle: string;
   confirmSuggestions: string;
@@ -206,8 +241,53 @@ export const en: TxStrings = {
   moveToStays: (m, n) => `Move all ${n} ${n === 1 ? "row" : "rows"} of ${m} to "Stays on this device"`,
   onlyThisRow: (m) => `Only this row of ${m}`,
   movedN: (n) => `${n} ${n === 1 ? "row" : "rows"} moved.`,
-  needsPercent: "This is a mixed bill. Setting a business percentage is not ready yet, so it stays on this device.",
+  needsPercent: "This is a mixed bill. Set a business percentage first; it stays on this device until you do.",
   mixedStays: "Mixed: it stays here until you set a percentage.",
+  summaryTitle: "Summary of your business column",
+  summaryNote: "Optional. It uses only the rows in \"Goes to the cloud\", and only when you ask. The rows in \"Stays on this device\" are never used.",
+  summaryButton: "Summarize my business column",
+  summaryRunning: "Asking the cloud...",
+  summaryLabel: "Answered in the cloud",
+  summaryLeftOut: (n) => `${n} older ${n === 1 ? "row was" : "rows were"} left out: only the 400 most recent rows are used.`,
+  summaryTotals: (income, expenses, net) => `Totals of the rows used: income ${income}, expenses ${expenses}, net ${net}.`,
+  summaryNotStored: "This text is not saved and is not sent anywhere. Change a row and it goes away.",
+  summaryConsentTitle: "Summarize in the cloud?",
+  summaryConsentWhat: "Only the rows now in \"Goes to the cloud\" would be sent, as they are listed on this screen: the date, the cleaned description, the amount that counts (in cents) and the category. Never a row from \"Stays on this device\", never the original text, never a person's name, and never your rules, percentages or business line.",
+  summaryConsentTo: "It goes to Google Gemini.",
+  summaryConsentTerms: "On the free plan Google may use it to improve its products, and people at Google may read it.",
+  summaryConsentRegion: "People in the EEA, Switzerland and the United Kingdom are not covered by that plan, so the cloud summary stays off there.",
+  summaryConsentChange: "You can change this answer here at any time. It is separate from the cloud summary of notes.",
+  summaryConsentAllow: "Allow and summarize",
+  summaryConsentDecline: "Not now",
+  summaryConsentToggle: "Allow the cloud summary of my business column",
+  summaryProblems: {
+    nothing: "Nothing goes to the cloud, so there is nothing to summarize.",
+    declined: "The cloud summary is off. Turn it on below if you want it.",
+    region: "The cloud summary is not available here (or it could not be checked). Nothing was sent.",
+    cancelled: "Stopped. Nothing was kept.",
+    timeout: "The cloud took too long. Try again.",
+    error: "The cloud summary could not be made. Nothing is shown. Try again.",
+    "bad-answer": "The answer was not in the expected form, so nothing is shown. Try again.",
+    mismatch: "The summary did not match your numbers. Try again.",
+    unavailable: "The cloud summary needs the Firebase setup, which this copy does not have.",
+  },
+  percentTitle: (m) => `Business share of ${m}`,
+  percentLabel: "Business percentage (a whole number from 1 to 99)",
+  percentHelp: "Only this share of each row counts for the business, and only that share can be sent. The percentage itself stays on this computer. For all business use Business, for none use Personal.",
+  percentSave: "Save for all rows of this merchant",
+  percentSaveOne: "Save for this row only",
+  percentCancel: "Cancel",
+  percentInvalid: "Enter a whole number from 1 to 99.",
+  percentSaved: (m, p, n) => `${m}: ${p}% for the business, ${n} ${n === 1 ? "row" : "rows"} updated.`,
+  setPercentButton: (m) => `Set the business percentage of ${m}`,
+  changePercentButton: (m) => `Change the business percentage of ${m}`,
+  setPercentOneRow: (m) => `Set the percentage of only this row of ${m}`,
+  mixedRowLine: (p, share) => `${p}% for the business: ${share} counts and can be sent.`,
+  mixedTitle: "Mixed bills",
+  mixedHelp: "A mixed bill is partly business. Set the share once: it applies to every row of the merchant and to your next files.",
+  mixedNoPercent: "No percentage yet. It stays on this device.",
+  mixedLine: (m, p, n, sent) => `${m}: ${p}% for the business, ${n} ${n === 1 ? "row" : "rows"}, ${sent} counts.`,
+  mixedRuleLabel: (label, p) => `${label} ${p}%`,
   showMore: "Show more rows",
   helperTitle: "To confirm",
   confirmSuggestions: "Confirm suggestions",

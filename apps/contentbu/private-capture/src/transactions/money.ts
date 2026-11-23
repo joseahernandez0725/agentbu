@@ -110,5 +110,6 @@ export function shareCents(cents: Cents, percent: number): Cents {
   const abs = Math.abs(cents);
   const scaled = abs * percent + 50;
   const share = (scaled - (scaled % 100)) / 100;
-  return cents < 0 ? -share : share;
+  // A negative amount whose share rounds to zero is 0, never -0.
+  return cents < 0 && share !== 0 ? -share : share;
 }

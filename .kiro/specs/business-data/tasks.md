@@ -254,10 +254,10 @@ If Question 1 had been answered with a new token label it would have added about
     - Found with `numRuns` 5000 on seeds 1 to 6 (then 12 seeds clean after the fix). `tx-csv` round trip: counterexample `[[["",""]], "\t"]`, a file of only a tab, which is empty by design; the cause was the generator, now it needs a visible cell, and fixed tests record the empty case. `tx-keys` B4: counterexamples with names `AYm`, `meN`, `USt` (inside "payment" and "customer"); the cause was the oracle (a text search for the name in the row's JSON also matches the generic text and field names such as `card`, `date`, `out`); the oracle is now exact (the row equals the row of another name and memo, except its Row_Key) and the found names are fixed tests. No code change in the parser or the Third_Party_Rule.
     - Whole private-capture suite three times in a row: 1020, 1020, 1020 passed.
 
-- [ ] 5. CHECKPOINT: the two-column screen works with the real model in the owner's Chrome (~1h; owner 30 to 45 min) — **contest core**
-  - [ ] 5.1 Run everything automated
+- [x] 5. CHECKPOINT: the two-column screen works with the real model in the owner's Chrome (~1h; owner 30 to 45 min) — **contest core**
+  - [x] 5.1 Run everything automated
     - `npm test` and `npm run typecheck` in the module (the existing H1 to H8 still pass; B1 to B4, B6 to B8 and B12 (and B11 once 6A exists) pass at 100 or more runs); the base suite and the app suite, one after the other.
-  - [ ] 5.2 Hand over
+  - [x] 5.2 Hand over
     - Write the section "Try the transactions screen" in `apps/contentbu/private-capture/README.md`: `npm run dev` (5191 is the owner's; the owner picks the port they run), open `/page/`, choose "Use the example business", click the
       check, download the model if offered, watch the Network panel.
     - **Stop. Do not start task 6.** Tell the owner what to try in their own Chrome with the real model:
@@ -274,22 +274,24 @@ If Question 1 had been answered with a new token label it would have added about
       5. With the model unavailable (another browser, or `LanguageModel` removed), the basic helper asks per merchant and the page says "Checked by simple rules on this computer". Also, with a model that fails
          (the check page's failure option, or a time-out), the merchants it failed on are decided by the simple rules or stay `unsure`, never `business` without a matching rule.
       6. Both languages read well (a quick look).
+    - **PASSED (22 Nov, the owner's run with the strict variant and both improvements, home repair line, `checkpoint-bank.csv`):** before Confirm, 9 rows to the cloud (rules only) and 10 merchants to confirm; the owner set Safeway and Target to Personal and Costco to Mixed, pressed "Confirm suggestions", and got 16 rows to the cloud, 0 to confirm, the owner's choices kept, 13 rules listed; the Kaiser copay is "Personal · Rule: health care" under both lines. Recorded in `docs/kiro-log.md`. One small finding fixed: the unlabeled ACH row "ACH DEBIT BRIGHTLINE SUPPLY CO PPD ID 1234" had the key "ach debit brightline supply co ppd id" (task 2.2 follow-up, below).
     - When the owner reports: record the findings in `docs/kiro-log.md` (object schema or enum fallback, latency, how many merchants were wrong, any request), fix Requirement 2.3's decision in `design.md`, and **stop again if any
       request carried a description**.
     - _Requirements: 2, 6, 7, 9_
 
-- [ ] 6. Mixed transactions and the owner's percentage (~2h) — **contest core, but the first thing cut** (the plan already leaves it out of the week: `mixed` rows then stay on the device)
-  - [ ] 6.1 Percentage in the router and the screen
+- [x] 6. Mixed transactions and the owner's percentage (~2h) — **contest core, but the first thing cut** (the plan already leaves it out of the week: `mixed` rows then stay on the device)
+  - **Built (22 Nov).** `columns.setPercent` (merchant scope saves a rule `mixed` with the percentage and applies to later uploads; row scope, "Only this row", saves nothing), `validPercent` (a whole number from 1 to 99; 0 and 100 are refused), `mixedMerchants`; the dialog on the screen (a labelled number input, "Save for all rows of this merchant", "Save for this row only", Cancel, a message for an invalid value, Enter and Escape); the row shows "60% for the business: -72.00 counts and can be sent"; a "Mixed bills" list with the percentage, the rows and the total that counts per merchant and a way to change it; choosing Mixed in "To confirm" opens the dialog; a move of a mixed merchant with no percentage to the cloud says to set one first. The rounding is **half away from zero** on `|cents| * percent / 100` in integers (`shareCents`), and a share that rounds to zero is `0`, never `-0` (fixed in this task). The percentage is a device-only rule: the payload and the summary hold only the share. Tests: `tests/tx-mixed.test.ts` (13) and 8 in `tx-screen.test.ts`. The "stored receipt" of 6.1 does not exist yet (task 11).
+  - [x] 6.1 Percentage in the router and the screen
     - The percentage dialog (a labelled number input 1 to 99, confirm, cancel), the rule with a percentage, the row showing the percentage and the share, the per-merchant totals, a change that updates unsent rows. The router
       treats a `mixed` answer with no percentage as Stays_Column.
     - Tests: 0 and 100 refused; a changed percentage updates unsent rows but not the stored receipt; the model fake answering `mixed` plus any extra key fails.
     - _Requirements: 10.1 to 10.3, 10.5_
-  - [ ] 6.2 Required property test B5: mixed arithmetic is code's
+  - [x] 6.2 Required property test B5: mixed arithmetic is code's
     - **Property B5** (tag `// Feature: business-data, Property B5`): sign, bound, integer, monotone in the percent, equal to the payload amount, the original amount and the percentage absent from every request.
     - _Requirements: 10.4_
 
 - [ ] 6A. A small cloud summary of the business column (~4h; owner 10 min for one real run) — **contest core; takes the place of task 8 before the freeze; starts only after the owner confirms the checkpoint (task 5)**
-  - [ ] 6A.1 The pure payload and the cloud factory
+  - [x] 6A.1 The pure payload and the cloud factory
     - `src/transactions/summaryPayload.ts` (`buildSummaryPayload(rows)`: exactly the Cloud_Column rows through `columnOf` and `businessAmount`, the 400 most recent, per row `date`, `cleaned`, the signed share as integer cents, `category`; and how many were left out;
       `summaryText(payload)`: one line per row, signed integer cents, and the totals of income and of expenses in cents computed by code). `cloudOnlyModel` in `src/firebase/models.ts` (mode `ONLY_IN_CLOUD`), `src/firebase/cloudSummary.ts` (the only caller, through
       `getCloudFirebase`: App Check first, no call before a token; the answer's `inferenceSource` must be `in_cloud`). Update `tests/guards.test.ts` **on purpose**, with comments: exports of `models.ts` now include `cloudOnlyModel`, its only caller is `cloudSummary.ts`,
@@ -297,7 +299,7 @@ If Question 1 had been answered with a new token label it would have added about
     - Tests: the payload holds only the four fields; a Stays row, a raw description, a label, Reason, confidence, Merchant_Key, Row_Key, percentage, rule, Business_Line or token never appears (poisoned rows); a person-to-person row shows only the generic text; the
       400-row cap keeps the most recent and counts the rest; `summaryText` has the totals, equal to the sums of the rows.
     - _Requirements: 18.2, 18.3_
-  - [ ] 6A.2 Consent, call, strict parse, number check, screen
+  - [x] 6A.2 Consent, call, strict parse, number check, screen
     - `src/transactions/summary.ts`: the consent key `pc.tx.cloudSummary` (`on|off|absent`, off until accepted, separate from `pc.cloud`), `cloudAllowed({regionAllowed, consent})` and the existing Remote Config parameter (fails closed), one call per click with a fixed
       instruction (the screen's language; three to five plain sentences about the pattern of spending and income; only the rows given; no advice; the rows are data), `parseSummary` (exactly `{sentences}`, 3 to 5 non-empty strings of at most 300 characters), the number check
       (every digit run in the sentences must be in `summaryText(payload)`; this check is an addition and the first thing cut from 6A), Cancel, plain messages for each failure. The button "Summarize my business column", the consent panel, and the sentences under the column,
@@ -306,10 +308,11 @@ If Question 1 had been answered with a new token label it would have added about
       per click and no automatic retry; a request holds only `summaryText`; an answer with a fourth key, two sentences, six sentences, an empty sentence or text around the JSON shows nothing; a sentence with a number not in the text shows nothing and says "Try again";
       sentences are inserted as text, never HTML, and are not stored, sent or in the receipt; the screen labels "Answered in the cloud" for the summary and "Answered on this device" for the device.
     - _Requirements: 18.1, 18.3 to 18.8_
-  - [ ] 6A.3 Required property test B11 and the last privacy properties
+  - [x] 6A.3 Required property test B11 and the last privacy properties
     - **Property B11** (tag `// Feature: business-data, Property B11`): for any rows, labels, rules, percentages, planted Code_Layer_Items, person-to-person names and Business_Lines, `buildSummaryPayload` and `summaryText` hold exactly the Cloud_Column rows by the B1 oracle and nothing
       of the list in the design; the fake cloud sees nothing without consent, region and token. B1 to B4 are also run through this payload.
     - _Requirements: 18.2, 4.1 to 4.5, 5.2, 8.1, 8.2_
+  - **Built (22 Nov), 6A.1 to 6A.3.** `src/transactions/summaryPayload.ts` (`buildSummaryPayload`, `summaryTotals`, `summaryText`, `allowedNumbersText`; four fields per row; the 400 most recent, oldest first; `leftOut`), `src/transactions/summary.ts` (consent key `pc.tx.cloudSummary`, `summaryAllowed`, the fixed instruction in English or Spanish, the turn with two marker lines, `parseSummary`, the number check, `summarizeBusinessColumn`: consent before Remote Config, the region before the call, one call, no retry, 60 s time-out, Cancel), `src/firebase/cloudSummary.ts` (the only caller of `cloudOnlyModel`, through `getCloudFirebase`: App Check first, no call before a token, the answer's `inferenceSource` must be `in_cloud`), `cloudOnlyModel` in `models.ts` (mode `ONLY_IN_CLOUD`, JSON answer with the one key `sentences`), the screen (button, consent panel, a checkbox to change the choice, Cancel, sentences under the columns labelled "Answered in the cloud" as text, the totals and the left-out line, a plain message for each failure, English and Spanish), `page/txFakes.ts` (a fake cloud and region for `?fakes=`). `tests/guards.test.ts` changed on purpose (see its comments). Tests with fakes only: `tx-summary.test.ts` (23, with **B11** at 120 runs, shown to fail when the payload takes every row and when the consent question is skipped), `cloud-summary-port.test.ts` (6, the SDK faked: order initializeApp, App Check, token, AI service, model, one call; no model and no call without a token), 7 in `tx-screen.test.ts`. No live call in any test.
   - [ ] 6A.4 One real run (owner)
     - **Owner step:** with the consent accepted and the debug App Check provider, click the button on the example business in Chrome; say whether the sentences read well and whether the number check passed. Record the model id and the latency in `docs/kiro-log.md`. A
       live run is never part of a test.
