@@ -484,7 +484,8 @@ describe("the cloud summary of the business column", () => {
     // Only the rows of "Goes to the cloud" (the rent, the insurance and the payroll fee), cleaned; nothing from "Stays on this device".
     for (const d of ["MONTHLY RENT STUDIO LEASE PAYMENT", "GENERAL LIABILITY INSURANCE PREMIUM", "ADP PAYROLL FEES"]) expect(calls[0].turn).toContain(d);
     expect(calls[0].turn).not.toMatch(/NETFLIX|Pat Lee|fence memo|customer payment|payment to a person/);
-    expect(calls[0].turn).toContain("-180000");
+    expect(calls[0].turn).toContain("2026-03-01 | MONTHLY RENT STUDIO LEASE PAYMENT | -1800.00");
+    expect(calls[0].turn).not.toMatch(/cents|-180000|other/);
     const box = root.querySelector("#tx-summary-answer")!;
     expect(box.textContent).toContain(en.summaryLabel);
     expect(box.textContent).toContain("Rent was the largest cost at 1,800.00.");

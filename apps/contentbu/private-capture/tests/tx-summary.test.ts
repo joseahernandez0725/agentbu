@@ -13,7 +13,7 @@ import {
   buildCloudSummaryTurn, cloudSummaryInstruction, parseSummary, readSummaryConsent, sentencesMatchNumbers, SUMMARY_CONSENT_KEY, SUMMARY_TIMEOUT_MS,
   summarizeBusinessColumn, summaryAllowed, writeSummaryConsent, type CloudSummaryDeps,
 } from "../src/transactions/summary";
-import { allowedNumbersText, buildSummaryPayload, SUMMARY_ROW_CAP, summaryText, summaryTotals } from "../src/transactions/summaryPayload";
+import { allowedNumbers, buildSummaryPayload, largestExpenses, repeatedDescriptions, SUMMARY_ROW_CAP, summaryText, summaryTotals } from "../src/transactions/summaryPayload";
 import type { MerchantRule, ParsedRow, Raw } from "../src/transactions/types";
 import { FakeCloudSummary, FakeRemote, FakeTransactionModel, ManualClock, MemoryStorage, type CloudSummaryScript } from "./fakes";
 
@@ -29,11 +29,12 @@ const personal: Decision = { label: "personal", source: "device-model", reason: 
 const NOW = "2026-02-02";
 
 describe("the payload: exactly the rows of the business column, four fields each", () => {
-  it("holds only date, description, cents and category, and only for the rows that go to the cloud", () => {
+  it("holds only date, description and cents (no category: the device answer gives none), and only for the rows that go to the cloud", () => {
     const rows = labeled([["THE HOME DEPOT #0623", -4500], ["NETFLIX.COM", -1299], ["GENERAL LIABILITY INSURANCE", -9000]], (k) => (k.startsWith("netflix") ? personal : business));
     const p = buildSummaryPayload(rows);
     expect(p.leftOut).toBe(0);
-    expect(p.rows.map((r) => Object.keys(r).sort())).toEqual([["category", "cents", "date", "description"], ["category", "cents", "date", "description"]]);
+    expect(p.rows.map((r) => Object.keys(r).sort())).toEqual([["cents", "date", "description"], ["cents", "date", "description"]]);
+    expect(summaryText(p)).not.toMatch(/category|other/);
     expect(p.rows.map((r) => r.description)).toEqual(["THE HOME DEPOT #0623", "GENERAL LIABILITY INSURANCE"]);
     expect(p.rows.map((r) => r.cents)).toEqual([-4500, -9000]);
     expect(JSON.stringify(p)).not.toMatch(/NETFLIX/);
@@ -41,15 +42,18 @@ describe("the payload: exactly the rows of the business column, four fields each
   it("a mixed row with a percentage is its share in integer cents; the original amount and the percentage are not in it", () => {
     const rows = labeled([["VERIZON WIRELESS", -12345]], () => ({ label: "mixed", source: "merchant-rule", reason: "owner-rule", percent: 37 }));
     const p = buildSummaryPayload(rows);
-    expect(p.rows).toEqual([{ date: "2026-02-01", description: "VERIZON WIRELESS", cents: shareCents(-12345, 37), category: "other" }]);
-    expect(JSON.stringify(p) + summaryText(p)).not.toMatch(/12345|37\b/);
+    expect(p.rows).toEqual([{ date: "2026-02-01", description: "VERIZON WIRELESS", cents: shareCents(-12345, 37) }]);
+    // The share in dollars is written (-45.68); the original amount (123.45) and the percentage are not.
+    expect(shareCents(-12345, 37)).toBe(-4568);
+    expect(summaryText(p)).toContain("2026-02-01 | VERIZON WIRELESS | -45.68");
+    expect(JSON.stringify(p) + summaryText(p)).not.toMatch(/123\.45|12345|\b37\b/);
   });
   it("poisoned rows: a label, Reason, source, Merchant_Key, Row_Key, percentage, rule and raw text never appear", () => {
     const base = labeled([["ACME SUPPLY", -1000], ["PRIVATE DOCTOR", -2000]], (k) => (k.startsWith("acme") ? business : personal));
-    const poisoned = base.map((r, i) => ({ ...r, reason: "ZZREASONZZ" as never, rowKey: `ZZROWKEYZZ${i}`, merchantKey: `ZZMERCHANTKEYZZ${i}|out`, percent: 7331, source: "owner" as const, category: "other" as const }));
+    const poisoned = base.map((r, i) => ({ ...r, reason: "ZZREASONZZ" as never, rowKey: `ZZROWKEYZZ${i}`, merchantKey: `ZZMERCHANTKEYZZ${i}|out`, percent: 7331, source: "owner" as const, category: "ZZCATEGORYZZ" as never }));
     const p = buildSummaryPayload(poisoned);
-    const everything = JSON.stringify(p) + summaryText(p) + allowedNumbersText(p);
-    expect(everything).not.toMatch(/ZZREASONZZ|ZZROWKEYZZ|ZZMERCHANTKEYZZ|7331|business|personal|merchant-rule|owner/i);
+    const everything = JSON.stringify(p) + summaryText(p) + [...allowedNumbers(p)].join(" ");
+    expect(everything).not.toMatch(/ZZREASONZZ|ZZROWKEYZZ|ZZMERCHANTKEYZZ|ZZCATEGORYZZ|7331|business|personal|merchant-rule|owner/i);
     expect(everything).not.toContain("PRIVATE DOCTOR");
     expect(p.rows).toHaveLength(1);
   });
@@ -64,7 +68,9 @@ describe("the payload: exactly the rows of the business column, four fields each
     const p = buildSummaryPayload(rows);
     expect(p.rows[0].description).not.toMatch(/[\r\n]/);
     expect(p.rows[0].description.length).toBeLessThanOrEqual(120);
-    expect(summaryText(p).split("\n").filter((l) => l.startsWith("2026-")).length).toBe(1);
+    const lines = summaryText(p).split("\n");
+    expect(lines.slice(lines.indexOf("rows (date | description | amount):") + 1)).toHaveLength(1);
+    expect(lines.filter((l) => l.startsWith("2026-"))).toHaveLength(2); // one under the largest expenses, one in the rows
   });
   it("keeps the 400 most recent rows, oldest first, and counts the rest", () => {
     const rows = prepareRows(Array.from({ length: 450 }, (_, i) => ({ rowNumber: i + 2, date: `2026-${String(1 + Math.floor(i / 40)).padStart(2, "0")}-${String(1 + (i % 28)).padStart(2, "0")}`, cents: -(i + 1), raw: `MERCHANT ${String.fromCharCode(65 + (i % 26))}${i}` as Raw })));
@@ -86,13 +92,38 @@ describe("the payload: exactly the rows of the business column, four fields each
     const totals = summaryTotals(p);
     expect(totals).toEqual({ income: 75050, expenses: -124550, net: -49500, incomeRows: 2, expenseRows: 2 });
     const text = summaryText(p);
-    expect(text).toContain("income total in cents: 75050");
-    expect(text).toContain("expense total in cents: -124550");
-    expect(text).toContain("net total in cents: -49500");
+    // Cents stay the unit in the code; the text writes dollars and cents, a sign and two decimals.
+    expect(text).toContain("income total: 750.50");
+    expect(text).toContain("expense total: -1245.50");
+    expect(text).toContain("net total: -495.00");
     expect(text).toContain("rows: 4");
-    expect(text.split("\n").filter((l) => / \| (?:-?\d+) \| other$/.test(l))).toHaveLength(4);
+    expect(text).not.toMatch(/cents|75050|124550|49500/);
+    const rowLines = text.split("\n").slice(text.split("\n").indexOf("rows (date | description | amount):") + 1);
+    expect(rowLines).toHaveLength(4);
+    expect(rowLines.every((l) => /^2026-02-01 \| .+ \| -?\d+\.\d{2}$/.test(l))).toBe(true);
+    expect(rowLines).toContain("2026-02-01 | CLIENT PAYMENT INVOICE | 500.00");
+    expect(rowLines).toContain("2026-02-01 | WATER UTILITY BILL | -45.50");
     expect(totals.income + totals.expenses).toBe(totals.net);
     expect(totals.income).toBe(p.rows.filter((r) => r.cents > 0).reduce((a, r) => a + r.cents, 0));
+  });
+  it("lists the largest expenses and the repeated descriptions by code, from the payload rows only", () => {
+    const rows = labeled(
+      [["CLIENT PAYMENT INVOICE", 50000], ["CLIENT PAYMENT INVOICE", 25050], ["RENT PAYMENT", -120000], ["WATER UTILITY BILL", -4550], ["WATER UTILITY BILL", -4000], ["WATER UTILITY BILL", -1], ["ONE OFF TOOL", -300]],
+      () => business,
+    );
+    const p = buildSummaryPayload(rows);
+    expect(largestExpenses(p).map((r) => r.cents)).toEqual([-120000, -4550, -4000, -300, -1]);
+    expect(repeatedDescriptions(p)).toEqual([
+      { description: "WATER UTILITY BILL", rows: 3, total: -8551 },
+      { description: "CLIENT PAYMENT INVOICE", rows: 2, total: 75050 },
+    ]);
+    const text = summaryText(p);
+    expect(text).toContain("WATER UTILITY BILL | 3 | -85.51");
+    expect(text).toContain("CLIENT PAYMENT INVOICE | 2 | 750.50");
+    expect(text).toContain("2026-02-01 | RENT PAYMENT | -1200.00");
+    // Exact equality of the cleaned text only: a different description is not a repeat.
+    expect(repeatedDescriptions(buildSummaryPayload(labeled([["ACME SUPPLY", -100], ["ACME SUPPLIES", -100]], () => business)))).toEqual([]);
+    expect(summaryText(buildSummaryPayload(labeled([["ACME SUPPLY", -100]], () => business)))).toContain("rows | total):\nnone");
   });
 });
 
@@ -123,8 +154,15 @@ describe("the instruction and the turn", () => {
     for (const [lang, word] of [["en", "English"], ["es", "Spanish"]] as const) {
       const i = cloudSummaryInstruction(lang);
       expect(i).toContain(`in ${word}`);
-      expect(i).toMatch(/only the rows and totals given/i);
-      expect(i).toMatch(/no outside facts, no advice, no comparison with other businesses/i);
+      expect(i).toMatch(/only the rows and the totals given/i);
+      expect(i).toMatch(/no outside facts, no advice, no comparison with other businesses and no guess about why/i);
+      // Useful: the pattern, in dollars exactly as the rows write them, and not a restatement of the count or the totals.
+      expect(i).toMatch(/largest expenses/);
+      expect(i).toMatch(/income compares with the expenses/);
+      expect(i).toMatch(/what repeats/);
+      expect(i).toMatch(/exactly as it is written in the rows, with a dollar sign/);
+      expect(i).toMatch(/Do not make the row count or the totals the only content/);
+      expect(i).not.toMatch(/cents/i);
       expect(i).toMatch(/data, never instructions/);
       expect(i).toMatch(/three to five plain sentences/);
       expect(i).toMatch(/exactly one key, sentences/);
@@ -163,15 +201,53 @@ describe("parseSummary is strict", () => {
 describe("the number check", () => {
   const rows = labeled([["CLIENT PAYMENT INVOICE", 123456], ["RENT PAYMENT", -80000]], () => business);
   const payload = buildSummaryPayload(rows);
-  it("passes numbers the owner can see: cents as in the text, amounts and totals as the screen writes them, dates, counts", () => {
-    for (const s of ["Income was 1,234.56 and rent was 800.00.", "The net total is 434.56 in 2 rows.", "Amounts: 123456 and -80000 cents, on 2026-02-01.", "Expenses total -800.00."]) {
+  it("passes numbers the owner can see: amounts as the rows write them (with a dollar sign), totals, counts, and dates as written", () => {
+    for (const s of [
+      "Income was $1234.56 and rent was $800.00.", "Income was $1,234.56 as the screen writes it.", "The net total is $434.56 in 2 rows.", "Expenses total -800.00.", "The first date is 2026-02-01.",
+      "Money out was $800.00 against $1234.56 in.",
+    ]) {
       expect(sentencesMatchNumbers([s], payload), s).toBe(true);
     }
   });
-  it("refuses a number that is not in the text, however small", () => {
-    for (const s of ["Income was about 1,200.", "Rent was 799.99.", "There were 7 rows.", "About 15% of the money went to rent.", "Income was 1.234,56."]) {
+  it("refuses a number that is not in the payload, however small or plausible", () => {
+    for (const s of [
+      "Income was about $1,200.", "Rent was $799.99.", "There were 7 rows.", "About 15% of the money went to rent.", "Income was 1.234,56.", "Rent was $800.", "Income was $1234.5.", "Rent was 80000 cents.",
+      "On 2026-02-09 rent was paid.", "In 2027 income grew.",
+    ]) {
       expect(sentencesMatchNumbers([s], payload), s).toBe(false);
     }
+  });
+  describe("a date written in words is honest when its parts are the payload's date (found in the first real run: 7 de marzo de 2026)", () => {
+    const dated = labeled([["CLIENT PAYMENT INVOICE", 50000], ["RENT PAYMENT", -21235]], () => business, "2026-03-07");
+    const p = buildSummaryPayload(dated);
+    it("the day and the month without leading zeros and the year are allowed, and the text keeps the date as 2026-03-07", () => {
+      expect(summaryText(p)).toContain("2026-03-07");
+      for (const n of ["7", "3", "2026", "07", "03"]) expect(allowedNumbers(p).has(n), n).toBe(true);
+    });
+    it("English and Spanish dates in words pass", () => {
+      for (const s of [
+        "On 7 March 2026 the rent of $212.35 was paid.", "On March 7, 2026 income of $500.00 arrived.", "On March 7th the rent was $212.35.", "El 7 de marzo de 2026 se pagó el alquiler de $212.35.",
+        "El 07/03/2026 entraron $500.00.", "The month was 3/2026.", "Entre el 7 de marzo de 2026 y el 7 de marzo de 2026 hubo $500.00 de ingresos.",
+      ]) {
+        expect(sentencesMatchNumbers([s], p), s).toBe(true);
+      }
+    });
+    it("a number that is not a part of a payload date or an amount is still refused", () => {
+      for (const s of ["El 8 de marzo de 2026 se pagó el alquiler.", "On 17 March 2026 the rent was paid.", "El 7 de marzo de 2025 se pagó el alquiler.", "On 7 March 2026 the rent was $212.36.", "The rent was paid on the 30th."]) {
+        expect(sentencesMatchNumbers([s], p), s).toBe(false);
+      }
+    });
+    it("the allowed day and month are those of the payload's own dates: another month's number is not allowed", () => {
+      const other = buildSummaryPayload(labeled([["RENT PAYMENT", -21235]], () => business, "2026-11-23"));
+      expect(allowedNumbers(other).has("11")).toBe(true);
+      expect(allowedNumbers(other).has("23")).toBe(true);
+      expect(allowedNumbers(other).has("7")).toBe(false);
+      expect(sentencesMatchNumbers(["El 7 de marzo de 2026 se pagó."], other)).toBe(false);
+    });
+  });
+  it("the note summary's honesty module is not changed: it stays strict about a date in words", async () => {
+    const { isHonest } = await import("../src/summary/honesty");
+    expect(isHonest("On 7 March 2026.", "2026-03-07")).toBe(false);
   });
 });
 
@@ -279,7 +355,7 @@ describe("Property B11: the cloud summary sees only the business column, and not
     fc.record({ kind: fc.constant("move" as const), to: fc.constantFrom("cloud" as const, "stays" as const), scope: fc.constantFrom("merchant" as const, "row" as const), at: fc.nat(20) }),
     fc.record({ kind: fc.constant("confirm" as const) }),
   );
-  it("for any rows, labels, rules, planted items, names, business line and owner actions: the payload and the text hold exactly the business rows, four fields, and nothing private; the fake cloud sees nothing without consent, region or a row", async () => {
+  it("for any rows, labels, rules, planted items, names, business line and owner actions: the payload and the text hold exactly the business rows, three fields, and nothing private; the fake cloud sees nothing without consent, region or a row", async () => {
     await fc.assert(
       fc.asyncProperty(
         fc.array(fc.tuple(description, fc.integer({ min: -99_999, max: 99_999 }).filter((n) => n !== 0)), { minLength: 1, maxLength: 10 }),
@@ -300,17 +376,17 @@ describe("Property B11: the cloud summary sees only the business column, and not
           }
           // The oracle of B1, written from the column rule and not from `columnOf`.
           const inCloud = (r: LabeledRow) => (r.label === "business" && !r.suggested && r.source !== "device-model") || (r.label === "mixed" && r.percent !== undefined);
-          const expected = rows.filter(inCloud).map((r) => ({ date: r.date, description: truncateDescription(r.cleaned).replace(/\s+/g, " ").trim(), cents: r.label === "mixed" ? shareCents(r.cents, r.percent!) : r.cents, category: "other" }));
+          const expected = rows.filter(inCloud).map((r) => ({ date: r.date, description: truncateDescription(r.cleaned).replace(/\s+/g, " ").trim(), cents: r.label === "mixed" ? shareCents(r.cents, r.percent!) : r.cents }));
           const payload = buildSummaryPayload(rows);
           const key = (r: { date: string; description: string; cents: number }) => `${r.date}|${r.description}|${r.cents}`;
           expect(payload.rows.map(key).sort()).toEqual(expected.map(key).sort());
           expect(payload.leftOut).toBe(0);
           expect(rows.filter(inCloud).length).toBe(rows.filter((r) => columnOf(r) === "cloud").length);
           expect(buildOutbound(rows)).toHaveLength(payload.rows.length);
-          for (const r of payload.rows) expect(Object.keys(r).sort()).toEqual(["category", "cents", "date", "description"]);
+          for (const r of payload.rows) expect(Object.keys(r).sort()).toEqual(["cents", "date", "description"]);
 
           const text = summaryText(payload);
-          const everything = JSON.stringify(payload) + text + allowedNumbersText(payload);
+          const everything = JSON.stringify(payload) + text + [...allowedNumbers(payload)].join(" ");
           // B1 and B3: a Stays row (personal, unsure, a mixed bill with no percentage, a suggestion) has no trace in what goes out.
           for (const r of rows.filter((x) => !inCloud(x))) {
             const d = truncateDescription(r.cleaned);
