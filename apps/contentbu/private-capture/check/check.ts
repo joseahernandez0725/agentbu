@@ -5,7 +5,7 @@ import { initializeAppCheck, ReCaptchaV3Provider } from "firebase/app-check";
 import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode } from "firebase/ai";
 import { deviceOnlyModel } from "../src/firebase/models";
 import {
-  carriesTestText, constraintFor, instructionFor, runVariant, summarizeNet, TX_CASES, type Variant,
+  carriesTestText, compareConditions, constraintFor, instructionFor, runVariant, summarizeNet, TX_CASES, type Variant,
 } from "./transactions";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -302,20 +302,37 @@ async function runH(variant: Variant, outId: string) {
     if (availability !== "available") throw new Error(`The on-device model is "${availability}", not "available". Run section A and download it first.`);
     const m = deviceOnlyModel(needAi(), { systemInstruction: instructionFor(variant), responseConstraint: constraintFor(variant) });
     const before = net.length;
-    const result = await runVariant(variant, {
-      ask: async (turn) => {
-        const res = await m.generateContent(turn);
-        return { text: res.response.text(), source: (res.response as any).inferenceSource ?? null };
-      },
-      now: () => performance.now(),
-      cancelled: () => hCancel,
-      onProgress: (done, total) => show(outId, `Running ${variant}: ${done} of ${total}... (Cancel keeps what is done)`),
-    });
+    const ask = async (turn: string) => {
+      const res = await m.generateContent(turn);
+      return { text: res.response.text(), source: (res.response as any).inferenceSource ?? null };
+    };
+    // Twice, the same 20 cases: first with the invented business lines, then telling the model it does not know the business.
+    const runs: Record<string, Awaited<ReturnType<typeof runVariant>>> = {};
+    for (const condition of ["withLine", "withoutLine"] as const) {
+      if (hCancel) break;
+      runs[condition] = await runVariant(variant, {
+        ask,
+        now: () => performance.now(),
+        cancelled: () => hCancel,
+        onProgress: (done, total) => show(outId, `Running ${variant}, ${condition === "withLine" ? "with" : "without"} the business line: ${done} of ${total}... (Cancel keeps what is done)`),
+      }, condition);
+    }
     const network = summarizeNet(net.slice(before));
-    results[`H_${variant}`] = { chrome: navigator.userAgent, ...result.summary, network, calls: result.calls };
-    const lines = result.calls.map((c) =>
-      `${c.id} ${c.language} ${String(c.ms).padStart(5)} ms  ${c.parsed ? `${c.verdict}${c.category ? "/" + c.category : ""}` : `FAILED ${c.why ?? c.error}`}${c.expected === false ? "  (not what I expected)" : ""}`);
-    show(outId, `${JSON.stringify({ ...result.summary, network }, null, 2)}\n\n${lines.join("\n")}`);
+    const comparison = runs.withLine && runs.withoutLine ? compareConditions(runs.withLine.summary, runs.withoutLine.summary) : null;
+    results[`H_${variant}`] = {
+      chrome: navigator.userAgent,
+      comparison,
+      withLine: runs.withLine ? { ...runs.withLine.summary, calls: runs.withLine.calls } : null,
+      withoutLine: runs.withoutLine ? { ...runs.withoutLine.summary, calls: runs.withoutLine.calls } : null,
+      network,
+    };
+    const lines = Object.values(runs).flatMap((r) => [
+      `-- ${r.condition} --`,
+      ...r.calls.map((c) =>
+        `${c.id} ${c.language} ${String(c.ms).padStart(5)} ms  ${c.parsed ? `${c.verdict}${c.confidence ? "/" + c.confidence : ""}${c.effective !== c.verdict ? " -> " + c.effective : ""}` : `FAILED ${c.why ?? c.error}`}${c.expected === false ? "  (not what I expected)" : ""}`),
+    ]);
+    const brief = Object.fromEntries(Object.entries(runs).map(([k, r]) => [k, { ...r.summary, latency: r.summary.latency }]));
+    show(outId, `${JSON.stringify({ comparison, ...brief, network }, null, 2)}\n\n${lines.join("\n")}`);
   } catch (e) {
     results[`H_${variant}`] = { ok: false, error: describeError(e) };
     show(outId, results[`H_${variant}`]);

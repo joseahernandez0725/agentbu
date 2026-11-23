@@ -52,12 +52,21 @@ Stop the dev server (Ctrl+C) when you are done.
 
 # Section H: bank transactions on the device (business-data, task 3.1)
 
-Question: can the on-device model label a bank description with a JSON object (`verdict`, `reason`, `category`), or do we fall back to
-the four-value enum? Section H makes **20 fresh on-device calls with 20 invented bank descriptions** (English and Spanish; business,
-personal, mixed-looking ones such as a phone bill and fuel; and two person-to-person payments already reduced to "customer payment" and
-"payment to a person"). **H1** uses the object schema, **H2** uses the four-value enum. A network watch records every request made while
-each one runs. The results hold ids, verdicts, categories, lengths and timings. They never hold a description or the model's reason, so
-**Copy results** has no text in it.
+Two questions. (1) Can the on-device model label a bank description with a JSON object (`verdict`, `reason`, `category`, `confidence`), or do we fall
+back to the four-value enum? (2) Does one line from the owner about the business ("What does your business do and buy?") change the answers?
+A hardware store is materials for a home repair business and personal for a dental office, so it should.
+
+Section H makes **20 fresh on-device calls with 20 invented bank descriptions**, English and Spanish, **twice**: once with an invented business line,
+and once telling the model it does not know the business. **Eight of the 20 are four merchants under two business lines** (a hardware store, a Spanish
+hardware store, a paint store and a dental supply wholesaler, each once for an invented home repair business and once for an invented dental office).
+The rest are insurance, rent, utilities and payroll tax (business for any business), streaming, groceries and a doctor's copay (personal), a phone
+bill and fuel (mixed-looking), and the two person-to-person payments already reduced to "customer payment" and "payment to a person".
+**H1** uses the object schema, **H2** the four-value enum. A network watch records every request made while each runs. The results hold ids,
+verdicts, confidences, categories, lengths and timings. They never hold a description, a business line or the model's reason, so **Copy results** has no
+text in it.
+
+**Low confidence counts as `unsure`.** In the product a `low` confidence answer stays on the device as `unsure`. The results show both what the model
+said (`verdict`, `confidence`) and what the router would use (`effective`). The enum fallback has no confidence.
 
 ## Steps (desktop Chrome on this Linux computer, port 5192)
 
@@ -81,25 +90,30 @@ Port 5191 is yours and is not used. Port 5192 is a different address for Chrome,
    for it to finish (the section H buttons refuse to run unless the model is `available`, so they never start a download). If it says
    `unavailable`, open `chrome://settings/ai` and `chrome://on-device-internals`, check that "On-device AI" is on and there is enough
    free disk space, restart Chrome, and run A again.
-6. Click **H1. Object schema (20 calls)**. Wait for "20 of 20" (about one to two minutes). Then click **H2. Four-value enum (20 calls)**.
-   **Cancel** stops a run and keeps what is done.
+6. Click **H1** (40 calls: 20 with the business line, then 20 without). Wait for it to finish (about two to four minutes). Then click **H2**
+   (the same 40 calls with the four-value enum). **Cancel** stops a run and keeps what is done.
 7. Click **G. Copy results** and paste the whole block in the chat, with: your Chrome version (`chrome://version`), whether the machine has
    a dedicated GPU, and anything that looked slow or odd. Press Ctrl+C in the terminal to stop the server.
 
 ## What to look for
 
+Each of H1 and H2 has `comparison` (the two conditions side by side), `withLine`, `withoutLine` and `network`.
+
 | In the result | Good | What it means if not |
 |---|---|---|
-| `H_object.parsed` | 20 of 20 | The device did not follow the object schema every time. The `calls` list says why for each id (`not JSON`, `wrong keys`, `reason length`). The product then uses the enum fallback. |
-| `H_object.unknownCategories` | 0 | The model chose a category outside the list. The product turns it into `other`, so this is not a failure. |
-| `H_enum.parsed` | 20 of 20 | The enum alone does not work: tell me before anything else. |
-| `allFourReached`, `verdictCounts`, `missingVerdicts` | all four values appear | A value that never appears is only a sign, not proof it is unreachable. `c19` and `c20` should be `unsure`, `c15` to `c17` `mixed` or `unsure`. |
-| `disagreements` | few, and none of `c10` to `c14` (personal) | These are **my** guesses of a good answer (`acceptable` in `check/transactions.ts`). The mixed-looking ones are judgment calls. A personal row answered `business` is the one to tell me about. |
+| `comparison.lineHelps` and `expectedMatchesWithLine` against `expectedMatchesWithoutLine` | `true`, and more matches with the line | The line does not help this model. The product still asks for it, but we would not promise better answers. |
+| `comparison.lineDependentMatchesWithLine` against `...WithoutLine` | the line gets most of the 8 line-dependent cases right (`c01` to `c08`), and without it they are `unsure` or `mixed` | The same hardware store under the dental line should not be `business`. |
+| `businessNotExpectedWithLine` and `...WithoutLine` | 0 | **The risk that matters:** `business` for something a good model would not call business. `businessNotExpected` lists the ids. Tell me which. |
+| `lowConfidenceWithLine` and `...WithoutLine` | more low-confidence answers without the line | If the model is never `low`, confidence tells us nothing and the product would rely on `unsure` alone. |
+| `H_object.withLine.parsed` | 20 of 20 | The device did not follow the object schema every time. `calls` says why for each id (`not JSON`, `wrong keys`, `unknown confidence`, `reason length`). The product then uses the enum fallback. |
+| `H_enum.withLine.parsed` | 20 of 20 | The enum alone does not work: tell me before anything else. |
+| `allFourReached`, `verdictCounts`, `missingVerdicts` | all four values appear | Counts are of the **effective** verdict. A value that never appears is a sign, not proof it is unreachable. `c19` and `c20` should be `unsure`, `c16` to `c18` `mixed` or `unsure`. |
+| `disagreements` | few, and none of `c13` to `c15` (personal) | These are **my** guesses of a good answer (`acceptable` and `acceptableNoLine` in `check/transactions.ts`). The mixed-looking ones are judgment calls. |
 | `latency.medianMs`, `p90Ms`, `maxMs` | about 1 to 3 s, as in hybrid-capture | The router makes one call per merchant, so 200 merchants take about `200 x median`. |
 | `latency.drift` and `holds` | `holds: true` (the last five calls take at most 1.5 times the first five) | A fresh call per row slows down: the router needs a pause or a new session every so often. `firstCallMs` includes warm-up. |
 | `failed`, `notOnDevice` | 0 and 0 | A time-out is 20 s. `notOnDevice` counts answers whose `inferenceSource` was not `on_device`; the product would refuse those. |
 | `network.requests` and `network.byPlace` | 0, or only Firebase or App Check addresses | Firebase and App Check start-up may make requests that have nothing to do with the descriptions. They are listed by address only. |
-| `network.anyCarriedTheText` and `anyRequestEverCarriedTheText` | `false` | **If this is `true`, stop and tell me before anything else.** Blob and binary bodies cannot be searched by the page, so also look in the Network panel for a request made during the run. |
+| `network.anyCarriedTheText` and `anyRequestEverCarriedTheText` | `false` | **If this is `true`, stop and tell me before anything else.** The watch looks for the descriptions and the business lines, as written and URL-decoded. Blob and binary bodies cannot be searched by the page, so also look in the Network panel for a request made during the run. |
 
-What the owner can decide from it: object schema works, so task 3.2 builds `parseTxVerdict` for three keys; object schema fails, so 3.2
-selects the enum fallback (Requirement 2.3) and the Reason is made by code. Either way the check page stays as a record.
+What the owner can decide from it: the object schema works, so task 3.2 builds `parseTxVerdict` for four keys; it fails, so 3.2
+selects the enum fallback (Requirement 2.3), the Reason is made by code and there is no confidence. Either way the check page stays as a record.

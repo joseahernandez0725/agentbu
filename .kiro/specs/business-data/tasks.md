@@ -2,23 +2,28 @@
 
 ## Overview
 
-This plan builds the hybrid contest's core first, then the parts that need the base. Order (reviewed on Sun 22 Nov 2026; the feature freeze is **Fri 27 Nov**):
+This plan builds the hybrid contest's core first, then the parts that need the base. Order (reviewed on Sun 22 Nov 2026, again that evening for six lessons from the owner; the feature freeze is **Fri 27 Nov**):
 
 0. **Review** (task 0, done 22 Nov), then **task 3.1 first** (the real-model check, so the owner can run it while the rest is built).
-1. **The contest core, in the private-capture module** (tasks 1 to 6): CSV intake, the code layer and the Row_Key, on-device classification with the Decision_Order, the two columns with
-   corrections, **checkpoint with the real model in the owner's Chrome** (task 5), mixed transactions with the owner's percentage. **Tasks 1 to 6 are the contest core.** They keep the whole Router in
-   `apps/contentbu/private-capture/`, which must still work when copied alone; the base is not touched by them.
+1. **The contest core, in the private-capture module** (tasks 1 to 6, and 6A): CSV intake, the code layer and the Row_Key, on-device classification with the Decision_Order, the owner's business line and the confidence, the two columns with
+   corrections, **checkpoint with the real model in the owner's Chrome** (task 5), mixed transactions with the owner's percentage (6), **the small cloud summary of the business column (6A)**. **Tasks 1 to 6 and 6A are the contest core.** They keep the whole
+   Router in `apps/contentbu/private-capture/`, which must still work when copied alone; the base is not touched by them.
 2. **Evidence** (task 7): the 200-case evaluation.
-3. **The base** (tasks 8 and 9): sending business rows with replace-not-add storage, the route that stores them, the money facts and their table. (Task 10, the cloud explanation, was **cut** by the owner.)
+3. **The base** (tasks 8 and 9): sending business rows with replace-not-add storage, the route that stores them, the money facts and their table. **Task 8 moved after the core** (6A took its place before the freeze). (Task 10, the cloud explanation of the money
+   facts, was **cut** by the owner.)
 4. **Hand-over** (tasks 11 and 12): example business, README, manual check, log, final checks.
 5. **Optional** (task 13): retract what was sent.
 
-All property tests B1 to B10 are **required**. Other tests are written inside the task they belong to. Firebase and the models are always faked in automated tests; no
+All property tests B1 to B11 are **required**. Other tests are written inside the task they belong to. Firebase and the models are always faked in automated tests; no
 test makes a live Firebase or Gemini call. The live calls are the owner's checkpoint, the owner's evaluation run and the manual checks.
 
-**One order for labels (the Decision_Order), everywhere:** the owner's merchant rule, then the model, then the basic rules, then `unsure`. A model failure decides nothing and never gives `business`.
+**One order for labels (the Decision_Order), everywhere:** (1) the owner's merchant rule, (2) the universal business rules (rent, utilities, insurance, bank fees, payroll services, tax agencies), (3) the model, where **low confidence is `unsure`**, (4) the other basic rules,
+(5) `unsure`. A model failure decides nothing and never gives `business`.
 
-**Stops.** The plan stops after task 3.1 today (22 Nov) for the owner to run the check. It stops again at task 5: do not start task 6 until the owner confirms the checkpoint.
+**Lessons from the owner's experience (22 Nov evening).** No code or data came with them and none may be copied from anywhere: every rule, pattern, list and example is written for this product from the described shapes. They are in Requirements 5.6, 5.7, 6.3, 6.4, 6.9, 6.10, 7.2
+and 18, and in tasks 2.2, 3.1, 3.2, 3.4, 4.2 and 6A.
+
+**Stops.** The plan stops after task 3.1 (22 Nov) for the owner to run the check. It stops again at task 5: do not start task 6 or 6A until the owner confirms the checkpoint.
 
 Working rules for every task:
 
@@ -28,52 +33,55 @@ Working rules for every task:
   `control_bash_process`, keeps the returned id, and **stops only a process this work started**. If a port is in use, pick another and say which.
 - **Every cloud command passes `--project contentbu-73210`.** Production changes go through `deploy/release.sh`; this plan only prepares them.
 - **No secrets and no real data** in the repository, logs or `docs/kiro-log.md`: no Firebase value, token, debug token, real bank row, real card, phone or email. Fixtures use invented values, marked as such.
-- **Names.** The base names no app and no industry. The module names no industry. Say "home repairs", not the words `test_agnostic_base.py` and `test_agnostic_app.py` forbid. The new money concept is **money facts**
-  (never the bare name `facts`, which belongs to `business_facts` and `agentbu/tools/facts.py`).
+- **Names.** The base names no app and no industry. The module names no industry. Say "home repairs", not the words `test_agnostic_base.py` and `test_agnostic_app.py` forbid (the business lines of examples and tests are the owner's kind of data; keep them generic). The new money
+  concept is **money facts** (never the bare name `facts`, which belongs to `business_facts` and `agentbu/tools/facts.py`).
 - **Python** runs from `agentbu/backend/.venv` and `apps/contentbu/backend/.venv`; the two suites share one test database, so run them one after the other. Web tests use `npm test` (`vitest --run`).
 - **Code, comments and docs in English.** UI strings in English and Spanish.
 - Files are created and edited with the file tools; scripts longer than a line go under `.local/` and run as one short command.
 
 ## Estimates and schedule
 
-Estimates are **working hours of this agent plus the owner's review time**, written as `~Nh` per task, redone on **Sun 22 Nov** with the freeze on **Fri 27 Nov**. They assume the module's existing fakes and patterns are
+Estimates are **working hours of this agent plus the owner's review time**, written as `~Nh` per task, redone on **Sun 22 Nov** (and again that evening) with the freeze on **Fri 27 Nov**. They assume the module's existing fakes and patterns are
 reused, no rework after the checkpoint, and about **5 to 6 productive hours a day** with the owner answering within the day. They are estimates, not promises: the real model (tasks 3 and 5) and the evaluation (task 7) are where
 they are likely to be wrong.
 
 | Task | Estimate | Owner time | Planned day |
 |---|---|---|---|
 | 0. Spec review and answers | done | done | Sun 22 |
-| **3.1 Real-model check section (moved first)** | ~1.5h | 15 min (run it) | **Sun 22 (today)**; owner runs it Sun or Mon |
+| **3.1 Real-model check section (moved first; reworked for the business line, 20 cases, with and without the line)** | ~2.5h | 20 min (run it) | **Sun 22 (today)**; owner runs it Sun or Mon |
 | **1. CSV intake** (core) | ~3.5h | none | Mon 23 |
-| **2. Code layer, third parties, merchant key, Row_Key** (core) | ~4h | none | Mon 23 (rest) and Tue 24 |
-| **3. On-device classification, 3.2 to 3.6** (core) | ~4.5h | none | Tue 24 |
-| **4. Two columns, corrections, rules** (core) | ~7h | none | Wed 25, to Thu 26 morning |
-| **5. CHECKPOINT: real model, two columns** (core) | ~1h | 30 to 45 min | **Thu 26** |
-| **6. Mixed and the percentage** (core) | ~2h | none | Thu 26 |
-| 7. The 200-case evaluation | ~5h | 45 min (labels) + 15 min (real run) | Fri 27 (7.1, 7.2); the rest after |
-| 8. Send and the base route (replace-not-add) | ~8h | none | after the core |
+| **2. Code layer, third parties, merchant key (ACH, never merge), Row_Key** (core) | ~5.5h | none | Mon 23 (rest) and Tue 24 |
+| **3. On-device classification, 3.2 to 3.6 (business line, confidence, universal rules)** (core) | ~6h | none | Tue 24, Wed 25 |
+| **4. Two columns, corrections, rules, the business line field** (core) | ~7.5h | none | Wed 25, Thu 26 |
+| **5. CHECKPOINT: real model, two columns** (core) | ~1h | 30 to 45 min | **Thu 26 evening** |
+| **6A. Cloud summary of the business column** (core; takes the place of task 8) | ~4h | 10 min (one real run) | Fri 27 |
+| 6. Mixed and the percentage (core, **first thing cut**) | ~2h | none | only if there is time |
+| 7. The 200-case evaluation | ~5h | 45 min (labels) + 15 min (real run) | after the core |
+| 8. Send and the base route (replace-not-add) — **moved after the core** | ~8h | none | after the core |
 | 9. Money facts, route and table | ~5.5h | none | after the core |
-| 10. (cut: the cloud explanation) | none | none | not built |
+| 10. (cut: the cloud explanation of the money facts) | none | none | not built |
 | 11. Example business, hand-over | ~4h | 30 min (manual check) | after the core |
 | 12. Final checks | ~1.5h | 15 min | last |
 | 13. (optional) Retract what was sent | ~3h | none | only if there is time |
-| **Total (3.1, 1 to 9, 11, 12)** | **~47.5h** | about 2.5h | |
+| **Total (3.1, 1 to 9 with 6A, 11, 12)** | **~56.5h** | about 3h | |
 
-**What fits before the freeze.** From today to Fri 27 there are about **29 productive hours**: 1.5 today, then Mon to Thu about 22, then Fri about 5.5. The **core (tasks 1 to 6 and 3.1) is ~23.5h**: it fits, with **no slack**, and is
-done on **Thu 26**. Friday's ~5.5h go to task 7.1 and 7.2 (the evaluation with the fake model) and 12.1. **Tasks 7.3, 8, 9 and 11 (~18h) do not fit before the freeze** at this pace. The owner decides on Thu 26, after the checkpoint,
-whether to spend the polish window (28 Nov to 3 Dec, which the README, write-up and video also need) on task 8, which is the one that makes "only the business part leaves" real end to end, or to keep 8 and 9 as a
-specified, tested-by-design extension. This plan does not assume either.
+**What fits before the freeze.** From Mon 23 to Fri 27 there are about **27.5 productive hours** (5.5 a day). The core without task 6 (3.1's remaining ~1h is today, then 1, 2, 3, 4, 5 and 6A) is **~27.5h**, so it fits only if nothing slips, with **no slack**, and the
+checkpoint (task 5) falls on Thursday evening so that 6A, on Friday, can use what the owner finds. **With task 6 (+2h) it does not fit.** Tasks 7, 8, 9 and 11 (~22.5h) are after the freeze at this pace. The owner decides on Thu 26, after the checkpoint, whether to spend the
+polish window (28 Nov to 3 Dec, which the README, write-up and video also need) on task 8, which is what makes "only the business part leaves" real end to end, or to keep 8 and 9 as a specified extension. This plan does not assume either.
 
 **What is cut first if the core is late** (first item first):
 
-1. **Task 6** (the percentage dialog and its arithmetic). `mixed` rows stay in the Stays_Column and the screen says "mixed rows stay on this device until you set a percentage". This is safe by B3 and saves ~2h.
+1. **Task 6** (the percentage dialog and its arithmetic). `mixed` rows stay in the Stays_Column and the screen says "mixed rows stay on this device until you set a percentage". This is safe by B3 and saves ~2h. **It is already cut in the plan above.**
 2. **4.6** (Playwright screenshots on 5192): keep the jsdom view tests; saves ~1h.
 3. **The side-by-side layout from 900 px** in 4.2 (keep the two tabs at every width); saves ~0.5h.
-4. **4.3's Spanish polish** is not cut (the owner is Spanish first), but the Spanish table may ship with the English one reviewed first and the Spanish reviewed on Thu.
+4. **The number check of the cloud summary** (Requirement 18.6, marked as an addition) in 6A; saves ~0.5h. The sentences are then shown as the model wrote them, under the label, and the log says so.
+5. **6A itself** (~4h), last, if the checkpoint finds a problem in the core that must be fixed first.
+6. **4.4's Spanish polish** is not cut (the owner is Spanish first), but the Spanish table may ship with the English one reviewed first and the Spanish reviewed on Thu.
 
-**Never cut:** the code layer (2), the Row_Key (2.5), the Decision_Order and properties B1 to B4 and B7, the real-model check (3.1) and the checkpoint (5).
+**Never cut:** the code layer (2), the Row_Key (2.5), the merchant key's no-merge rule (2.2), the Decision_Order and properties B1 to B4 and B7, B11 where 6A is built, the real-model check (3.1) and the checkpoint (5). The privacy guarantee of 6A (only Cloud_Column rows,
+by one pure function, with consent off by default) is never cut from 6A.
 
-**If the core is on time and Fri 27 is free,** the order after the core is: 7.1 and 7.2, then 8.1 to 8.4, then 9.1 to 9.3, then 11, then 7.3, 9.4 and 11.4. If time runs out, cut from the end of that list: **11.4 (hook), 9.4 (money facts table), 7.3 (real
+**If the core is on time and there is time after it,** the order is: 7.1 and 7.2, then 8.1 to 8.4, then 9.1 to 9.3, then 11, then 7.3, 9.4, 11.4 and task 6. If time runs out, cut from the end of that list: **11.4 (hook), 9.4 (money facts table), 7.3 (real
 evaluation page)**, then the privacy receipt's screen in 8.3 (keep the stored receipt) and the batches (one request of at most 500 rows). Never cut the route's privacy validator or the replace-not-add rule.
 
 If Question 1 had been answered with a new token label it would have added about 1.5h to task 8; it was not. The PWA screen of Question 2 was not chosen.
@@ -108,7 +116,7 @@ If Question 1 had been answered with a new token label it would have added about
       loading states; strings through a typed table (English now; Spanish arrives in 4.6). Playwright (MCP) on 5192 for the states, screenshots at 390 x 844.
     - _Requirements: 3.3, 3.7, 3.9_
 
-- [ ] 2. The code layer, merchant key and Row_Key (~4h) — **contest core**
+- [ ] 2. The code layer, merchant key and Row_Key (~5.5h) — **contest core**
   - [ ] 2.1 Code layer and branded types
     - `codeLayer.ts` (`Raw`, `Cleaned`, `clean`), the four steps of the design (emails, nine-or-more digit groups, phone shapes, account-like tokens), counts by type, marker `[removed]`.
     - Tests: `tests/shared/code-layer-examples.json` (60 invented examples: SSN, 13 to 19 digit cards with spaces and dashes, routing, account, phone in 12 shapes, emails; and 20 safe descriptions that must stay
@@ -116,7 +124,12 @@ If Question 1 had been answered with a new token label it would have added about
     - _Requirements: 4.1 to 4.6, 4.8_
   - [ ] 2.2 Third-party rule and merchant key
     - `thirdParty.ts` (patterns EN and ES, "customer payment" and "payment to a person"), `merchantKey.ts` (the rules of the design: the city and state tail is dropped **only** after a comma or after a store or
-      reference number, with a fixed state list; otherwise every word stays).
+      reference number, with a fixed state list; otherwise every word stays; **bank transfer (ACH and similar) shapes give the key from the company name field, never from the format words** (design, step 0); **no similarity merging**).
+      All lists and patterns are written for this product; none is copied from another project.
+    - **ACH and no-merge tests (lessons 3 and 4).** Five invented ACH rows of **five different companies** (each with `ORIG CO NAME:`, `ORIG ID:`, `DESC DATE:`, `ENTRY DESCR:`, `SEC:` fields, other identifiers and dates) give **five different keys**; the same
+      company in three rows with other identifiers, dates and entry descriptions gives **one** key; the Spanish wording of the same fields works; an ACH row with no company name field gives the leftover words or `unknown`, and two such rows with different leftovers
+      differ; a person-to-person row never reaches the ACH step. Properties: (a) **for any two descriptions whose word sets are disjoint, the keys differ**; (b) `home dep`, `home depo` and `home depot` give three keys; (c) `key` never reads anything but its own
+      arguments (the same description always gives the same key, in any order and any number of calls).
     - Tests: 30 invented person-to-person descriptions with names and memos in several spellings; 20 non-matching descriptions (a supplier named like a person is expected to stay unchanged); 40 merchant pairs
       that must give the same key and 15 that must differ; the key never holds a digit run of nine or more or the planted name.
     - **City and state tests (reviewer error 1).** Keys that must stay whole: `home depot`, `the home depot`, `ace hardware`, `the home depot san jose ca` (no boundary: unchanged), `coffee co`, `shell oil co`, `lumber supply in`, `true value hardware or`, a merchant whose last word is a state code (`co`, `in`, `or`, `me`, `hi`, `pa`, `ma`, `de`, `id`, `ok`, `oh`). Keys
@@ -139,19 +152,24 @@ If Question 1 had been answered with a new token label it would have added about
       independent of everything but its five inputs.
     - _Requirements: 11.2, 12.4_
 
-- [ ] 3. On-device classification (~6h; 3.1 ~1.5h of it, done first) — **contest core**
-  - [x] 3.1 Real-model check section (**moved first, 22 Nov**; built 22 Nov: `check/transactions.ts`, section H of `check/`, `check/README.md`, `tests/check-transactions.test.ts`; **the owner's run is pending**; work continues meanwhile)
-    - Add a transactions section to `check/` (Requirement 2): **20 invented bank descriptions** (English and Spanish; business, personal and mixed-looking ones such as a phone bill or fuel; two person-to-person payments
-      already reduced to "customer payment" and "payment to a person") through `responseConstraint`, **the object schema first** (`{verdict, reason, category}`), then the **four-value enum fallback**; the four verdicts
-      reachable; latency of each call and of the 20 in a row (fresh call each); a network watch during the run; "Copy results" with no text. Add the owner's steps to `check/README.md` (how to open it in desktop Chrome on
-      this Linux computer on port 5192, what to look for, how to copy the results). Tests with the fakes.
-    - _Requirements: 2.1, 2.2, 6.2_
+- [ ] 3. On-device classification (~6h for 3.2 to 3.6; 3.1 ~2.5h, done first) — **contest core**
+  - [x] 3.1 Real-model check section (**moved first, 22 Nov**; built 22 Nov and reworked that evening: `check/transactions.ts`, section H of `check/`, `check/README.md`, `tests/check-transactions.test.ts`; **the owner's run is pending**; work continues meanwhile)
+    - A transactions section in `check/` (Requirement 2): **20 invented bank descriptions** (English and Spanish; business, personal and mixed-looking ones such as a phone bill or fuel; two person-to-person payments already reduced to "customer payment"
+      and "payment to a person") through `responseConstraint`, **the object schema first** (`{verdict, reason, category, confidence}`), then the **four-value enum fallback**; the four verdicts reachable; latency of each call and in a row (fresh call each); a network watch
+      during the run; "Copy results" with no text; the owner's steps in `check/README.md` (desktop Chrome on this Linux computer, port 5192, what to look for, how to copy the results). Tests with the fakes.
+    - **Business line (lesson 1).** **Eight of the 20 cases are four merchants under two invented business lines** (a hardware store, a Spanish-language hardware store, a paint store and a dental supply wholesaler, each once for a home repair business and once for a dental
+      office), and the whole 20 is run **with the line and without it** (the model is told it does not know the business), for each variant. Results record, per condition: answers a good model would give, low-confidence answers (which become `unsure`), `business` answers a
+      good model would not give, and the four values reached.
+    - _Requirements: 2.1, 2.2, 6.2, 6.3, 6.9, 6.10_
   - [ ] 3.2 Prompt, schema, strict verdict
-    - `prompt.ts` (instruction, `TX_CONSTRAINT`, categories, per-call delimiter, direction), `verdict.ts` (`parseTxVerdict`: exactly `verdict`, `reason`, `category`; reason 1 to 140 characters; unknown category to `other`;
-      the enum-only fallback mode selected by a setting).
-    - Tests: 13 bad answers (extra key, missing key, `percent` key, uppercase verdict, empty reason, 141-character reason, array, nested object, text around the JSON, `null`, a number, two JSON objects, an
-      instruction echo) all fail; a description with "ignore previous instructions" does not change how the prompt is built; the percentage is not asked for anywhere in the prompt.
-    - _Requirements: 6.3, 6.4, 6.8, 10.1_
+    - `prompt.ts` (instruction that judges **by what the merchant mainly sells, for this business**, `TX_CONSTRAINT`, categories, **two delimited blocks with a marker each**: the Business_Line and the description, and the direction; the check's `check/transactions.ts` then imports
+      these instead of its own copies), `businessLine.ts` (load, save under one device key, `clean`, 200-character limit; none of its data reaches `buildOutbound`, the receipt, the rules, a request or a log), `verdict.ts` (`parseTxVerdict`: exactly `verdict`, `reason`,
+      `category`, `confidence`; reason 1 to 140 characters; unknown category to `other`; confidence `high|medium|low`; `effectiveVerdict`: `low` is `unsure`; the enum-only fallback mode selected by a setting, with no confidence).
+    - Tests: 15 bad answers (extra key, missing key, `percent` key, missing or unknown `confidence`, uppercase verdict, empty reason, 141-character reason, array, nested object, text around the JSON, `null`, a number, two JSON objects, an
+      instruction echo) all fail; a description **or a Business_Line** with "ignore previous instructions" or with the marker line does not change how the prompt is built (the markers differ and neither occurs in the text); a Business_Line with a planted card number or
+      email reaches the prompt cleaned; the limit of 200 characters holds; with **no line** the prompt says the owner has not described the business and low confidence is expected; `low` gives `unsure` for every verdict, `high` and `medium` give the verdict; the enum
+      fallback gives the verdict as it is; the percentage is not asked for anywhere in the prompt.
+    - _Requirements: 6.3, 6.4, 6.8, 6.9, 6.10, 10.1_
   - [ ] 3.3 Device port and factory wiring
     - `src/firebase/transactionDevice.ts` (`createFirebaseTransactionDevice`: `deviceOnlyModel` with `TX_CONSTRAINT`, rejects any `inferenceSource` other than `on_device`, 20 s timeout, same Device_State detection),
       `TransactionModelPort` in `ports.ts`. Update `tests/guards.test.ts` on purpose where needed (the classification files must not mention `hybridModel` or any cloud factory; `models.ts` exports stay exactly
@@ -159,14 +177,17 @@ If Question 1 had been answered with a new token label it would have added about
     - Tests with the fake `firebase/ai`: the factory is called with `ONLY_ON_DEVICE`; a cloud answer is refused; no Firebase request when the page opens.
     - _Requirements: 1.1, 6.1, 6.2_
   - [ ] 3.4 Basic rules and the router
-    - `basicRules.ts` (generic EN and ES rules, examples in comments; they never see amount or date), `router.ts` (group by key; **the Decision_Order**: merchant rule, then model, then basic rules, then `unsure`; one call at
-      a time, progress, Cancel, 20 s timeout). A model failure (time-out, error, unparsable answer) **decides nothing**: the merchant goes on to the basic rules, and is `unsure` when they do not decide; it is never turned into
-      `business` by itself. Cancel sends the keys not yet reached through rules, basic rules and `unsure` only. Fakes in `tests/fakes/`: `FakeTransactionModel` (scripted answers, failures, hangs, delays, a call log), reuse
+    - `basicRules.ts` (generic EN and ES rules, examples in comments; they never see amount or date; **two groups, written for this product: `UNIVERSAL_RULES` (`business` for any business: rent to a landlord or property manager, utilities, insurance, bank
+      fees, payroll services, tax agencies; run before the model) and `OTHER_RULES`**), `router.ts` (group by key; **the Decision_Order**: merchant rule, universal rules, model, other basic rules, `unsure`; one call at
+      a time, progress, Cancel, 20 s timeout). A model failure (time-out, error, unparsable answer) **decides nothing**: the merchant goes on to the other basic rules, and is `unsure` when they do not decide; it is never turned into
+      `business` by itself. A **low-confidence** answer is `unsure` and stops there. Cancel sends the keys not yet reached through steps 1, 2, 4 and 5 only. Changing the Business_Line offers to re-check only the labels the model gave. Fakes in `tests/fakes/`: `FakeTransactionModel` (scripted answers, failures, hangs, delays, a call log), reuse
       `SpyNetwork` and `MemoryStorage`.
     - Tests: each Device_State; a ruled merchant makes no model call; **a failing model plus a description no basic rule matches gives `unsure`; a failing model plus a description a basic rule calls `business` gives
       `business` with source `basic-rules`; a failing model plus a `personal` basic rule gives `personal`**; Cancel keeps what is done and decides the rest without the model; `downloadable` and `downloading` use basic mode; no
-      call for a key already answered; the same table of cases for the same Decision_Order is used in the requirements, the diagram and this test.
-    - _Requirements: 6.5, 6.6, 6.7, 7.1, 7.2, 7.4, 8.1_
+      call for a key already answered; the same table of cases for the same Decision_Order is used in the requirements, the diagram and this test. **Lesson 5: one invented description each of rent to a landlord, a utility, insurance, a bank fee, a payroll
+      service and a tax agency (English and Spanish) is `business` with no model call, in every Device_State; a merchant rule beats them; "payment to a person" (rent to a person) is not matched by them. A fake that answers `business` with `low` confidence gives
+      `unsure` even when an other-rule says `personal`; the enum fallback with `business` gives `business`.**
+    - _Requirements: 6.4, 6.5, 6.6, 6.7, 7.1, 7.2, 7.4, 8.1_
   - [ ] 3.5 Required property tests B7 and B8a
     - **Property B7: Only the device classifies** and **Property B8a: No request during classification** (extend `no-network.property.test.ts` to the transactions path). Tags `Property B7`, `Property B8`.
     - _Requirements: 6.1, 6.2, 7.4_
@@ -175,7 +196,7 @@ If Question 1 had been answered with a new token label it would have added about
       never a label the failure carried (the Decision_Order as a table, written in the test). Completed at 4.7 with the payload.
     - _Requirements: 8.1, 8.2_
 
-- [ ] 4. Two columns, corrections and rules (~7h) — **contest core**
+- [ ] 4. Two columns, corrections and rules (~7.5h) — **contest core**
   - [ ] 4.1 Columns and moves (pure)
     - `columns.ts` (`columnOf`, `move` with scope `merchant` or `row`, counts), `rules.ts` (`MerchantRule` store on `StoragePort` under `pc.tx.rules`, validated on read, list, change, delete, delete all),
       `payload.ts` (`buildOutbound` with the fixed five fields: date, amount, category, description and the Row_Key set at intake; 120-character truncation at a word boundary, `batches`).
@@ -183,6 +204,8 @@ If Question 1 had been answered with a new token label it would have added about
       builder is fed rows with poisoned reason, key, raw text and rule data and none appears in the output.
     - _Requirements: 9.3 to 9.6, 11.2_
   - [ ] 4.2 The two-column screen
+    - **The Business_Line field** ("What does your business do and buy?", labelled, at most 200 characters with a counter, one example in English and one in Spanish that name no forbidden industry word, optional, "Add a line about your business for better answers"
+      when empty, "Delete my rules" also deletes it, a changed line asks "Check the merchants again?"), shown before the first check; the mode line says "Answered on this device".
     - `page/transactions.ts` grows the Checking screen (progress, Cancel), the Columns screen (counts, two lists labelled for screen readers, tabs at 390 px and side by side from 900 px, a move button on each row with
       an accessible name), the basic-mode helper (unsure merchants, largest first, three buttons per merchant), the rules list, and every empty, loading and error state. Reasons are inserted as text, never HTML.
     - _Requirements: 6.6, 7.1, 7.3, 8.4, 9.1, 9.2, 9.4, 9.7_
@@ -208,7 +231,7 @@ If Question 1 had been answered with a new token label it would have added about
 
 - [ ] 5. CHECKPOINT: the two-column screen works with the real model in the owner's Chrome (~1h; owner 30 to 45 min) — **contest core**
   - [ ] 5.1 Run everything automated
-    - `npm test` and `npm run typecheck` in the module (the existing H1 to H8 still pass; B1 to B4, B6 to B8 pass at 100 or more runs); the base suite and the app suite, one after the other.
+    - `npm test` and `npm run typecheck` in the module (the existing H1 to H8 still pass; B1 to B4, B6 to B8 (and B11 once 6A exists) pass at 100 or more runs); the base suite and the app suite, one after the other.
   - [ ] 5.2 Hand over
     - Write the section "Try the transactions screen" in `apps/contentbu/private-capture/README.md`: `npm run dev` (5191 is the owner's; the owner picks the port they run), open `/page/`, choose "Use the example business", click the
       check, download the model if offered, watch the Network panel.
@@ -216,6 +239,8 @@ If Question 1 had been answered with a new token label it would have added about
       1. Run the transactions section of `check/` (task 3.1) and paste the results: the object schema works or not, the latency of 20 calls, and whether any request carried the text.
       2. Load the example business: the columns appear; personal rows (groceries, streaming, a person-to-person payment) are in "Stays on this device"; business rows are in "Goes to the cloud"; a row with a planted
          invented card number shows "1 number removed" and the number is nowhere on screen.
+      2b. Write the business line ("What does your business do and buy?") and check again: the same hardware store is business for a home repair line and not for a dental line; with the line empty the model is unsure more often; a rent, utility or
+         insurance row is `business` with no model call; an ACH row shows its company, not the format words, and different companies are different merchants.
       3. Move one merchant to the other column, reload, load the example again: the rule is applied with no model call (the merchant's label source says "your rule").
       4. The Network panel shows no request while it classifies.
       5. With the model unavailable (another browser, or `LanguageModel` removed), the basic helper asks per merchant and the page says "Checked by simple rules on this computer". Also, with a model that fails
@@ -225,7 +250,7 @@ If Question 1 had been answered with a new token label it would have added about
       request carried a description**.
     - _Requirements: 2, 6, 7, 9_
 
-- [ ] 6. Mixed transactions and the owner's percentage (~2h) — **contest core** (the first thing cut if the core is late: `mixed` rows then stay on the device)
+- [ ] 6. Mixed transactions and the owner's percentage (~2h) — **contest core, but the first thing cut** (the plan already leaves it out of the week: `mixed` rows then stay on the device)
   - [ ] 6.1 Percentage in the router and the screen
     - The percentage dialog (a labelled number input 1 to 99, confirm, cancel), the rule with a percentage, the row showing the percentage and the share, the per-merchant totals, a change that updates unsent rows. The router
       treats a `mixed` answer with no percentage as Stays_Column.
@@ -234,6 +259,33 @@ If Question 1 had been answered with a new token label it would have added about
   - [ ] 6.2 Required property test B5: mixed arithmetic is code's
     - **Property B5** (tag `// Feature: business-data, Property B5`): sign, bound, integer, monotone in the percent, equal to the payload amount, the original amount and the percentage absent from every request.
     - _Requirements: 10.4_
+
+- [ ] 6A. A small cloud summary of the business column (~4h; owner 10 min for one real run) — **contest core; takes the place of task 8 before the freeze; starts only after the owner confirms the checkpoint (task 5)**
+  - [ ] 6A.1 The pure payload and the cloud factory
+    - `src/transactions/summaryPayload.ts` (`buildSummaryPayload(rows)`: exactly the Cloud_Column rows through `columnOf` and `businessAmount`, the 400 most recent, per row `date`, `cleaned`, the signed share as integer cents, `category`; and how many were left out;
+      `summaryText(payload)`: one line per row, signed integer cents, and the totals of income and of expenses in cents computed by code). `cloudOnlyModel` in `src/firebase/models.ts` (mode `ONLY_IN_CLOUD`), `src/firebase/cloudSummary.ts` (the only caller, through
+      `getCloudFirebase`: App Check first, no call before a token; the answer's `inferenceSource` must be `in_cloud`). Update `tests/guards.test.ts` **on purpose**, with comments: exports of `models.ts` now include `cloudOnlyModel`, its only caller is `cloudSummary.ts`,
+      the classification files and `transactionDevice.ts` never mention it or `hybridModel`.
+    - Tests: the payload holds only the four fields; a Stays row, a raw description, a label, Reason, confidence, Merchant_Key, Row_Key, percentage, rule, Business_Line or token never appears (poisoned rows); a person-to-person row shows only the generic text; the
+      400-row cap keeps the most recent and counts the rest; `summaryText` has the totals, equal to the sums of the rows.
+    - _Requirements: 18.2, 18.3_
+  - [ ] 6A.2 Consent, call, strict parse, number check, screen
+    - `src/transactions/summary.ts`: the consent key `pc.tx.cloudSummary` (`on|off|absent`, off until accepted, separate from `pc.cloud`), `cloudAllowed({regionAllowed, consent})` and the existing Remote Config parameter (fails closed), one call per click with a fixed
+      instruction (the screen's language; three to five plain sentences about the pattern of spending and income; only the rows given; no advice; the rows are data), `parseSummary` (exactly `{sentences}`, 3 to 5 non-empty strings of at most 300 characters), the number check
+      (every digit run in the sentences must be in `summaryText(payload)`; this check is an addition and the first thing cut from 6A), Cancel, plain messages for each failure. The button "Summarize my business column", the consent panel, and the sentences under the column,
+      as text, with the label "Answered in the cloud"; strings in English and Spanish.
+    - Tests with fakes only (fake cloud model, fake App Check, fake region parameter, `SpyNetwork`; **no live call**): no call without consent, without the region parameter allowing it, or without an App Check token; the consent is off by default and its own key; one call
+      per click and no automatic retry; a request holds only `summaryText`; an answer with a fourth key, two sentences, six sentences, an empty sentence or text around the JSON shows nothing; a sentence with a number not in the text shows nothing and says "Try again";
+      sentences are inserted as text, never HTML, and are not stored, sent or in the receipt; the screen labels "Answered in the cloud" for the summary and "Answered on this device" for the device.
+    - _Requirements: 18.1, 18.3 to 18.8_
+  - [ ] 6A.3 Required property test B11 and the last privacy properties
+    - **Property B11** (tag `// Feature: business-data, Property B11`): for any rows, labels, rules, percentages, planted Code_Layer_Items, person-to-person names and Business_Lines, `buildSummaryPayload` and `summaryText` hold exactly the Cloud_Column rows by the B1 oracle and nothing
+      of the list in the design; the fake cloud sees nothing without consent, region and token. B1 to B4 are also run through this payload.
+    - _Requirements: 18.2, 4.1 to 4.5, 5.2, 8.1, 8.2_
+  - [ ] 6A.4 One real run (owner)
+    - **Owner step:** with the consent accepted and the debug App Check provider, click the button on the example business in Chrome; say whether the sentences read well and whether the number check passed. Record the model id and the latency in `docs/kiro-log.md`. A
+      live run is never part of a test.
+    - _Requirements: 18.8_
 
 - [ ] 7. The 200-case evaluation (~5h; owner 45 min to review labels, 15 min for the real run)
   - [ ] 7.1 The Evaluation_Set
@@ -256,7 +308,7 @@ If Question 1 had been answered with a new token label it would have added about
     - **Property** over the Evaluation_Set: for any permutation and any scripted model answer for each row, the payload holds no personal row (by label) and no planted item. Tag `// Feature: business-data, Property B1/B2`.
     - _Requirements: 15.4_
 
-- [ ] 8. Send and the base route, replace-not-add (~8h)
+- [ ] 8. Send and the base route, replace-not-add (~8h) — **moved after the core** (6A took its place before the freeze)
   - [ ] 8.1 Migration, model, repository
     - `agentbu/backend/alembic/versions/0009_transactions.py` (`revision = "0009"`, `down_revision = "0008"`, upgrade and downgrade; the table of the design with `row_key`, `created_at`, `updated_at`), `Transaction` in
       `agentbu/models.py` and `__all__`, `transactions` added to `SKELETON_TABLES` in `agentbu/backend/tests/test_lean_guards.py` with the comment "revision 0009", repository methods (`upsert_transactions`: one
@@ -335,7 +387,7 @@ If Question 1 had been answered with a new token label it would have added about
 - [ ] 12. Final checkpoint (~1.5h; owner 15 min)
   - [ ] 12.1 Run everything
     - Module tests and typecheck, the base suite, the app suite, SupportBu's suite (one after the other, the base last changed), the K9 and name scans, `test_lean_guards.py`, the strings parity test, the evaluation with the fake model
-      (and the real report present, if task 7.3 was done), B1 to B10 at 100 or more runs, the secrets scan, `alembic upgrade head` and `alembic check` with one head `0009`, and no process this work started still running; nothing on
+      (and the real report present, if task 7.3 was done), B1 to B11 at 100 or more runs, the secrets scan, `alembic upgrade head` and `alembic check` with one head `0009`, and no process this work started still running; nothing on
       8001, 5174, 5175 or 5191 was touched.
   - [ ] 12.2 Hand over
     - Tell the owner what was done, the evaluation figures (and which model produced them), what is pending (the production migration `0009` and seed through `deploy/release.sh`, the answer to Question 19), and ask whether to do task 13.
