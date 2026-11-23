@@ -25,7 +25,7 @@ DEFAULT_PATH = Path(__file__).resolve().parent / "service.env.yaml"
 
 # Hosting sites of the project answer on these suffixes. An origin on them is our own (same origin: no CORS needed).
 HOSTING_SUFFIXES = (".web.app", ".firebaseapp.com")
-SECRET_SETTINGS = ("NEBIUS_API_KEY", "DATABASE_URL", "TEST_DATABASE_URL")
+SECRET_SETTINGS = ("NEBIUS_API_KEY", "DATABASE_URL", "TEST_DATABASE_URL", "PUBLIC_IP_HASH_KEY", "JUDGES_CODE_HASHES")
 PLACEHOLDER = re.compile(r"<[^<>]*>")
 
 
