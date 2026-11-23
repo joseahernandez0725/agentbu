@@ -22,7 +22,8 @@ function labeled(items: [string, number][], decide: (key: string, i: number) => 
   rows.forEach((r, i) => { if (!decisions.has(r.merchantKey)) decisions.set(r.merchantKey, decide(r.merchantKey, i)); });
   return applyDecisions(rows, decisions);
 }
-const dec = (label: Label, percent?: number): Decision => ({ label, source: "device-model", reason: "model", ...(percent !== undefined ? { percent } : {}) });
+// `business` here stands for a label an owner rule or a universal rule gave (the device model never gives one that sends).
+const dec = (label: Label, percent?: number): Decision => ({ label, source: label === "business" ? "merchant-rule" : "device-model", reason: label === "business" ? "owner-rule" : "model", ...(percent !== undefined ? { percent } : {}) });
 
 describe("columnOf and the counts", () => {
   it("business and mixed-with-a-percentage go to the cloud; everything else stays", () => {
@@ -30,9 +31,15 @@ describe("columnOf and the counts", () => {
     expect(columnOf({ label: "mixed", percent: 40 })).toBe("cloud");
     for (const row of [{ label: "mixed" as Label }, { label: "personal" as Label }, { label: "unsure" as Label }]) expect(columnOf(row)).toBe("stays");
   });
+  it("a business that came from the device model, or that is only suggested, stays, whatever its label says", () => {
+    expect(columnOf({ label: "business", source: "device-model" })).toBe("stays");
+    expect(columnOf({ label: "business", suggested: true })).toBe("stays");
+    expect(columnOf({ label: "unsure", source: "device-model", suggested: true })).toBe("stays");
+    for (const source of ["basic-rules", "merchant-rule", "owner"] as const) expect(columnOf({ label: "business", source })).toBe("cloud");
+  });
   it("counts rows per column and per label", () => {
     const rows = labeled([["A", -1], ["A", -2], ["B", -3], ["C", -4], ["D", -5]], (k) => dec(k.startsWith("a") ? "business" : k.startsWith("b") ? "personal" : k.startsWith("c") ? "mixed" : "unsure"));
-    expect(counts(rows)).toEqual({ stays: 3, cloud: 2, byLabel: { business: 2, personal: 1, mixed: 1, unsure: 1 } });
+    expect(counts(rows)).toEqual({ stays: 3, cloud: 2, toConfirm: 0, byLabel: { business: 2, personal: 1, mixed: 1, unsure: 1 } });
   });
   it("the business amount is the whole amount for business, the share for mixed with a percentage, and never asked for a Stays row", () => {
     expect(businessAmount({ label: "business", cents: -12345 })).toBe(-12345);
@@ -51,7 +58,7 @@ describe("moves", () => {
     if (!r.ok) return;
     expect(r.rows.filter((x) => x.merchantKey === "a shop|out").every((x) => x.label === "business" && x.source === "owner" && x.reason === "owner-move")).toBe(true);
     expect(r.rules).toEqual({ "a shop|out": { label: "business", at: now } });
-    expect(r.rows.find((x) => x.merchantKey === "b shop|out")!.source).toBe("device-model");
+    expect(r.rows.find((x) => x.merchantKey === "b shop|out")!.source).toBe("merchant-rule");
   });
   it("to the device: personal, and a later upload applies the rule before any model call", async () => {
     const r = move(rows(), { merchantKey: "b shop|out" }, "stays", "merchant", {}, now);

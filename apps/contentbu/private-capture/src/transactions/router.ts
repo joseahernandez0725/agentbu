@@ -7,6 +7,8 @@
  *   4. the other basic rules;
  *   5. `unsure`, when none of the four decides.
  *
+ * ASYMMETRIC SAFETY RULE: only a universal rule (step 2) or the owner's rule (step 1) can give `business` on its own. A `business` from the
+ * model or from an "other" rule is turned into `unsure` with `suggested: true`: the row stays on the device until the owner confirms.
  * A model failure (a time-out, an error, an answer that is not one of the four words) decides nothing: the merchant goes on to step 4,
  * exactly as if there were no model. A failure is never turned into `business` by itself; a `business` after a failure exists only
  * because a basic rule matched the description. Cancel stops the model; the merchants not yet reached go through steps 1, 2, 4 and 5.
@@ -31,6 +33,11 @@ export interface Decision {
   reason: ReasonId;
   /** From the owner's rule, for a mixed merchant. */
   percent?: number;
+  /**
+   * A `business` that no universal rule and no owner rule gave (the model, or an "other" basic rule) is only a suggestion: the label is
+   * `unsure`, so the row stays on the device, and the merchant goes to the "To confirm" list with Business pre-selected.
+   */
+  suggested?: true;
 }
 
 export interface Progress { done: number; total: number; elapsedMs: number }
@@ -57,6 +64,8 @@ export interface RouterStats {
   /** Merchants the model failed on (they went on to the other rules). */
   modelFailures: number;
   decidedBy: Record<"merchant-rule" | "code" | "model" | "basic-rules" | "unsure", number>;
+  /** Merchants whose `business` is only a suggestion (model or an "other" rule). */
+  toConfirm: number;
   cancelled: boolean;
 }
 export interface RouterResult { decisions: Map<string, Decision>; stats: RouterStats }
@@ -93,7 +102,7 @@ export async function classifyRows(
   const decisions = new Map<string, Decision>();
   const stats: RouterStats = {
     deviceState: "unavailable", merchants: groups.length, modelCalls: 0, modelFailures: 0,
-    decidedBy: { "merchant-rule": 0, code: 0, model: 0, "basic-rules": 0, unsure: 0 }, cancelled: false,
+    decidedBy: { "merchant-rule": 0, code: 0, model: 0, "basic-rules": 0, unsure: 0 }, toConfirm: 0, cancelled: false,
   };
   let state: DeviceState = "unavailable";
   if (deps.model) {
@@ -127,8 +136,13 @@ export async function classifyRows(
       stats.modelCalls += 1;
       try {
         const answer = await withTimeout(deps.clock, deps.model!.classify(buildTurn(cleaned, direction, deps.businessLine)), timeoutMs);
-        decision = { label: parseTxVerdict(answer), source: "device-model", reason: "model" };
+        const verdict = parseTxVerdict(answer);
+        // A model `business` never sends by itself (asymmetric safety rule): it is a suggestion for the owner to confirm.
+        decision = verdict === "business"
+          ? { label: "unsure", source: "device-model", reason: "model", suggested: true }
+          : { label: verdict, source: "device-model", reason: "model" };
         stats.decidedBy.model += 1;
+        if (decision.suggested) stats.toConfirm += 1;
       } catch {
         // A failure decides nothing: the merchant goes on to the other rules, as if there were no model.
         stats.modelFailures += 1;
@@ -138,8 +152,12 @@ export async function classifyRows(
     if (!decision) {
       const other = matchOther(cleaned, direction);
       if (other) {
-        decision = { label: other.label, source: "basic-rules", reason: `rule:${other.name}` };
+        // Only a universal rule or the owner's rule may say `business` on its own; an "other" rule's `business` is a suggestion.
+        decision = other.label === "business"
+          ? { label: "unsure", source: "basic-rules", reason: `rule:${other.name}`, suggested: true }
+          : { label: other.label, source: "basic-rules", reason: `rule:${other.name}` };
         stats.decidedBy["basic-rules"] += 1;
+        if (decision.suggested) stats.toConfirm += 1;
       }
     }
     if (!decision) {

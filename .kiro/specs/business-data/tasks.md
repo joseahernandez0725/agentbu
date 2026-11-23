@@ -233,19 +233,29 @@ If Question 1 had been answered with a new token label it would have added about
     - **Property B1: Personal never leaves the device**, **B2** with planted items through the model fake, the payload and the keys, **B3** through `buildOutbound`, **B4** through `buildOutbound` and a move. Oracles
       written from the column rule, not from the implementation.
     - _Requirements: 4.1 to 4.5, 5.2, 8.1, 8.2, 9.6, 11.2_
+  - [x] 4.8 The asymmetric safety rule (22 Nov, from the first checkpoint run): only a rule puts a row in "Goes to the cloud" without the owner
+    - **Finding.** With real bank text the model called SAFEWAY, TARGET and COSTCO `business` under both lines, MYSTERY MERCHANT and AUTO PARTS DEPOT `business` under the home repair line, and HOME DEPOT and FERGUSON `business` under the dental line.
+    - `router.ts`: a model `business`, and a `business` from an "other" basic rule (invoice, card payout), becomes `{label: "unsure", suggested: true}`; only the owner's rule and the Universal_Rules give `business` on their own. `columns.ts`: `columnOf` keeps a suggested row, or a row from the
+      model, in Stays whatever its label says; `counts` gives `toConfirm` (merchants); `unsureMerchants` lists suggested merchants first; `move` and `decideMerchant` drop the suggestion. `page/transactions.ts`: the review list is "To confirm" / "Por confirmar", suggested merchants first with Business pre-selected
+      (`aria-pressed`) and the reason "Suggested by the model on this device"; a row shows "To confirm"; the counts line says how many merchants are to confirm; English and Spanish strings.
+    - **Required property B12** (tag `// Feature: business-data, Property B12`, 200 runs, shown to fail when the router sends a model `business`): whatever the model returns, no row reaches `buildOutbound` unless a Universal_Rule or an owner rule says `business` (or an owner percentage).
+    - Tests: router (suggestion, confirmation, stats), columns (`columnOf` by source and suggestion), screen (order, pre-selection, one-click confirm, counts line, Spanish).
+    - _Requirements: 6.3, 8.1, 8.4, 9.1, 9.4_
 
 - [ ] 5. CHECKPOINT: the two-column screen works with the real model in the owner's Chrome (~1h; owner 30 to 45 min) — **contest core**
   - [ ] 5.1 Run everything automated
-    - `npm test` and `npm run typecheck` in the module (the existing H1 to H8 still pass; B1 to B4, B6 to B8 (and B11 once 6A exists) pass at 100 or more runs); the base suite and the app suite, one after the other.
+    - `npm test` and `npm run typecheck` in the module (the existing H1 to H8 still pass; B1 to B4, B6 to B8 and B12 (and B11 once 6A exists) pass at 100 or more runs); the base suite and the app suite, one after the other.
   - [ ] 5.2 Hand over
     - Write the section "Try the transactions screen" in `apps/contentbu/private-capture/README.md`: `npm run dev` (5191 is the owner's; the owner picks the port they run), open `/page/`, choose "Use the example business", click the
       check, download the model if offered, watch the Network panel.
     - **Stop. Do not start task 6.** Tell the owner what to try in their own Chrome with the real model:
       1. Run the transactions section of `check/` (task 3.1) and paste the results: the object schema works or not, the latency of 20 calls, and whether any request carried the text.
-      2. Load the example business: the columns appear; personal rows (groceries, streaming, a person-to-person payment) are in "Stays on this device"; business rows are in "Goes to the cloud"; a row with a planted
-         invented card number shows "1 number removed" and the number is nowhere on screen.
-      2b. Write the business line ("What does your business do and buy?") and check again: the same hardware store is business for a home repair line and not for a dental line; with the line empty the model is unsure more often; a rent, utility or
-         insurance row is `business` with no model call; an ACH row shows its company, not the format words, and different companies are different merchants.
+      2. Load the example business: the columns appear; personal rows (groceries, streaming, a person-to-person payment) are in "Stays on this device"; only rows decided by a **rule** (rent, utilities, insurance, bank fee, payroll, tax agency, or your own
+         rule) are in "Goes to the cloud"; a row with a planted invented card number shows "1 number removed" and the number is nowhere on screen.
+      2b. **To confirm (asymmetric safety rule).** Every merchant the model or an "other" rule calls `business` is in the "To confirm" list, first, with Business pre-selected and "Suggested by the model on this device", and its rows are in "Stays on this device"
+         with the label "To confirm". Nothing of it is in "Goes to the cloud" until you click Business. The counts line reads like "8 stay on this device. 1 go to the cloud. 9 merchants to confirm." One click on Business confirms it, saves your rule, and moves its rows.
+      2c. Write the business line ("What does your business do and buy?") and check again: with the home repair line the trade stores are suggested as business, with the dental line they are not and the dental supplier is; with the line empty the model is unsure more
+         often; a rent, utility or insurance row is `business` with no model call; an ACH row shows its company, not the format words, and different companies are different merchants.
       3. Move one merchant to the other column, reload, load the example again: the rule is applied with no model call (the merchant's label source says "your rule").
       4. The Network panel shows no request while it classifies.
       5. With the model unavailable (another browser, or `LanguageModel` removed), the basic helper asks per merchant and the page says "Checked by simple rules on this computer". Also, with a model that fails

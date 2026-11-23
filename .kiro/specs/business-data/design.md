@@ -171,7 +171,7 @@ apps/contentbu/private-capture/
 │   ├── set.csv, set.labels.json, set.planted.json   # invented, hand-labelled
 │   ├── run.ts                  # shared runner
 │   └── cli.ts                  # `npm run eval` with the fake model
-└── tests/                      # one file per module above + properties B1..B11 + tests/fakes additions
+└── tests/                      # one file per module above + properties B1..B12 + tests/fakes additions
 ```
 
 The core in `src/transactions/` is framework-free, with the same ports as hybrid-capture: model, network, storage, clock. `page/transactions.ts` is
@@ -325,9 +325,9 @@ the variant with no `business` answer that is not acceptable on the 14 cases, th
 1. **Merchant rule.** A Merchant_Rule gives the label at once (Label_Source `merchant-rule`, no model call).
 2. **Code decides; the model never sees the row.** Otherwise (a) a person-to-person row (the generic text of the Third_Party_Rule) is `unsure` (Label_Source `basic-rules`; in run 1 the model said `business` for both), and (b) if a Universal_Rule matches the cleaned description (rent to a landlord or property manager, utilities, insurance, bank fees, payroll services, tax agencies), the label is `business` (Label_Source `basic-rules`). No model call, in every Device_State.
 3. **Model.** Otherwise, if the Device_State is `available` and the owner started the model, one call (30 s timeout; the first call may be slow) with the Business_Line and the cleaned description of the first row of that key; a valid answer is applied
-   to every row of the key (Label_Source `device-model`) (the verdict as the model gave it; there is no confidence). A time-out, an error or an answer that does not parse is a **failure**, and a failure **decides nothing**: go to step 4.
+   to every row of the key (Label_Source `device-model`) (the verdict as the model gave it; there is no confidence). **Asymmetric safety rule (22 Nov, after the checkpoint):** a model `business` is stored as `{label: "unsure", suggested: true}`, never as `business`; only steps 1 and 2 can give `business` on their own. The real model called a supermarket, a warehouse club and an unknown merchant `business` under both lines, so its `business` is a suggestion for the owner. A time-out, an error or an answer that does not parse is a **failure**, and a failure **decides nothing**: go to step 4.
 4. **Other basic rules.** Otherwise (no model, or the model failed, or Cancel was pressed), the other Basic_Rules look at the cleaned description and the direction; if one matches, its label is the answer
-   (Label_Source `basic-rules`).
+   (Label_Source `basic-rules`), except that a `business` from these rules (invoice, card payout) is a suggestion too (`unsure` + `suggested`).
 5. **`unsure`.** If none of the four decides, the label is `unsure` (Stays_Column). Nothing in the router turns a failure into `business`: a `business` after a failure exists only
    because a basic rule matched the description itself.
 
@@ -536,13 +536,13 @@ JSON into rows for the table: month, income, expenses, net, and, with 12 months 
 ## UI
 
 One column on a phone, two panels on desktop, in the existing page's ghost theme. Screens: **Intake** (choose file or example, mapping confirmation with the first five rows), **Checking** (merchants done of total,
-Cancel), **Columns** (counts, the two columns, the unsure-by-merchant helper in basic mode, the percentage dialog, the "What does your business do and buy?" field before the first check, and the "Summarize my business column" button with its consent panel and the sentences under the column), **Send** (preview total, button, result with new, updated and already-there counts), **Receipt** and **Rules**
+Cancel), **Columns** (counts, the two columns, the "To confirm" list (suggested merchants first with Business pre-selected, then the unsure merchants, three buttons each), the percentage dialog, the "What does your business do and buy?" field before the first check, and the "Summarize my business column" button with its consent panel and the sentences under the column), **Send** (preview total, button, result with new, updated and already-there counts), **Receipt** and **Rules**
 (disclosures), **Money facts** (a table, "Show my numbers"). Every state has an empty, loading and error variant. Strings come from the page's two tables (`strings.tx.en.ts`, `strings.tx.es.ts`) typed by one interface so a
 missing key fails the build; a test checks no empty value and no value equal to English except an allow list (names, "OK").
 
 ## Correctness properties
 
-Numbered B1 to B11. Each runs at least 100 fast-check (vitest) or Hypothesis (pytest) iterations, with fakes (`FakeTransactionModel`, `SpyNetwork`, `MemoryStorage`, `ConsoleSpy`). The tag in each file is
+Numbered B1 to B12 (B12 is the asymmetric safety rule). Each runs at least 100 fast-check (vitest) or Hypothesis (pytest) iterations, with fakes (`FakeTransactionModel`, `SpyNetwork`, `MemoryStorage`, `ConsoleSpy`). The tag in each file is
 `// Feature: business-data, Property Bn`.
 
 **B1: Personal never leaves the device.** For any transactions, any model answer (valid, invalid, hanging, throwing), any Merchant_Rules and any owner action sequence: every `OutboundRow` and every
@@ -572,7 +572,9 @@ model or to the base to label. (Extends H2.)
 money facts and any public text containing a private money value with no verified claim carrying it, `number_coverage` refuses the text, and with `money_private_values(facts)` in the context `NoPrivateFactsCheck` refuses it too; no code turns a
 `MoneyFact` into a claim.
 
-**B11: The cloud summary sees only the business column, and nothing private.** For any rows, labels, rules, percentages, planted Code_Layer_Items, person-to-person names and Business_Lines: `buildSummaryPayload` and `summaryText` hold exactly the Cloud_Column rows (by the same oracle as B1),
+**B12: Only a rule puts a row in the cloud without the owner.** For any rows (universal, trade, personal, mixed-looking, unknown and person-to-person descriptions), any owner rules (`business`, `personal`, `mixed` with a percentage), any model answer (every verdict, any text, a throw), any Device_State and any Business_Line: no row is in the payload (`buildOutbound`) unless an owner rule says `business` (or `mixed` with a percentage), or no owner rule exists and the row is not person-to-person and a Universal_Rule matches its cleaned description. A suggested row is always in the Stays_Column. *Oracle:* written from that sentence with `matchUniversal`, not from `columnOf`. Shown to fail when the router sends a model `business`.
+
+**B11: The cloud summary sees only the business column, and nothing private.** For any rows, labels, rules, percentages, planted Code_Layer_Items, person-to-person names and Business_Lines: `buildSummaryPayload` and `summaryText` hold exactly the Cloud_Column rows (by the same oracle as B1 and B12),
 as date, cleaned description, signed share in integer cents and category, at most 400, the most recent; no Stays row, no raw text, no Code_Layer_Item, no person-to-person name or memo, no label, Reason, confidence, Merchant_Key, Row_Key, percentage, rule, Business_Line or token. The
 fake cloud sees no call without consent, without the region parameter and without an App Check token; at most one call per click; no call carries anything but `summaryText`; a number in the answer that is not in the text is not shown.
 
@@ -619,6 +621,7 @@ tables, guards (imports, secrets, factories), base route auth (401/403), migrati
 13. **Evaluation runner is shared** between the fake run (Node) and the real run (Chrome page).
 14. **The Router lives in the private-capture module**, which must work copied alone; the base only stores and computes. (Owner, 22 Nov.)
 15. **One Decision_Order**: merchant rule, universal rules, model (the tuned enum), other basic rules, `unsure`. A model failure decides nothing.
+21. **Asymmetric safety rule** (22 Nov, after the checkpoint): only a rule (a Universal_Rule or the owner's own) can put a row in "Goes to the cloud" without the owner. A `business` from the model, or from an "other" basic rule, is `unsure` + `suggested`, shown first in the review list "To confirm" with Business pre-selected; one click confirms it and saves the owner's rule. `columnOf` also keeps any row from the device model in Stays. Property B12 tests it.
 16. **A trailing city is dropped only behind a comma or a store number**, with a fixed state list; otherwise the key keeps every word.
 
 ## Build order

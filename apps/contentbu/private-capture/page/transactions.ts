@@ -375,7 +375,7 @@ export function mountTransactions(root: HTMLElement, deps: TransactionsDeps) {
       el("div", { class: "tx-row-top" }, el("span", { class: "tx-date" }, row.date), " ", el("span", { class: "tx-amount" }, formatMoney(row.cents))),
       el("div", { class: "tx-desc" }, row.cleaned),
       el("div", { class: "tx-meta" },
-        el("strong", {}, s.labels[row.label]), " · ", s.sources[row.source], " · ", reasonText(row.reason),
+        el("strong", {}, row.suggested ? s.toConfirmLabel : s.labels[row.label]), " · ", s.sources[row.source], " · ", reasonText(row.reason),
         row.removed.total > 0 ? ` · ${s.removedCount(row.removed.total)}` : ""),
     );
     if (row.label === "mixed" && row.percent === undefined) li.append(el("div", { class: "tx-note" }, s.mixedStays));
@@ -407,7 +407,7 @@ export function mountTransactions(root: HTMLElement, deps: TransactionsDeps) {
     root.append(
       el("h2", {}, s.columnsTitle),
       el("p", { class: "tx-mode", id: "tx-mode" }, `${modeLine()}. `, el("strong", {}, s.answeredOnDevice)),
-      el("p", { class: "tx-counts", id: "tx-counts" }, s.countsLine(c.stays, c.cloud)),
+      el("p", { class: "tx-counts", id: "tx-counts" }, s.countsLine(c.stays, c.cloud, c.toConfirm)),
       el("p", { class: "tx-note" }, s.labelsLine(c.byLabel.business, c.byLabel.personal, c.byLabel.mixed, c.byLabel.unsure)),
     );
     if (stats && stats.modelFailures > 0) root.append(el("p", { class: "tx-note" }, s.modeFailed(stats.modelFailures)));
@@ -415,14 +415,20 @@ export function mountTransactions(root: HTMLElement, deps: TransactionsDeps) {
 
     // The helper: unsure merchants, largest first, three buttons each.
     const unsure = unsureMerchants(rows);
+    const unsureReason = new Map<string, ReasonId>();
+    for (const r of rows) if (r.suggested && !unsureReason.has(r.merchantKey)) unsureReason.set(r.merchantKey, r.reason);
     if (unsure.length > 0) {
       const list = el("ul", { class: "tx-helper-list" });
       for (const m of unsure.slice(0, 50)) {
         const name = merchantName(m.merchantKey);
-        const li = el("li", {}, el("strong", {}, m.sample), " ", el("span", { class: "tx-note" }, `(${directionText(m.merchantKey)}, ${s.helperRows(m.count)})`));
+        const li = el("li", { class: m.suggested ? "tx-suggested" : "" }, el("strong", {}, m.sample), " ", el("span", { class: "tx-note" }, `(${directionText(m.merchantKey)}, ${s.helperRows(m.count)})`));
+        if (m.suggested) li.append(el("div", { class: "tx-note tx-suggestion" }, reasonText(unsureReason.get(m.merchantKey) ?? "model")));
         const buttons = el("div", { class: "tx-actions" });
         for (const label of ["business", "personal", "mixed"] as const) {
-          const b = el("button", { type: "button", class: "secondary tx-decide", id: `tx-decide-${label}-${m.merchantKey}` }, s.labels[label]);
+          // The suggestion is shown as already selected: one click on "Business" confirms it and saves the owner's rule.
+          const preselected = m.suggested && label === "business";
+          const b = el("button", { type: "button", class: preselected ? "tx-decide tx-preselected" : "secondary tx-decide", id: `tx-decide-${label}-${m.merchantKey}` }, s.labels[label]);
+          if (m.suggested) b.setAttribute("aria-pressed", String(preselected));
           b.setAttribute("aria-label", s.helperChoose(s.labels[label], name));
           b.addEventListener("click", () => {
             const r = decideMerchant(rows!, m.merchantKey, label, rules, today());

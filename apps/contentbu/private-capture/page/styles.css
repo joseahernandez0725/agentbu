@@ -88,6 +88,9 @@ input[type="file"] { padding: 0.5rem; }
 .tx-helper, .tx-rules { margin: 1.25rem 0; }
 .tx-helper-list { list-style: none; padding: 0; display: grid; gap: 0.6rem; }
 .tx-helper-list li { background: var(--surface); border-radius: 0.5rem; padding: 0.6rem 0.75rem; }
+.tx-helper-list li.tx-suggested { border-left: 4px solid var(--amber); }
+.tx-suggestion { margin: 0.25rem 0; }
+.tx-decide.tx-preselected { font-weight: 700; outline: 2px solid var(--green); }
 @media (min-width: 900px) {
   .app:has(.tx-columns) { max-width: 72rem; }
   .tx-tabs { display: none; }

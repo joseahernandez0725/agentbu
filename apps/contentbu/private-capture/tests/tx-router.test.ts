@@ -5,7 +5,8 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { TX_CASES, TUNED_CASES } from "../check/transactions";
 import { matchOther, matchUniversal, OTHER_RULES, UNIVERSAL_RULES } from "../src/transactions/basicRules";
-import { applyDecisions, columnOf, counts } from "../src/transactions/columns";
+import { applyDecisions, columnOf, counts, decideMerchant, unsureMerchants } from "../src/transactions/columns";
+import { buildOutbound } from "../src/transactions/payload";
 import { clean } from "../src/transactions/codeLayer";
 import { classifyRows, groupByMerchant, makeCancel, MODEL_TIMEOUT_MS, type RouterDeps } from "../src/transactions/router";
 import { prepareRows } from "../src/transactions/rows";
@@ -166,11 +167,33 @@ describe("the Decision_Order", () => {
       expect(r.stats).toMatchObject({ modelCalls: 1, modelFailures: 1 });
     }
   });
-  it("a failing model followed by a rule: business only because a rule matched, personal and mixed too", async () => {
+  it("a failing model followed by a rule: an other-rule business is only a suggestion; personal and mixed decide as before", async () => {
     const model = new FakeTransactionModel("available", { kind: "throw" });
-    expect(await label("WHOLESALE SUPPLY INVOICE 2002", deps(model))).toEqual({ label: "business", source: "basic-rules", reason: "rule:invoice" });
+    expect(await label("WHOLESALE SUPPLY INVOICE 2002", deps(model))).toEqual({ label: "unsure", source: "basic-rules", reason: "rule:invoice", suggested: true });
     expect(await label("NETFLIX.COM", deps(model))).toMatchObject({ label: "personal", source: "basic-rules" });
     expect(await label("VERIZON WIRELESS PAYMENT", deps(model))).toMatchObject({ label: "mixed", source: "basic-rules" });
+  });
+  it("a model `business` never sends by itself: it is unsure and suggested, it stays on the device and counts as to confirm", async () => {
+    const model = new FakeTransactionModel("available", { kind: "answer", text: "business" });
+    const rows = rowsOf([["SAFEWAY #1042 SAN JOSE CA", -8640], ["SAFEWAY #1042 SAN JOSE CA", -1000], ["MYSTERY MERCHANT", -700]]);
+    const r = await classifyRows(rows, deps(model, { businessLine: null }));
+    expect(r.stats.toConfirm).toBe(2);
+    const labeled = applyDecisions(rows, r.decisions);
+    expect(labeled.every((x) => x.label === "unsure" && x.suggested === true && columnOf(x) === "stays")).toBe(true);
+    expect(buildOutbound(labeled)).toEqual([]);
+    expect(counts(labeled)).toMatchObject({ stays: 3, cloud: 0, toConfirm: 2 });
+  });
+  it("the owner's confirmation turns the suggestion into the owner's rule, and only then the rows go", async () => {
+    const model = new FakeTransactionModel("available", { kind: "answer", text: "business" });
+    const rows = rowsOf([["LUMBER YARD OF SAN JOSE", -64000], ["LUMBER YARD OF SAN JOSE", -2000]]);
+    const r = await classifyRows(rows, deps(model));
+    const labeled = applyDecisions(rows, r.decisions);
+    expect(unsureMerchants(labeled)).toEqual([expect.objectContaining({ merchantKey: rows[0].merchantKey, count: 2, suggested: true })]);
+    const done = decideMerchant(labeled, rows[0].merchantKey, "business", {}, "2026-11-22");
+    expect(done.rows.every((x) => x.label === "business" && x.source === "owner" && x.suggested === undefined && columnOf(x) === "cloud")).toBe(true);
+    expect(done.rules).toEqual({ [rows[0].merchantKey]: { label: "business", at: "2026-11-22" } });
+    expect(buildOutbound(done.rows)).toHaveLength(2);
+    expect(counts(done.rows).toConfirm).toBe(0);
   });
   it("a hanging model is a failure after 30 seconds, then the rules decide", async () => {
     const clock = new ManualClock();
@@ -192,7 +215,7 @@ describe("the Decision_Order", () => {
   it("the time-out is 30 seconds", () => expect(MODEL_TIMEOUT_MS).toBe(30_000));
   it("a low-confidence idea does not exist: the answer is the verdict as given, quoted or not", async () => {
     const model = new FakeTransactionModel("available", { kind: "answer", text: '"business"' });
-    expect(await label("THE HOME DEPOT #0623", deps(model))).toMatchObject({ label: "business", source: "device-model" });
+    expect(await label("THE HOME DEPOT #0623", deps(model))).toEqual({ label: "unsure", source: "device-model", reason: "model", suggested: true });
   });
   it("Cancel keeps what is done and decides the rest without the model", async () => {
     const cancel = makeCancel();
@@ -250,7 +273,7 @@ describe("Property B3 (pure part): unsure and mixed without a percentage never r
   });
   it("a failed merchant's label comes from the other rules or is unsure, never from the failure (the Decision_Order as a table)", async () => {
     const table: [string, Label][] = [
-      ["MYSTERY MERCHANT", "unsure"], ["THE HOME DEPOT #0623", "unsure"], ["NETFLIX.COM", "personal"], ["VERIZON WIRELESS PAYMENT", "mixed"], ["WHOLESALE SUPPLY INVOICE 2002", "business"], ["Zelle from Pat", "unsure"],
+      ["MYSTERY MERCHANT", "unsure"], ["THE HOME DEPOT #0623", "unsure"], ["NETFLIX.COM", "personal"], ["VERIZON WIRELESS PAYMENT", "mixed"], ["WHOLESALE SUPPLY INVOICE 2002", "unsure"], ["Zelle from Pat", "unsure"],
     ];
     for (const [d, expected] of table) {
       const model = new FakeTransactionModel("available", { kind: "throw" });
@@ -283,5 +306,51 @@ describe("Property B7 (pure part): only the device classifies", () => {
     await classifyRows(rowsOf([[raw, -100]]), deps(model));
     expect(model.turns[0]).not.toMatch(/4000 1234|jane\.doe|555-0142/);
     expect(model.turns[0]).toContain(cl(raw) as Cleaned);
+  });
+});
+
+// Feature: business-data, Property B12
+describe("Property B12: only a rule puts a row in the cloud without the owner", () => {
+  const description = fc.constantFrom(
+    "SAFEWAY #1042 SAN JOSE CA", "TARGET #2210", "COSTCO WHOLESALE #0482", "MYSTERY MERCHANT", "AUTO PARTS DEPOT #55", "THE HOME DEPOT #0623", "FERGUSON PLUMBING SUPPLY #118",
+    "NETFLIX.COM", "VERIZON WIRELESS PAYMENT", "WHOLESALE SUPPLY INVOICE 2002", "SQUARE INC PAYOUT", "Zelle payment from Pat Lee", "MONTHLY RENT STUDIO LEASE PAYMENT", "PG&E ELECTRIC BILL",
+    "GENERAL LIABILITY INSURANCE PREMIUM", "MONTHLY SERVICE FEE", "ADP PAYROLL FEES", "IRS USATAXPYMT",
+  );
+  const script = fc.oneof(
+    fc.constantFrom(...VERDICTS).map((t): TxScript => ({ kind: "answer", text: t })),
+    fc.constant<TxScript>({ kind: "answer", text: "business" }),
+    fc.string({ maxLength: 20 }).map((t): TxScript => ({ kind: "answer", text: t })),
+    fc.constant<TxScript>({ kind: "throw" }),
+  );
+  const ruleArb = fc.option(
+    fc.oneof(
+      fc.constantFrom("business", "personal").map((l) => ({ label: l as "business" | "personal", at: "t" }) as MerchantRule),
+      fc.integer({ min: 1, max: 99 }).map((p) => ({ label: "mixed", percent: p, at: "t" }) as MerchantRule),
+    ),
+    { nil: undefined },
+  );
+  it("whatever the device model returns for any merchant, no row reaches the payload unless a universal rule or an owner rule says business (or an owner percentage)", async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(fc.tuple(description, fc.integer({ min: -99999, max: 99999 }).filter((n) => n !== 0), ruleArb), { minLength: 1, maxLength: 10 }),
+        script, fc.constantFrom("available", "downloadable", "downloading", "unavailable" as const), fc.option(fc.constant("I repair homes."), { nil: null }),
+        async (items, s, st, line) => {
+          const rows = rowsOf(items.map(([d, c]) => [d, c] as [string, number]));
+          const rules: Record<string, MerchantRule> = {};
+          items.forEach(([, , rule], i) => { if (rule && !rules[rows[i].merchantKey]) rules[rows[i].merchantKey] = rule; });
+          const r = await classifyRows(rows, deps(new FakeTransactionModel(st as never, s), { rules, businessLine: line }));
+          const labeled = applyDecisions(rows, r.decisions);
+          const sent = new Set(buildOutbound(labeled).map((o) => o.rowKey));
+          for (const row of labeled) {
+            const rule = rules[row.merchantKey];
+            const allowed = rule
+              ? rule.label === "business" || (rule.label === "mixed" && rule.percent !== undefined)
+              : !row.thirdParty && matchUniversal(row.cleaned, row.direction) !== null;
+            if (!allowed) expect(sent.has(row.rowKey), `${row.cleaned} ${JSON.stringify(s)}`).toBe(false);
+            if (row.suggested) expect(columnOf(row)).toBe("stays");
+          }
+        }),
+      { numRuns: 200 },
+    );
   });
 });

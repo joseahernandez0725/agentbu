@@ -70,7 +70,9 @@ export interface TxStrings {
   cloudHeading: string;
   staysTab: (n: number) => string;
   cloudTab: (n: number) => string;
-  countsLine: (stays: number, cloud: number) => string;
+  countsLine: (stays: number, cloud: number, toConfirm: number) => string;
+  /** The label of a row whose `business` is only a suggestion. */
+  toConfirmLabel: string;
   labelsLine: (business: number, personal: number, mixed: number, unsure: number) => string;
   everythingStays: string;
   emptyColumn: string;
@@ -177,7 +179,8 @@ export const en: TxStrings = {
   cloudHeading: "Goes to the cloud",
   staysTab: (n) => `Stays (${n})`,
   cloudTab: (n) => `Goes (${n})`,
-  countsLine: (stays, cloud) => `${stays} stay on this device. ${cloud} would go to the cloud.`,
+  countsLine: (stays, cloud, toConfirm) => `${stays} stay on this device. ${cloud} go to the cloud. ${toConfirm} ${toConfirm === 1 ? "merchant" : "merchants"} to confirm.`,
+  toConfirmLabel: "To confirm",
   labelsLine: (b, p, m, u) => `Business ${b}, personal ${p}, mixed ${m}, not sure ${u}.`,
   everythingStays: "Everything stays on this device.",
   emptyColumn: "Nothing here.",
@@ -203,8 +206,8 @@ export const en: TxStrings = {
   needsPercent: "This is a mixed bill. Setting a business percentage is not ready yet, so it stays on this device.",
   mixedStays: "Mixed: it stays here until you set a percentage.",
   showMore: "Show more rows",
-  helperTitle: "Merchants we are not sure about",
-  helperHelp: "Choose once for a merchant. It applies to all its rows and to your next files.",
+  helperTitle: "To confirm",
+  helperHelp: "Nothing goes to the cloud until you confirm it. Merchants the model or a rule suggests as business come first, with Business selected: one click confirms. Choose once for a merchant. It applies to all its rows and to your next files.",
   helperChoose: (label, m) => `${label}: ${m}`,
   helperRows: (n) => `${n} ${n === 1 ? "row" : "rows"}`,
   rulesTitle: "Your rules",

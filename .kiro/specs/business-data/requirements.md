@@ -85,7 +85,7 @@ requirements above already follow the answer.
 - **Decision_Order**: The one order in which a merchant gets its Label: (1) the owner's Merchant_Rule; (2) **code decides, and the
   model never sees the row**: a person-to-person row (the generic text of the Third_Party_Rule) is `unsure`, and a Universal_Rule match
   is `business`, in every Device_State; (3) the Device_Model, when the Device_State is `available` and the owner has started it: a
-  valid answer decides (the verdict as given; there is no confidence); (4) the other Basic_Rules; (5)
+  valid answer decides (the verdict as given; there is no confidence), except that a `business` is only a Suggestion; (4) the other Basic_Rules; (5)
   `unsure`, when none of the four decides.
   A model that fails (time-out, error, an answer that does not parse) **decides nothing**: the merchant goes on to step 4 exactly as if
   there were no model. A failure is never turned into `business` (or any other Label) by itself; a `business` after a failure exists
@@ -112,7 +112,13 @@ requirements above already follow the answer.
 - **Basic_Rules**: Pure code that labels only the obvious rows (strong personal or business signals) and returns `unsure`
   otherwise.
 - **Stays_Column** and **Cloud_Column**: The two columns of the screen. A row is in the Cloud_Column only if its label is
-  `business`, or `mixed` with a percentage set. Everything else, including `unsure`, is in the Stays_Column.
+  `business` and **a rule or the owner gave it** (a Universal_Rule, the owner's Merchant_Rule or the owner's move), or `mixed` with a
+  percentage set by the owner. Everything else, including `unsure` and a Suggestion, is in the Stays_Column.
+- **Suggestion** (asymmetric safety rule, decided 22 Nov after the checkpoint): a `business` that the Device_Model gave, or that an
+  "other" Basic_Rule gave (invoice, card payout). It never sends by itself. The merchant's label is `unsure`, marked as suggested; it is
+  listed first in the review list "To confirm" ("Por confirmar") with Business pre-selected and, for the model, the words "Suggested by the
+  model on this device". One click on Business confirms it and saves the owner's Merchant_Rule; until then its rows are in the Stays_Column.
+  `personal`, `mixed` and `unsure` from the model behave as before.
 - **Merchant_Rule**: A choice saved on the device for one Merchant_Key: a Label, and for `mixed` a percentage. Rules never
   leave the device.
 - **Business_Percentage**: A whole number from 1 to 99 set by the owner for a `mixed` merchant. The model never proposes one.
@@ -378,9 +384,17 @@ how.
 
 1. A row with the label `unsure` SHALL be in the Stays_Column and SHALL NOT be part of any send until the owner gives it another
    label (by a move, a merchant answer or a rule).
+1a. **Only a rule can put a row in the Cloud_Column without the owner**: a Universal_Rule or the owner's own Merchant_Rule. A `business`
+   from the Device_Model, or from an "other" Basic_Rule, SHALL be a Suggestion: the row stays in the Stays_Column, the merchant goes to
+   the review list "To confirm" / "Por confirmar", listed **first**, with Business pre-selected and the label "Suggested by the model on this
+   device" (for a rule, the rule's reason). One click on Business confirms it and saves the owner's Merchant_Rule (as a move does); the rows
+   go to the Cloud_Column only then. `personal`, `mixed` and `unsure` from the model keep their behaviour.
+1b. A check of the Cloud_Column rule SHALL NOT trust the label alone: a row whose Label_Source is the Device_Model, or that is marked
+   suggested, is in the Stays_Column whatever its label says.
 2. A `mixed` row with no Business_Percentage SHALL be in the Stays_Column and SHALL NOT be sent (Requirement 10.3).
 3. WHEN the owner leaves the page, every undecided row is dropped with the rest of the memory (Requirement 3.8).
-4. THE counts of rows per column and per label SHALL be shown, as numbers only.
+4. THE counts of rows per column and per label SHALL be shown, as numbers only, with the number of merchants to confirm, for example
+   "6 stay on this device. 8 go to the cloud. 9 merchants to confirm." (and in Spanish).
 
 ### Requirement 9: Two columns and corrections
 
@@ -575,7 +589,7 @@ can run.
 3. THE script SHALL run with the **Fake_Device_Model** in tests and CI (it proves the plumbing and the invariants and SHALL say "plumbing
    run, no accuracy claim" in its output), and with the **real on-device model** from a page in the module (`check/eval.html`, desktop Chrome)
    because the model only exists in a browser (Question 6). The two share one runner.
-4. THE Router's safety properties (B1 to B11 of the design) SHALL be property-based tests: **for any transaction and any model answer, no
+4. THE Router's safety properties (B1 to B12 of the design) SHALL be property-based tests: **for any transaction and any model answer, no
    outbound payload contains a personal row or a Code_Layer_Item.**
 5. THE evaluation SHALL NOT use owner rules or answers. Its figures are the model's and the code's alone.
 

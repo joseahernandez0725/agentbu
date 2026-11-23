@@ -16,6 +16,8 @@ export interface LabeledRow extends TxnRow {
   reason: ReasonId;
   /** The owner's business percentage for a mixed merchant (1 to 99). Set by the owner only. */
   percent?: number;
+  /** A `business` suggested by the model or by an "other" rule, not yet confirmed by the owner. The row stays on the device. */
+  suggested?: true;
   /** Always `other` in this version: the device variant gives no category. */
   category: Category;
 }
@@ -23,11 +25,13 @@ export interface LabeledRow extends TxnRow {
 export function applyDecisions(rows: readonly TxnRow[], decisions: ReadonlyMap<string, Decision>): LabeledRow[] {
   return rows.map((r) => {
     const d = decisions.get(r.merchantKey) ?? { label: "unsure" as Label, source: "basic-rules" as LabelSource, reason: "none" as ReasonId };
-    return { ...r, label: d.label, source: d.source, reason: d.reason, ...(d.percent !== undefined ? { percent: d.percent } : {}), category: "other" };
+    return { ...r, label: d.label, source: d.source, reason: d.reason, ...(d.percent !== undefined ? { percent: d.percent } : {}), ...(d.suggested ? { suggested: true as const } : {}), category: "other" };
   });
 }
 
-export function columnOf(row: Pick<LabeledRow, "label" | "percent">): Column {
+export function columnOf(row: Pick<LabeledRow, "label" | "percent"> & Partial<Pick<LabeledRow, "source" | "suggested">>): Column {
+  // Defence in depth: a verdict of the device model never sends by itself, whatever its label says.
+  if (row.suggested || row.source === "device-model") return row.label === "mixed" && row.percent !== undefined ? "cloud" : "stays";
   if (row.label === "business") return "cloud";
   if (row.label === "mixed" && row.percent !== undefined) return "cloud";
   return "stays";
@@ -43,14 +47,19 @@ export function businessAmount(row: Pick<LabeledRow, "label" | "percent" | "cent
 export interface Counts {
   stays: number;
   cloud: number;
+  /** Merchants (not rows) with a suggested `business` that the owner has not confirmed. */
+  toConfirm: number;
   byLabel: Record<Label, number>;
 }
 export function counts(rows: readonly LabeledRow[]): Counts {
-  const c: Counts = { stays: 0, cloud: 0, byLabel: { personal: 0, business: 0, mixed: 0, unsure: 0 } };
+  const c: Counts = { stays: 0, cloud: 0, toConfirm: 0, byLabel: { personal: 0, business: 0, mixed: 0, unsure: 0 } };
+  const suggested = new Set<string>();
   for (const r of rows) {
     c[columnOf(r)] += 1;
     c.byLabel[r.label] += 1;
+    if (r.suggested) suggested.add(r.merchantKey);
   }
+  c.toConfirm = suggested.size;
   return c;
 }
 
@@ -78,7 +87,7 @@ export function move(
   const next = rows.map((r) => {
     if (!hit(r)) return r;
     moved += 1;
-    const { percent: _dropped, ...rest } = r;
+    const { percent: _dropped, suggested: _suggested, ...rest } = r;
     return { ...rest, label, source: "owner" as LabelSource, reason: "owner-move" as ReasonId };
   });
   const nextRules = scope === "merchant" ? { ...rules, [target.merchantKey]: { label, at: now } } : { ...rules };
@@ -95,20 +104,20 @@ export function decideMerchant(
 ): { rows: LabeledRow[]; rules: Record<string, MerchantRule> } {
   const next = rows.map((r) => {
     if (r.merchantKey !== merchantKey) return r;
-    const { percent: _dropped, ...rest } = r;
+    const { percent: _dropped, suggested: _suggested, ...rest } = r;
     return { ...rest, label, source: "owner" as LabelSource, reason: "owner-rule" as ReasonId };
   });
   return { rows: next, rules: { ...rules, [merchantKey]: { label, at: now } } };
 }
 
-/** The unsure merchants, largest count first, for the helper. */
-export function unsureMerchants(rows: readonly LabeledRow[]): { merchantKey: string; count: number; sample: string }[] {
-  const groups = new Map<string, { merchantKey: string; count: number; sample: string }>();
+/** The merchants to confirm, for the review list: the ones with a suggested `business` first, then the unsure ones, largest count first. */
+export function unsureMerchants(rows: readonly LabeledRow[]): { merchantKey: string; count: number; sample: string; suggested: boolean }[] {
+  const groups = new Map<string, { merchantKey: string; count: number; sample: string; suggested: boolean }>();
   for (const r of rows) {
     if (r.label !== "unsure") continue;
     const g = groups.get(r.merchantKey);
-    if (g) g.count += 1;
-    else groups.set(r.merchantKey, { merchantKey: r.merchantKey, count: 1, sample: r.cleaned });
+    if (g) { g.count += 1; g.suggested = g.suggested || r.suggested === true; }
+    else groups.set(r.merchantKey, { merchantKey: r.merchantKey, count: 1, sample: r.cleaned, suggested: r.suggested === true });
   }
-  return [...groups.values()].sort((a, b) => b.count - a.count || (a.merchantKey < b.merchantKey ? -1 : 1));
+  return [...groups.values()].sort((a, b) => Number(b.suggested) - Number(a.suggested) || b.count - a.count || (a.merchantKey < b.merchantKey ? -1 : 1));
 }

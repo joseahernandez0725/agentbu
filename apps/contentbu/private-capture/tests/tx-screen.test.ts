@@ -92,7 +92,7 @@ describe("the business line and the model state (before the check)", () => {
 });
 
 describe("the check with the model", () => {
-  it("saves the line on the device only, shows the columns, the mode line and the counts, and the business rows are in the cloud column", async () => {
+  it("saves the line on the device only, shows the columns, the mode line and the counts; only the rule's business row is in the cloud column", async () => {
     const model = new FakeTransactionModel("available", script);
     const app = await open(model);
     (root.querySelector("#tx-line") as HTMLInputElement).value = "I repair homes. Card 4000 1234 5678 9010";
@@ -101,11 +101,44 @@ describe("the check with the model", () => {
     expect(model.turns[0]).toContain("I repair homes. Card [removed]");
     expect(root.querySelector("#tx-mode")!.textContent).toContain(en.modeModel);
     expect(root.querySelector("#tx-mode")!.textContent).toContain(en.answeredOnDevice);
-    expect(root.querySelector("#tx-counts")!.textContent).toBe(en.countsLine(6, 3));
+    expect(root.querySelector("#tx-counts")!.textContent).toBe(en.countsLine(8, 1, 1));
+    expect(root.querySelector("#tx-counts")!.textContent).toBe("8 stay on this device. 1 go to the cloud. 1 merchant to confirm.");
+    // The model said `business` for the hardware store: it is only a suggestion, so it is NOT in the cloud column.
     const cloud = root.querySelector("#tx-list-cloud")!;
-    expect(cloud.querySelectorAll("li")).toHaveLength(3);
-    expect(cloud.textContent).toContain("THE HOME DEPOT #0623 SAN JOSE CA");
-    expect(root.querySelector("#tx-list-stays")!.textContent).not.toContain("HOME DEPOT");
+    expect(cloud.querySelectorAll("li")).toHaveLength(1);
+    expect(cloud.textContent).toContain("GENERAL LIABILITY INSURANCE PREMIUM");
+    expect(cloud.textContent).not.toContain("HOME DEPOT");
+    expect(root.querySelector("#tx-list-stays")!.textContent).toContain("THE HOME DEPOT #0623 SAN JOSE CA");
+  });
+  it("a model `business` goes first in the \"To confirm\" list, with Business pre-selected and the model's suggestion named; its rows stay until one click confirms", async () => {
+    const app = await open(new FakeTransactionModel("available", script));
+    await check(app);
+    const helper = root.querySelector("#tx-helper")!;
+    expect(helper.querySelector("h3")!.textContent).toBe("To confirm");
+    const first = helper.querySelector("li")!;
+    expect(first.textContent).toContain("THE HOME DEPOT #0623 SAN JOSE CA");
+    expect(first.textContent).toContain("Suggested by the model on this device.");
+    const business = first.querySelector('[id^="tx-decide-business-"]') as HTMLElement;
+    expect(business.getAttribute("aria-pressed")).toBe("true");
+    expect(business.classList.contains("tx-preselected")).toBe(true);
+    expect(first.querySelector('[id^="tx-decide-personal-"]')!.getAttribute("aria-pressed")).toBe("false");
+    // Its rows are in "Stays on this device", marked "To confirm".
+    const row = [...root.querySelectorAll("#tx-list-stays li.tx-row")].find((x) => x.textContent!.includes("HOME DEPOT"))!;
+    expect(row.textContent).toContain(en.toConfirmLabel);
+    expect(store.get(RULES_KEY)).toBeNull();
+    // One click confirms: the owner's rule is saved and the rows go to the cloud column.
+    business.click();
+    expect(JSON.parse(store.get(RULES_KEY)!)["the home depot|out"]).toMatchObject({ label: "business" });
+    expect(root.querySelector("#tx-list-cloud")!.textContent).toContain("HOME DEPOT");
+    expect(root.querySelector("#tx-counts")!.textContent).toBe(en.countsLine(6, 3, 0));
+  });
+  it("suggested merchants are listed before the unsure ones, even when the unsure ones have more rows", async () => {
+    const csv = ["Date,Description,Amount", "2026-01-05,MYSTERY A,-1.00", "2026-01-06,MYSTERY A,-2.00", "2026-01-07,MYSTERY A,-3.00", "2026-01-08,THE HOME DEPOT #1,-4.00"].join("\n");
+    await check(await open(new FakeTransactionModel("available", script), { csv }));
+    const items = [...root.querySelectorAll("#tx-helper li")];
+    expect(items[0].textContent).toContain("HOME DEPOT");
+    expect(items[1].textContent).toContain("MYSTERY A");
+    expect(items[1].querySelector('[aria-pressed="true"]')).toBeNull();
   });
   it("one call per merchant, in the order of the Decision_Order: universal and person-to-person rows never reach the model", async () => {
     const model = new FakeTransactionModel("available", script);
@@ -117,10 +150,10 @@ describe("the check with the model", () => {
   });
   it("a row shows its date, amount, cleaned description, label, source and a reason made by code", async () => {
     await check(await open(new FakeTransactionModel("available", script)));
-    const li = [...root.querySelectorAll("#tx-list-cloud li")].find((x) => x.textContent!.includes("HOME DEPOT"))!;
+    const li = [...root.querySelectorAll("#tx-list-stays li")].find((x) => x.textContent!.includes("HOME DEPOT"))!;
     expect(li.textContent).toContain("2026-01-05");
     expect(li.textContent).toContain("-45.00");
-    expect(li.textContent).toContain(en.labels.business);
+    expect(li.textContent).toContain(en.toConfirmLabel);
     expect(li.textContent).toContain(en.sources["device-model"]);
     expect(li.textContent).toContain(en.reasons.model);
     const insurance = [...root.querySelectorAll("#tx-list-cloud li")].find((x) => x.textContent!.includes("INSURANCE"))!;
@@ -179,7 +212,7 @@ describe("without the model: simple rules and the owner decide", () => {
     expect(helper.querySelectorAll("li").length).toBeGreaterThan(0);
     expect(helper.querySelector("li")!.textContent).toContain("HOME DEPOT"); // two rows, so first
     for (const label of ["business", "personal", "mixed"]) expect(helper.querySelectorAll(`.tx-decide[id^="tx-decide-${label}-"]`).length).toBeGreaterThan(0);
-    expect(root.querySelector("#tx-counts")!.textContent).toBe(en.countsLine(8, 1));
+    expect(root.querySelector("#tx-counts")!.textContent).toBe(en.countsLine(8, 1, 0));
   });
   it("a merchant answer applies to all its rows, saves a rule, and the next file uses the rule", async () => {
     const app = await open(null);
@@ -201,13 +234,20 @@ describe("without the model: simple rules and the owner decide", () => {
 describe("corrections: moves, undo and the rules list", () => {
   it("moving a merchant to the other column moves all its rows, says how many, and saves a rule", async () => {
     await check(await open(new FakeTransactionModel("available", script)));
-    const move = [...root.querySelectorAll("#tx-list-cloud .tx-move")].find((b) => b.textContent!.includes("home depot"))! as HTMLButtonElement;
-    expect(move.textContent).toBe(en.moveToStays("the home depot #0623 san jose ca".split(" #")[0], 2));
+    const move = [...root.querySelectorAll("#tx-list-stays .tx-move")].find((b) => b.textContent!.includes("home depot"))! as HTMLButtonElement;
+    expect(move.textContent).toBe(en.moveToCloud("the home depot #0623 san jose ca".split(" #")[0], 2));
     move.click();
     expect(text()).toContain(en.movedN(2));
-    expect(root.querySelector("#tx-list-cloud")!.textContent).not.toContain("HOME DEPOT");
-    expect(root.querySelector("#tx-list-stays")!.textContent).toContain("HOME DEPOT");
-    expect(JSON.parse(store.get(RULES_KEY)!)["the home depot|out"].label).toBe("personal");
+    expect(root.querySelector("#tx-list-stays")!.textContent).not.toContain("HOME DEPOT");
+    expect(root.querySelector("#tx-list-cloud")!.textContent).toContain("HOME DEPOT");
+    expect(JSON.parse(store.get(RULES_KEY)!)["the home depot|out"].label).toBe("business");
+  });
+  it("moving a rule's merchant to the device saves a personal rule", async () => {
+    await check(await open(new FakeTransactionModel("available", script)));
+    const move = [...root.querySelectorAll("#tx-list-cloud .tx-move")].find((b) => b.textContent!.includes("insurance"))! as HTMLButtonElement;
+    move.click();
+    expect(root.querySelector("#tx-list-cloud")!.textContent).not.toContain("INSURANCE");
+    expect(Object.values(JSON.parse(store.get(RULES_KEY)!))).toEqual([expect.objectContaining({ label: "personal" })]);
   });
   it('"Only this row" moves one row and saves no rule', async () => {
     await check(await open(new FakeTransactionModel("available", script)));
@@ -242,7 +282,8 @@ describe("corrections: moves, undo and the rules list", () => {
     await check(app);
     (root.querySelector("#tx-list-cloud .tx-move") as HTMLButtonElement).click();
     expect(root.querySelectorAll("#tx-rules li")).toHaveLength(1);
-    expect(root.querySelector("#tx-rules li")!.textContent).toContain(en.ruleLine("the home depot", en.directionOut, en.labels.personal));
+    expect(root.querySelector("#tx-rules li")!.textContent).toContain(en.labels.personal);
+    expect(root.querySelector("#tx-rules li")!.textContent).toContain("insurance");
     (root.querySelector("#tx-rules .tx-delete-rule") as HTMLButtonElement).click();
     expect(root.querySelector("#tx-rules")!.textContent).toContain(en.rulesEmpty);
     (root.querySelector("#tx-list-cloud .tx-move") as HTMLButtonElement)?.click();
@@ -263,8 +304,8 @@ describe("corrections: moves, undo and the rules list", () => {
 describe("the layout: tabs and two lists", () => {
   it("has two tabs with the counts, two labelled lists, and the tab switches the visible column", async () => {
     await check(await open(new FakeTransactionModel("available", script)));
-    expect(root.querySelector("#tx-tab-stays")!.textContent).toBe(en.staysTab(6));
-    expect(root.querySelector("#tx-tab-cloud")!.textContent).toBe(en.cloudTab(3));
+    expect(root.querySelector("#tx-tab-stays")!.textContent).toBe(en.staysTab(8));
+    expect(root.querySelector("#tx-tab-cloud")!.textContent).toBe(en.cloudTab(1));
     expect(root.querySelector("#tx-list-stays")!.getAttribute("aria-labelledby")).toBe("tx-heading-stays");
     expect(root.querySelector("#tx-heading-cloud")!.textContent).toBe(en.cloudHeading);
     expect(root.querySelector("#tx-col-stays")!.classList.contains("tx-active")).toBe(true);
@@ -294,9 +335,12 @@ describe("both languages", () => {
     expect(root.querySelector("h1")!.textContent).toBe(es.title);
     expect(root.querySelector('label[for="tx-line"]')!.textContent).toBe(es.businessLineLabel);
     await check(app);
-    expect(root.querySelector("#tx-counts")!.textContent).toBe(es.countsLine(6, 3));
+    expect(root.querySelector("#tx-counts")!.textContent).toBe(es.countsLine(8, 1, 1));
+    expect(root.querySelector("#tx-counts")!.textContent).toBe("8 se quedan en este dispositivo. 1 van a la nube. 1 comercio por confirmar.");
+    expect(root.querySelector("#tx-helper h3")!.textContent).toBe("Por confirmar");
+    expect(root.querySelector("#tx-helper")!.textContent).toContain(es.reasons.model);
     expect(root.querySelector("#tx-mode")!.textContent).toContain(es.answeredOnDevice);
-    expect(root.querySelector("#tx-tab-stays")!.textContent).toBe(es.staysTab(6));
+    expect(root.querySelector("#tx-tab-stays")!.textContent).toBe(es.staysTab(8));
     expect(root.lang).toBe("es");
     click("#tx-lang-en");
     expect(root.querySelector("h1")!.textContent).toBe(en.title);
