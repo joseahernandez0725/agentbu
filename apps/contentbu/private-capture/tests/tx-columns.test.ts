@@ -6,7 +6,7 @@
 // Feature: business-data, Property B6 (rules stay on the device)
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { applyDecisions, businessAmount, columnOf, counts, decideMerchant, move, unsureMerchants, type LabeledRow } from "../src/transactions/columns";
+import { applyDecisions, businessAmount, columnOf, confirmSuggestions, counts, decideMerchant, move, unsureMerchants, type LabeledRow } from "../src/transactions/columns";
 import { DESCRIPTION_MAX, batches, buildOutbound, truncateDescription } from "../src/transactions/payload";
 import { prepareRows } from "../src/transactions/rows";
 import { clearRules, deleteRule, loadRules, RULES_KEY, saveRules, setRule } from "../src/transactions/rules";
@@ -101,6 +101,33 @@ describe("moves", () => {
     expect(r.rules["z|out"]).toEqual({ label: "mixed", at: now });
     expect(columnOf(r.rows.find((x) => x.merchantKey === "z|out")!)).toBe("stays");
     expect(unsureMerchants(r.rows).map((m) => m.merchantKey)).toEqual(["y|out", "x|out"]);
+  });
+});
+
+describe("confirmSuggestions", () => {
+  const now = "2026-02-02";
+  const suggested = (from: "device-model" | "basic-rules"): Decision => ({ label: "unsure", source: from, reason: from === "device-model" ? "model" : "rule:invoice", suggested: true });
+  it("saves an owner rule business for the merchants the model suggested, moves their rows, and leaves every other merchant and rule alone", () => {
+    const base = labeled([["A SHOP", -1], ["A SHOP", -2], ["B SHOP", -3], ["C SHOP", -4], ["D SHOP", -5]], (k) => (k.startsWith("a") || k.startsWith("b") ? suggested("device-model") : k.startsWith("c") ? suggested("basic-rules") : dec("personal")));
+    const out = confirmSuggestions(base, { "z|out": { label: "personal", at: "x" } }, now);
+    expect(out.merchants).toBe(2);
+    expect(out.rowsMoved).toBe(3);
+    expect(out.rules).toEqual({ "z|out": { label: "personal", at: "x" }, "a shop|out": { label: "business", at: now }, "b shop|out": { label: "business", at: now } });
+    expect(out.rows.filter((x) => x.label === "business").every((x) => x.source === "owner" && x.reason === "owner-rule" && x.suggested === undefined && columnOf(x) === "cloud")).toBe(true);
+    // The invoice suggestion (from a rule, not the model) is still to be confirmed one by one; the personal row is untouched.
+    expect(out.rows.find((x) => x.merchantKey === "c shop|out")).toMatchObject({ label: "unsure", suggested: true });
+    expect(out.rows.find((x) => x.merchantKey === "d shop|out")).toMatchObject({ label: "personal", source: "device-model" });
+    expect(counts(out.rows).toConfirm).toBe(1);
+  });
+  it("a row the owner moved alone keeps the owner's choice while the merchant's other rows are confirmed; nothing to confirm changes nothing", () => {
+    const base = labeled([["A SHOP", -1], ["A SHOP", -2]], () => suggested("device-model"));
+    const moved = move(base, { merchantKey: "a shop|out", rowKey: base[0].rowKey }, "stays", "row", {}, now);
+    if (!moved.ok) throw new Error("move failed");
+    const out = confirmSuggestions(moved.rows, moved.rules, now);
+    expect(out.rows.map((x) => [x.label, x.source])).toEqual([["personal", "owner"], ["business", "owner"]]);
+    expect(out.rowsMoved).toBe(1);
+    const again = confirmSuggestions(out.rows, out.rules, now);
+    expect(again).toMatchObject({ merchants: 0, rowsMoved: 0, rules: out.rules });
   });
 });
 

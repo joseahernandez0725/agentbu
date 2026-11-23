@@ -2,7 +2,8 @@
  * The router: gives every merchant a label, one merchant (Merchant_Key and direction) at a time, in ONE order, the Decision_Order:
  *
  *   1. the owner's Merchant_Rule;
- *   2. code decides and the model never sees the row: a person-to-person row is `unsure`, a universal rule is `business`;
+ *   2. code decides and the model never sees the row: a person-to-person row is `unsure`, health and medical money out is `personal`,
+ *      a universal rule is `business`;
  *   3. the device model (tuned enum), when it is available and the owner started it: a valid answer decides;
  *   4. the other basic rules;
  *   5. `unsure`, when none of the four decides.
@@ -16,7 +17,7 @@
  */
 import type { ClockPort, TransactionModelPort } from "../ports";
 import type { DeviceState } from "../types";
-import { matchOther, matchUniversal } from "./basicRules";
+import { matchHealth, matchOther, matchUniversal } from "./basicRules";
 import { CUSTOMER_PAYMENT, PAYMENT_TO_A_PERSON } from "./codeLayer";
 import { buildTurn } from "./prompt";
 import { ModelFailure, parseTxVerdict } from "./verdict";
@@ -125,9 +126,13 @@ export async function classifyRows(
       decision = { label: "unsure", source: "basic-rules", reason: "person-to-person" };
       stats.decidedBy.code += 1;
     } else {
-      const universal = matchUniversal(cleaned, direction);
-      if (universal) {
-        decision = { label: universal.label, source: "basic-rules", reason: `rule:${universal.name}` };
+      // Health and medical money is personal for any business, decided by code before the model (and before the universal rules,
+      // so that a health row never goes out by another rule: wrongly keeping a row is safe, wrongly sending one is not).
+      const health = matchHealth(cleaned, direction);
+      const universal = health ? null : matchUniversal(cleaned, direction);
+      const byCode = health ?? universal;
+      if (byCode) {
+        decision = { label: byCode.label, source: "basic-rules", reason: `rule:${byCode.name}` };
         stats.decidedBy.code += 1;
       }
     }

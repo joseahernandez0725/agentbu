@@ -30,8 +30,31 @@ export const UNIVERSAL_RULES: readonly BasicRule[] = [
   { name: "tax agency", label: "business", pattern: /\b(?:irs|eftps|franchise tax|sales tax|state tax|dept of revenue|department of revenue|hacienda|impuestos?)\b/i, example: "EFTPS TAX PAYMENT" },
 ];
 
+/**
+ * HEALTH_RULES say `personal` for ANY business, in code, before the model (the model never sees the row). Health and medical spending is
+ * the owner's, not the business's, so it stays on the device unless the owner made a rule for that merchant (the owner's rule is step 1).
+ *
+ * Decided and documented here:
+ *  - Only money going OUT. A `copay` or a clinic name on money coming IN is a customer paying a health business; that is not personal.
+ *  - A name that also says the merchant SELLS TO BUSINESSES (supply, wholesale, equipment, distributor, vendor, and the Spanish
+ *    mayorista, suministros, insumos, equipo, distribuidora, proveedor, materiales) is not a health row: "MEDICAL SUPPLY WHOLESALE" is a
+ *    supplier. It is not decided by this rule; it goes on to the model and, if the model says `business`, to "To confirm".
+ *  - When a description matches a health pattern AND a universal rule ("MEDICAL ... INSURANCE"), health wins: the row stays on the device
+ *    and the owner can move it. Wrongly keeping a row is safe; wrongly sending one is not.
+ * Generic English and Spanish words, no industry word, written for this product.
+ */
+export const HEALTH_RULES: readonly BasicRule[] = [
+  {
+    name: "health",
+    label: "personal",
+    pattern: /\b(?:copay|co-pay|copago|clinic|cl[ií]nica|hospital|pharmacy|farmacia|doctor|doctora|m[eé]dic[oa]|medical|consulta|urgent care|physician|dentist|dentista)\b/i,
+    example: "FAMILY CLINIC DOCTOR COPAY",
+  },
+];
+/** A merchant that sells to businesses is not a health row (see above). */
+export const HEALTH_SUPPLIER_WORDS = /\b(?:suppl(?:y|ies)|wholesale|equipment|distribut\w*|vendors?|inventory|mayorista|suministros?|insumos|equipos?|distribuidora|proveedor(?:es)?|materiales)\b/i;
+
 export const OTHER_RULES: readonly BasicRule[] = [
-  { name: "health", label: "personal", pattern: /\b(?:doctor|clinic|copay|pharmacy|farmacia|hospital|medical|m[eé]dic[oa]|dentist)\b/i, example: "FAMILY CLINIC DOCTOR COPAY" },
   { name: "groceries", label: "personal", pattern: /\b(?:grocery|groceries|safeway|kroger|trader joe|whole foods|supermercado)\b/i, example: "SAFEWAY #1189 GROCERY" },
   { name: "streaming", label: "personal", pattern: /\b(?:netflix|spotify|hulu|disney ?plus|disney\+|hbo|apple music|youtube premium|prime video)\b/i, example: "NETFLIX.COM" },
   { name: "food delivery", label: "personal", pattern: /\b(?:doordash|uber ?eats|grubhub)\b/i, example: "DOORDASH ORDER" },
@@ -51,6 +74,13 @@ function firstMatch(rules: readonly BasicRule[], cleaned: string): RuleMatch | n
 /** Step 2 of the Decision_Order: a universal rule says `business`. The direction is not used today; it is in the signature so a rule can use it. */
 export function matchUniversal(cleaned: Cleaned, _direction: Direction): RuleMatch | null {
   return firstMatch(UNIVERSAL_RULES, cleaned);
+}
+
+/** Step 2 of the Decision_Order, after the person-to-person rule: health and medical money OUT is `personal` for any business (see `HEALTH_RULES`). */
+export function matchHealth(cleaned: Cleaned, direction: Direction): RuleMatch | null {
+  if (direction !== "out") return null;
+  if (HEALTH_SUPPLIER_WORDS.test(cleaned)) return null;
+  return firstMatch(HEALTH_RULES, cleaned);
 }
 
 /** Step 4 of the Decision_Order: the other rules, after the model or when there is none. */

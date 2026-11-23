@@ -94,6 +94,32 @@ export function move(
   return { ok: true, rows: next, rules: nextRules, moved };
 }
 
+/**
+ * "Confirm suggestions": ONE owner action that saves an owner rule `business` for every merchant the DEVICE MODEL suggested as business
+ * and that the owner has not changed, and moves the rows still marked as suggested. A merchant the owner already changed (Personal or
+ * Mixed, by the helper or by a move) lost its suggestion and keeps the owner's choice; a row the owner moved alone ("Only this row")
+ * keeps that choice while the merchant's other rows are confirmed. A merchant that already has a rule is never touched. Suggestions that
+ * came from an "other" basic rule (invoice, card payout) are not the model's and are left to be confirmed one by one.
+ */
+export function confirmSuggestions(
+  rows: readonly LabeledRow[],
+  rules: Readonly<Record<string, MerchantRule>>,
+  now: string,
+): { rows: LabeledRow[]; rules: Record<string, MerchantRule>; merchants: number; rowsMoved: number } {
+  const targets = new Set<string>();
+  for (const r of rows) if (r.suggested && r.source === "device-model" && !rules[r.merchantKey]) targets.add(r.merchantKey);
+  let rowsMoved = 0;
+  const next = rows.map((r) => {
+    if (!(r.suggested && r.source === "device-model" && targets.has(r.merchantKey))) return r;
+    rowsMoved += 1;
+    const { percent: _dropped, suggested: _suggested, ...rest } = r;
+    return { ...rest, label: "business" as const, source: "owner" as LabelSource, reason: "owner-rule" as ReasonId };
+  });
+  const nextRules: Record<string, MerchantRule> = { ...rules };
+  for (const key of targets) nextRules[key] = { label: "business", at: now };
+  return { rows: next, rules: nextRules, merchants: targets.size, rowsMoved };
+}
+
 /** The label the owner gives a whole merchant in the helper (Business, Personal, Mixed): a rule for every row of the key. */
 export function decideMerchant(
   rows: readonly LabeledRow[],

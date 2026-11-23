@@ -90,6 +90,9 @@ export interface TxStrings {
   mixedStays: string;
   showMore: string;
   helperTitle: string;
+  confirmSuggestions: string;
+  confirmSuggestionsHint: string;
+  suggestionsConfirmed: (merchants: number, rows: number) => string;
   helperHelp: string;
   helperChoose: (label: string, merchant: string) => string;
   helperRows: (n: number) => string;
@@ -207,6 +210,9 @@ export const en: TxStrings = {
   mixedStays: "Mixed: it stays here until you set a percentage.",
   showMore: "Show more rows",
   helperTitle: "To confirm",
+  confirmSuggestions: "Confirm suggestions",
+  confirmSuggestionsHint: "Look at the list first. You can change any merchant before confirming.",
+  suggestionsConfirmed: (m, r) => `${m} ${m === 1 ? "merchant" : "merchants"} confirmed as business: ${r} ${r === 1 ? "row" : "rows"} moved. Your rules were saved.`,
   helperHelp: "Nothing goes to the cloud until you confirm it. Merchants the model or a rule suggests as business come first, with Business selected: one click confirms. Choose once for a merchant. It applies to all its rows and to your next files.",
   helperChoose: (label, m) => `${label}: ${m}`,
   helperRows: (n) => `${n} ${n === 1 ? "row" : "rows"}`,

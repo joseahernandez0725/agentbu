@@ -83,8 +83,8 @@ requirements above already follow the answer.
 - **Router**: The whole privacy router: Code_Layer, merchant rules, Device_Model, Basic_Rules, owner decisions, and the columns.
   It lives in the private-capture module.
 - **Decision_Order**: The one order in which a merchant gets its Label: (1) the owner's Merchant_Rule; (2) **code decides, and the
-  model never sees the row**: a person-to-person row (the generic text of the Third_Party_Rule) is `unsure`, and a Universal_Rule match
-  is `business`, in every Device_State; (3) the Device_Model, when the Device_State is `available` and the owner has started it: a
+  model never sees the row**: a person-to-person row (the generic text of the Third_Party_Rule) is `unsure`, a Health_Rule match (money
+  out) is `personal`, and a Universal_Rule match is `business`, in every Device_State (health is checked before the universal rules); (3) the Device_Model, when the Device_State is `available` and the owner has started it: a
   valid answer decides (the verdict as given; there is no confidence), except that a `business` is only a Suggestion; (4) the other Basic_Rules; (5)
   `unsure`, when none of the four decides.
   A model that fails (time-out, error, an answer that does not parse) **decides nothing**: the merchant goes on to step 4 exactly as if
@@ -111,6 +111,13 @@ requirements above already follow the answer.
   hybrid-capture).
 - **Basic_Rules**: Pure code that labels only the obvious rows (strong personal or business signals) and returns `unsure`
   otherwise.
+- **Health_Rule**: A Basic_Rule in code, before the model, with no industry word: health and medical spending (copay, clinic, hospital,
+  pharmacy, doctor, urgent care, dentist, and in Spanish copago, clínica, farmacia, médico, consulta, dentista) is `personal` for any
+  business and never reaches the model, unless the owner made a Merchant_Rule for that merchant. **It applies to money out only**
+  (a copay received by a health business is a customer payment, not personal spending). **A name that also says the merchant sells to
+  businesses** (supply, supplies, wholesale, equipment, distributor, vendor, inventory; mayorista, suministros, insumos, equipo,
+  distribuidora, proveedor, materiales) is not a health row: it goes on to the model, and a `business` there is a Suggestion. When a
+  description matches both a Health_Rule and a Universal_Rule, health wins (the row stays on the device; the owner can move it).
 - **Stays_Column** and **Cloud_Column**: The two columns of the screen. A row is in the Cloud_Column only if its label is
   `business` and **a rule or the owner gave it** (a Universal_Rule, the owner's Merchant_Rule or the owner's move), or `mixed` with a
   percentage set by the owner. Everything else, including `unsure` and a Suggestion, is in the Stays_Column.
@@ -389,6 +396,17 @@ how.
    the review list "To confirm" / "Por confirmar", listed **first**, with Business pre-selected and the label "Suggested by the model on this
    device" (for a rule, the rule's reason). One click on Business confirms it and saves the owner's Merchant_Rule (as a move does); the rows
    go to the Cloud_Column only then. `personal`, `mixed` and `unsure` from the model keep their behaviour.
+1a2. **Confirm suggestions** (decided 22 Nov, after the owner compared the flexible and the strict variants on the same file and chose the
+   strict one): at the top of "To confirm" there SHALL be one real button, "Confirm suggestions" / "Confirmar las sugerencias", with a
+   short line before it ("Look at the list first. You can change any merchant before confirming." / "Mira primero la lista. Puedes
+   cambiar cualquier comercio antes de confirmar."), reachable and operable with the keyboard. It SHALL save an owner Merchant_Rule
+   `business` for every merchant the **Device_Model** suggested as business that the owner has not changed, and move the rows still
+   marked as suggested. A merchant the owner changed to Personal or Mixed (or that already has a rule) SHALL keep the owner's choice, and
+   a row the owner moved alone keeps it. It is **one owner action**: the rules it creates are the owner's ("your rule"), so those rows
+   may go to the Cloud_Column. Suggestions from an "other" Basic_Rule (invoice, card payout) are not the model's and are confirmed one
+   by one. The button is not shown when there is nothing to confirm.
+1a3. **A row reaches a send only through** a Universal_Rule, an owner rule (made by a click, a move, or Confirm suggestions) or an owner
+   percentage (Requirement 10). Nothing else, whatever the model says.
 1b. A check of the Cloud_Column rule SHALL NOT trust the label alone: a row whose Label_Source is the Device_Model, or that is marked
    suggested, is in the Stays_Column whatever its label says.
 2. A `mixed` row with no Business_Percentage SHALL be in the Stays_Column and SHALL NOT be sent (Requirement 10.3).

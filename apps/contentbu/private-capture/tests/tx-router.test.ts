@@ -4,8 +4,8 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { TX_CASES, TUNED_CASES } from "../check/transactions";
-import { matchOther, matchUniversal, OTHER_RULES, UNIVERSAL_RULES } from "../src/transactions/basicRules";
-import { applyDecisions, columnOf, counts, decideMerchant, unsureMerchants } from "../src/transactions/columns";
+import { HEALTH_RULES, matchHealth, matchOther, matchUniversal, OTHER_RULES, UNIVERSAL_RULES } from "../src/transactions/basicRules";
+import { applyDecisions, columnOf, confirmSuggestions, counts, decideMerchant, move, unsureMerchants } from "../src/transactions/columns";
 import { buildOutbound } from "../src/transactions/payload";
 import { clean } from "../src/transactions/codeLayer";
 import { classifyRows, groupByMerchant, makeCancel, MODEL_TIMEOUT_MS, type RouterDeps } from "../src/transactions/router";
@@ -29,7 +29,7 @@ const label = async (description: string, d: RouterDeps, cents = -1000) => {
 
 describe("the basic rules", () => {
   it("every rule matches its own invented example, and the groups are what the spec says", () => {
-    for (const r of [...UNIVERSAL_RULES, ...OTHER_RULES]) expect(r.pattern.test(r.example), r.name).toBe(true);
+    for (const r of [...UNIVERSAL_RULES, ...HEALTH_RULES, ...OTHER_RULES]) expect(r.pattern.test(r.example), r.name).toBe(true);
     expect(UNIVERSAL_RULES.every((r) => r.label === "business")).toBe(true);
     expect(UNIVERSAL_RULES.map((r) => r.name)).toEqual(["rent", "utilities", "insurance", "bank fees", "payroll", "tax agency"]);
   });
@@ -52,7 +52,7 @@ describe("the basic rules", () => {
   });
   it("other rules: consumer rows are personal, phone and fuel are mixed, invoices and payouts are business; the rest is left alone", () => {
     const table: [string, Label][] = [
-      ["NETFLIX.COM", "personal"], ["SAFEWAY #1189 GROCERY", "personal"], ["FAMILY CLINIC DOCTOR COPAY", "personal"], ["DOORDASH ORDER", "personal"], ["Farmacia San Martín receta médica", "personal"],
+      ["NETFLIX.COM", "personal"], ["SAFEWAY #1189 GROCERY", "personal"], ["DOORDASH ORDER", "personal"],
       ["VERIZON WIRELESS PAYMENT", "mixed"], ["SHELL OIL 57444 FUEL", "mixed"], ["Pago mensual de teléfono celular", "mixed"],
       ["WHOLESALE SUPPLY INVOICE 2002", "business"], ["SQUARE INC PAYOUT", "business"], ["Pago de factura al proveedor", "business"],
     ];
@@ -62,6 +62,56 @@ describe("the basic rules", () => {
   it("they see only the cleaned description and the direction (the signature takes nothing else)", () => {
     expect(matchOther.length).toBe(2);
     expect(matchUniversal.length).toBe(2);
+    expect(matchHealth.length).toBe(2);
+  });
+  it("health: copay, clinic, hospital, pharmacy, doctor, médico, clínica, farmacia, consulta and copago, money out, are personal for any business", () => {
+    const health = [
+      "KAISER PERMANENTE COPAY", "FAMILY CLINIC DOCTOR COPAY", "CITY HOSPITAL PATIENT PAYMENT", "WALGREENS PHARMACY #4411", "DOCTOR VISIT DR LEE", "MEDICAL CENTER BILLING", "URGENT CARE VISIT",
+      "Copago consulta médica", "Clínica San José", "FARMACIA SAN MARTIN receta", "Consulta con el médico", "Dentista Dra. Pérez", "Co-pay Dr Ruiz",
+    ];
+    for (const d of health) expect(matchHealth(cl(d), "out"), d).toEqual({ name: "health", label: "personal" });
+  });
+  it("health does not match: money in, a merchant that sells to businesses (decided: it goes on to the model), and words that only look alike", () => {
+    // Money in: a customer paying a health business is not the owner's personal spending.
+    for (const d of ["CLINIC COPAY PAYMENT RECEIVED", "Copago de paciente"]) expect(matchHealth(cl(d), "in"), d).toBeNull();
+    // A name that also says "supply, wholesale, equipment, distributor, vendor" (or the Spanish words) is a supplier, not a health row.
+    for (const d of [
+      "MEDICAL SUPPLY WHOLESALE", "HENRY SCHEIN MEDICAL SUPPLIES", "PHARMACY EQUIPMENT DISTRIBUTORS", "CLINIC VENDOR SERVICES", "Distribuidora médica mayorista", "Suministros médicos del Valle", "Insumos para clínicas", "Proveedor de equipo médico",
+    ]) expect(matchHealth(cl(d), "out"), d).toBeNull();
+    // Whole words only: look-alikes do not match.
+    for (const d of ["CONSULTING GROUP INVOICE", "DOCTORATE PRESS", "MEDICALERT TAGS", "CLINICAL TRIALS WORLD", "HOSPITALITY SUITES", "PHARMACYCLE"]) expect(matchHealth(cl(d), "out"), d).toBeNull();
+    for (const d of ["THE HOME DEPOT #0623", "NETFLIX.COM", "MYSTERY MERCHANT", "GENERAL LIABILITY INSURANCE PREMIUM"]) expect(matchHealth(cl(d), "out"), d).toBeNull();
+  });
+  it("health is decided by code before the model: personal, never asked, in every Device_State; the owner's rule still wins", async () => {
+    for (const state of ["available", "downloadable", "unavailable"] as const) {
+      const model = new FakeTransactionModel(state, { kind: "answer", text: "business" });
+      model.failIfCalled = true;
+      for (const d of ["KAISER PERMANENTE COPAY", "Clínica San José", "WALGREENS PHARMACY #4411"]) {
+        expect(await label(d, deps(model)), `${d} ${state}`).toEqual({ label: "personal", source: "basic-rules", reason: "rule:health" });
+      }
+      expect(model.attempts).toBe(0);
+    }
+    const rows = rowsOf([["KAISER PERMANENTE COPAY", -3000]]);
+    const rules: Record<string, MerchantRule> = { [rows[0].merchantKey]: { label: "business", at: "t" } };
+    const r = await classifyRows(rows, deps(new FakeTransactionModel(), { rules }));
+    expect(r.decisions.get(rows[0].merchantKey)).toEqual({ label: "business", source: "merchant-rule", reason: "owner-rule" });
+  });
+  it("a supplier whose name has a health word is not decided by the health rule: it goes to the model and a `business` is only a suggestion", async () => {
+    const model = new FakeTransactionModel("available", { kind: "answer", text: "business" });
+    expect(await label("MEDICAL SUPPLY WHOLESALE", deps(model))).toEqual({ label: "unsure", source: "device-model", reason: "model", suggested: true });
+    expect(model.attempts).toBe(1);
+  });
+  it("health beats a universal rule on the same description: the row stays on the device", async () => {
+    const model = new FakeTransactionModel();
+    model.failIfCalled = true;
+    expect(matchUniversal(cl("MEDICAL PLAN INSURANCE PREMIUM"), "out")?.label).toBe("business");
+    expect(await label("MEDICAL PLAN INSURANCE PREMIUM", deps(model))).toEqual({ label: "personal", source: "basic-rules", reason: "rule:health" });
+  });
+  it("the invoice and card-payout rules are suggestions (they go to To confirm); only universal rules and the owner's rules send", async () => {
+    for (const d of ["WHOLESALE SUPPLY INVOICE 2002", "SQUARE INC PAYOUT", "Pago de factura al proveedor"]) {
+      expect(await label(d, deps(null)), d).toMatchObject({ label: "unsure", source: "basic-rules", suggested: true });
+    }
+    expect(OTHER_RULES.filter((r) => r.label === "business").map((r) => r.name)).toEqual(["invoice", "card processor"]);
   });
   it("name no industry word the app scan forbids", async () => {
     const { readFileSync } = await import("node:fs");
@@ -315,6 +365,7 @@ describe("Property B12: only a rule puts a row in the cloud without the owner", 
     "SAFEWAY #1042 SAN JOSE CA", "TARGET #2210", "COSTCO WHOLESALE #0482", "MYSTERY MERCHANT", "AUTO PARTS DEPOT #55", "THE HOME DEPOT #0623", "FERGUSON PLUMBING SUPPLY #118",
     "NETFLIX.COM", "VERIZON WIRELESS PAYMENT", "WHOLESALE SUPPLY INVOICE 2002", "SQUARE INC PAYOUT", "Zelle payment from Pat Lee", "MONTHLY RENT STUDIO LEASE PAYMENT", "PG&E ELECTRIC BILL",
     "GENERAL LIABILITY INSURANCE PREMIUM", "MONTHLY SERVICE FEE", "ADP PAYROLL FEES", "IRS USATAXPYMT",
+    "KAISER PERMANENTE COPAY", "Clínica San José", "MEDICAL PLAN INSURANCE PREMIUM", "MEDICAL SUPPLY WHOLESALE",
   );
   const script = fc.oneof(
     fc.constantFrom(...VERDICTS).map((t): TxScript => ({ kind: "answer", text: t })),
@@ -345,12 +396,112 @@ describe("Property B12: only a rule puts a row in the cloud without the owner", 
             const rule = rules[row.merchantKey];
             const allowed = rule
               ? rule.label === "business" || (rule.label === "mixed" && rule.percent !== undefined)
-              : !row.thirdParty && matchUniversal(row.cleaned, row.direction) !== null;
+              : !row.thirdParty && matchHealth(row.cleaned, row.direction) === null && matchUniversal(row.cleaned, row.direction) !== null;
             if (!allowed) expect(sent.has(row.rowKey), `${row.cleaned} ${JSON.stringify(s)}`).toBe(false);
             if (row.suggested) expect(columnOf(row)).toBe("stays");
           }
         }),
       { numRuns: 200 },
     );
+  });
+});
+
+// Feature: business-data, Property B13
+describe("Property B13: rows reach the payload only through a universal rule, an owner rule (a click or Confirm suggestions) or an owner percentage", () => {
+  const description = fc.constantFrom(
+    "SAFEWAY #1042 SAN JOSE CA", "TARGET #2210", "COSTCO WHOLESALE #0482", "MYSTERY MERCHANT", "AUTO PARTS DEPOT #55", "THE HOME DEPOT #0623", "FERGUSON PLUMBING SUPPLY #118",
+    "HENRY SCHEIN DENTAL SUPPLY", "NETFLIX.COM", "VERIZON WIRELESS PAYMENT", "WHOLESALE SUPPLY INVOICE 2002", "SQUARE INC PAYOUT", "Zelle payment from Pat Lee",
+    "MONTHLY RENT STUDIO LEASE PAYMENT", "GENERAL LIABILITY INSURANCE PREMIUM", "KAISER PERMANENTE COPAY", "MEDICAL SUPPLY WHOLESALE",
+  );
+  const action = fc.oneof(
+    fc.record({ kind: fc.constant("decide" as const), label: fc.constantFrom("business" as const, "personal" as const, "mixed" as const), at: fc.nat(20) }),
+    fc.record({ kind: fc.constant("move" as const), to: fc.constantFrom("cloud" as const, "stays" as const), scope: fc.constantFrom("merchant" as const, "row" as const), at: fc.nat(20) }),
+    fc.record({ kind: fc.constant("confirm" as const) }),
+  );
+  const script = fc.oneof(
+    fc.constantFrom(...VERDICTS).map((t): TxScript => ({ kind: "answer", text: t })),
+    fc.constant<TxScript>({ kind: "answer", text: "business" }),
+    fc.constant<TxScript>({ kind: "throw" }),
+  );
+  it("for any rows, model answers and sequences of owner actions (including Confirm suggestions), what is sent was allowed by a rule or an owner action", async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(fc.tuple(description, fc.integer({ min: -99999, max: 99999 }).filter((n) => n !== 0)), { minLength: 1, maxLength: 10 }),
+        script, fc.array(action, { maxLength: 8 }),
+        async (items, s, actions) => {
+          const rows = rowsOf(items as [string, number][]);
+          const r = await classifyRows(rows, deps(new FakeTransactionModel("available", s)));
+          let labeled = applyDecisions(rows, r.decisions);
+          let rules: Record<string, MerchantRule> = {};
+          const ownerKeys = new Set<string>(); // merchants the owner decided as business, by a click or by Confirm
+          const ownerRows = new Set<string>(); // rows the owner moved alone to the cloud
+          for (const a of actions) {
+            if (a.kind === "confirm") {
+              const eligible = new Set(labeled.filter((x) => x.suggested === true && x.source === "device-model" && !rules[x.merchantKey]).map((x) => x.merchantKey));
+              const before = rules;
+              const out = confirmSuggestions(labeled, rules, "2026-11-22");
+              expect(Object.keys(out.rules).filter((k) => !(k in before)).sort()).toEqual([...eligible].sort());
+              for (const k of Object.keys(before)) expect(out.rules[k]).toEqual(before[k]);
+              for (const k of eligible) ownerKeys.add(k);
+              labeled = out.rows; rules = out.rules;
+            } else if (a.kind === "decide") {
+              const target = labeled[a.at % labeled.length];
+              const out = decideMerchant(labeled, target.merchantKey, a.label, rules, "2026-11-22");
+              if (a.label === "business") ownerKeys.add(target.merchantKey);
+              labeled = out.rows; rules = out.rules;
+            } else {
+              const target = labeled[a.at % labeled.length];
+              const out = move(labeled, { merchantKey: target.merchantKey, rowKey: target.rowKey }, a.to, a.scope, rules, "2026-11-22");
+              if (!out.ok) continue;
+              if (a.to === "cloud") (a.scope === "merchant" ? ownerKeys : ownerRows).add(a.scope === "merchant" ? target.merchantKey : target.rowKey);
+              labeled = out.rows; rules = out.rules;
+            }
+          }
+          // Every `business` rule traces to an owner action; the model alone created none.
+          for (const [key, rule] of Object.entries(rules)) if (rule.label === "business") expect(ownerKeys.has(key), key).toBe(true);
+          const sent = new Set(buildOutbound(labeled).map((o) => o.rowKey));
+          for (const row of labeled.filter((x) => sent.has(x.rowKey))) {
+            const universal = !row.thirdParty && !rules[row.merchantKey] && matchHealth(row.cleaned, row.direction) === null && matchUniversal(row.cleaned, row.direction) !== null;
+            const byOwner = rules[row.merchantKey]?.label === "business" || ownerRows.has(row.rowKey) || ownerKeys.has(row.merchantKey);
+            expect(universal || byOwner, `${row.cleaned} was sent without a rule or an owner action`).toBe(true);
+          }
+        }),
+      { numRuns: 300 },
+    );
+  });
+});
+
+// Feature: business-data, Property B14
+describe("Property B14: no health row reaches the payload without an owner rule", () => {
+  const lead = fc.constantFrom("KAISER PERMANENTE COPAY", "FAMILY CLINIC", "CITY HOSPITAL", "WALGREENS PHARMACY", "DOCTOR VISIT", "URGENT CARE", "Copago", "Clínica", "FARMACIA", "Consulta médica", "MEDICAL PLAN INSURANCE");
+  const tail = fc.constantFrom("", " #1042", " SAN JOSE CA", " PAYMENT", " 2026", " RENT");
+  const script = fc.oneof(
+    fc.constantFrom(...VERDICTS).map((t): TxScript => ({ kind: "answer", text: t })),
+    fc.constant<TxScript>({ kind: "answer", text: "business" }),
+    fc.string({ maxLength: 12 }).map((t): TxScript => ({ kind: "answer", text: t })),
+    fc.constant<TxScript>({ kind: "throw" }),
+  );
+  it("whatever the model returns, the Device_State and the business line, a health row money out is personal, never asked, and never sent", async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(fc.tuple(lead, tail, fc.integer({ min: 1, max: 99999 })), { minLength: 1, maxLength: 6 }),
+        script, fc.constantFrom("available", "downloadable", "downloading", "unavailable" as const), fc.option(fc.constant("I repair homes."), { nil: null }),
+        async (items, s, st, line) => {
+          const rows = rowsOf(items.map(([l, t, c]) => [`${l}${t}`, -c] as [string, number]));
+          const model = new FakeTransactionModel(st as never, s);
+          const r = await classifyRows(rows, deps(model, { businessLine: line }));
+          const labeled = applyDecisions(rows, r.decisions);
+          expect(model.attempts).toBe(0);
+          expect(buildOutbound(labeled)).toEqual([]);
+          for (const row of labeled) expect(row).toMatchObject({ label: "personal", source: "basic-rules", reason: "rule:health" });
+        }),
+      { numRuns: 150 },
+    );
+  });
+  it("only the owner's rule can send a health merchant", async () => {
+    const rows = rowsOf([["KAISER PERMANENTE COPAY", -3000]]);
+    const rules: Record<string, MerchantRule> = { [rows[0].merchantKey]: { label: "business", at: "t" } };
+    const r = await classifyRows(rows, deps(new FakeTransactionModel(), { rules }));
+    expect(buildOutbound(applyDecisions(rows, r.decisions))).toHaveLength(1);
   });
 });

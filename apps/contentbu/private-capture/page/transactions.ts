@@ -4,7 +4,7 @@
 import type { ClockPort, StoragePort, TransactionModelPort } from "../src/ports";
 import type { DeviceState } from "../src/types";
 import { readBusinessLine, saveBusinessLine, BUSINESS_LINE_MAX, clearBusinessLine } from "../src/transactions/businessLine";
-import { applyDecisions, columnOf, counts, decideMerchant, move, unsureMerchants, type Column, type LabeledRow } from "../src/transactions/columns";
+import { applyDecisions, columnOf, confirmSuggestions, counts, decideMerchant, move, unsureMerchants, type Column, type LabeledRow } from "../src/transactions/columns";
 import { DATE_FORMATS, type DateFormat } from "../src/transactions/csv/dates";
 import type { Mapping } from "../src/transactions/csv/mapping";
 import { DELIMITERS, type Delimiter } from "../src/transactions/csv/parse";
@@ -441,7 +441,22 @@ export function mountTransactions(root: HTMLElement, deps: TransactionsDeps) {
         li.append(buttons);
         list.append(li);
       }
-      root.append(el("section", { class: "tx-helper", id: "tx-helper" }, el("h3", {}, s.helperTitle), el("p", { class: "tx-note" }, s.helperHelp), list));
+      const section = el("section", { class: "tx-helper", id: "tx-helper" }, el("h3", {}, s.helperTitle), el("p", { class: "tx-note" }, s.helperHelp));
+      // One button for every merchant the model suggested as business (a real button: Tab, Enter and Space work). It is one owner action
+      // that saves owner rules, so the rows it moves say "your rule".
+      if (rows.some((r) => r.suggested && r.source === "device-model" && !rules[r.merchantKey])) {
+        const confirmAll = el("button", { type: "button", id: "tx-confirm-suggestions", class: "tx-confirm-all" }, s.confirmSuggestions);
+        confirmAll.setAttribute("aria-describedby", "tx-confirm-hint");
+        confirmAll.addEventListener("click", () => {
+          const r = confirmSuggestions(rows!, rules, today());
+          changeRows(r.rows, r.rules);
+          status = t().suggestionsConfirmed(r.merchants, r.rowsMoved);
+          render();
+        });
+        section.append(el("p", { class: "tx-note", id: "tx-confirm-hint" }, s.confirmSuggestionsHint), el("p", {}, confirmAll));
+      }
+      section.append(list);
+      root.append(section);
     }
 
     // The two columns: tabs on a phone, side by side from 900 px.

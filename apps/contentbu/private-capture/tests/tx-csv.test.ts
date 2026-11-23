@@ -74,10 +74,20 @@ describe("parseCsv: limits and problems, checked early", () => {
 
 describe("serializeCsv and parseCsv round trip", () => {
   const cell = fc.string({ maxLength: 12 }).filter((s) => !s.includes("\ufeff"));
+  // A file with no visible character at all is "empty" by design (`parseCsv` trims first), and with a tab delimiter a table of empty or
+  // blank cells serializes to exactly such a file. The round trip is about files that have content, so the generator needs one.
+  const hasContent = (table: string[][]) => table.some((r) => r.some((c) => c.trim() !== ""));
+  it("a file of only blank cells is empty, not a table (found with numRuns 5000: [[\"\",\"\"]] with a tab)", () => {
+    for (const [table, delimiter] of [[[["", ""]], "\t"], [[[" ", " "]], "\t"], [[["", ""], ["", ""]], "\t"]] as [string[][], Delimiter][]) {
+      expect(parseCsv(serializeCsv(table, delimiter), { delimiter })).toEqual({ ok: false, problem: "empty" });
+    }
+    // With a visible delimiter the same cells are a table.
+    expect(parseCsv(serializeCsv([["", ""]], ","), { delimiter: "," })).toMatchObject({ ok: true, rows: [["", ""]] });
+  });
   it("parse(serialize(rows)) = rows for generated rows, with any of the three delimiters", () => {
     fc.assert(
       fc.property(
-        fc.array(fc.array(cell, { minLength: 2, maxLength: 5 }), { minLength: 1, maxLength: 8 }),
+        fc.array(fc.array(cell, { minLength: 2, maxLength: 5 }), { minLength: 1, maxLength: 8 }).filter(hasContent),
         fc.constantFrom<Delimiter>(",", ";", "\t"),
         (table, delimiter) => {
           const r = parseCsv(serializeCsv(table, delimiter), { delimiter });

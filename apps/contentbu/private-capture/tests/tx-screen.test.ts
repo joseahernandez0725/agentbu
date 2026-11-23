@@ -204,6 +204,113 @@ describe("the check with the model", () => {
   });
 });
 
+describe("Confirm suggestions: one owner action for the merchants the model suggested as business", () => {
+  const CSV3 = [
+    "Date,Description,Amount",
+    "2026-02-01,THE HOME DEPOT #0623 SAN JOSE CA,-45.00",
+    "2026-02-02,THE HOME DEPOT #0623 SAN JOSE CA,-80.00",
+    "2026-02-03,LUMBER YARD OF SAN JOSE,-640.00",
+    "2026-02-04,TARGET #2210 SUNNYVALE CA,-54.12",
+    "2026-02-05,MYSTERY MERCHANT,-7.00",
+    "2026-02-06,GENERAL LIABILITY INSURANCE PREMIUM,-90.00",
+    "2026-02-07,KAISER PERMANENTE COPAY,-30.00",
+  ].join("\n");
+  // The model says `business` for three merchants, personal for the mystery one; it is never asked about the insurance or the copay.
+  const suggestAll: TxScript = { kind: "by-turn", answer: (turn) => { if (/INSURANCE|KAISER/i.test(turn)) throw new Error("TEST: must not reach the model"); return /MYSTERY/i.test(turn) ? "personal" : "business"; } };
+  const key = (name: string) => `[id="tx-decide-business-${name}|out"]`;
+
+  it("shows a short line and one real button at the top of To confirm, in both languages, and nothing when there is no model suggestion", async () => {
+    await check(await open(new FakeTransactionModel("available", suggestAll), { csv: CSV3 }));
+    const helper = root.querySelector("#tx-helper")!;
+    const button = helper.querySelector("#tx-confirm-suggestions") as HTMLButtonElement;
+    expect(button.tagName).toBe("BUTTON");
+    expect(button.type).toBe("button");
+    expect(button.disabled).toBe(false);
+    expect(button.textContent).toBe("Confirm suggestions");
+    expect(root.querySelector("#tx-confirm-hint")!.textContent).toBe("Look at the list first. You can change any merchant before confirming.");
+    expect(button.getAttribute("aria-describedby")).toBe("tx-confirm-hint");
+    // The hint and the button come before the list.
+    const order = [...helper.children].map((c) => c.id || c.tagName);
+    expect(order.indexOf("tx-confirm-hint")).toBeLessThan(order.indexOf("UL"));
+    expect(order.indexOf("tx-confirm-hint")).toBeGreaterThan(order.indexOf("H3"));
+    click("#tx-lang-es");
+    expect(root.querySelector("#tx-confirm-suggestions")!.textContent).toBe("Confirmar las sugerencias");
+    expect(root.querySelector("#tx-confirm-hint")!.textContent).toBe("Mira primero la lista. Puedes cambiar cualquier comercio antes de confirmar.");
+    // No model: no suggestion from a model, so no button.
+    document.body.innerHTML = '<main id="app"></main>'; root = document.getElementById("app")!;
+    store = new MemoryStorage();
+    await check(await open(null, { csv: CSV3 }));
+    expect(root.querySelector("#tx-confirm-suggestions")).toBeNull();
+  });
+  it("one click saves an owner rule business for every suggested merchant, moves their rows to the cloud as 'your rule', and sends nothing else", async () => {
+    await check(await open(new FakeTransactionModel("available", suggestAll), { csv: CSV3 }));
+    expect(root.querySelector("#tx-counts")!.textContent).toBe(en.countsLine(6, 1, 3));
+    expect(store.get(RULES_KEY)).toBeNull();
+    click("#tx-confirm-suggestions");
+    const saved = JSON.parse(store.get(RULES_KEY)!) as Record<string, { label: string }>;
+    expect(Object.keys(saved).sort()).toEqual(["lumber yard of san jose|out", "target|out", "the home depot|out"]);
+    expect(Object.values(saved).every((r) => r.label === "business")).toBe(true);
+    expect(text()).toContain(en.suggestionsConfirmed(3, 4));
+    const cloud = root.querySelector("#tx-list-cloud")!;
+    for (const name of ["HOME DEPOT", "LUMBER YARD", "TARGET", "INSURANCE"]) expect(cloud.textContent, name).toContain(name);
+    expect(cloud.textContent).not.toContain("MYSTERY");
+    expect(cloud.textContent).not.toContain("KAISER");
+    // The confirmed rows are the owner's decision ("you", "Your rule for this merchant."); the insurance row is still the universal rule's.
+    for (const li of cloud.querySelectorAll("li.tx-row")) {
+      if (li.textContent!.includes("INSURANCE")) expect(li.textContent).toContain(en.ruleReason(en.ruleNames.insurance));
+      else { expect(li.textContent).toContain(en.reasons["owner-rule"]); expect(li.textContent).toContain(en.sources.owner); }
+    }
+    expect(root.querySelector("#tx-counts")!.textContent).toBe(en.countsLine(2, 5, 0));
+    expect(root.querySelector("#tx-confirm-suggestions")).toBeNull();
+  });
+  it("a merchant the owner changed to Personal or Mixed before pressing keeps the owner's choice", async () => {
+    await check(await open(new FakeTransactionModel("available", suggestAll), { csv: CSV3 }));
+    click(`[id="tx-decide-personal-target|out"]`);
+    click(`[id="tx-decide-mixed-lumber yard of san jose|out"]`);
+    click("#tx-confirm-suggestions");
+    const saved = JSON.parse(store.get(RULES_KEY)!) as Record<string, { label: string }>;
+    expect(saved["target|out"].label).toBe("personal");
+    expect(saved["lumber yard of san jose|out"].label).toBe("mixed");
+    expect(saved["the home depot|out"].label).toBe("business");
+    expect(root.querySelector("#tx-list-cloud")!.textContent).not.toContain("TARGET");
+    expect(root.querySelector("#tx-list-cloud")!.textContent).not.toContain("LUMBER");
+    expect(text()).toContain(en.suggestionsConfirmed(1, 2));
+  });
+  it("a click on Business of one merchant, then Confirm suggestions, confirms the others without touching it twice", async () => {
+    await check(await open(new FakeTransactionModel("available", suggestAll), { csv: CSV3 }));
+    click(key("target"));
+    click("#tx-confirm-suggestions");
+    expect(text()).toContain(en.suggestionsConfirmed(2, 3));
+  });
+  it("is reachable with the keyboard: a button in the page order that Enter or Space activates (a click event)", async () => {
+    await check(await open(new FakeTransactionModel("available", suggestAll), { csv: CSV3 }));
+    const button = root.querySelector("#tx-confirm-suggestions") as HTMLButtonElement;
+    expect(button.tabIndex).toBeGreaterThanOrEqual(0);
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    button.click();
+    expect(root.querySelector("#tx-counts")!.textContent).toBe(en.countsLine(2, 5, 0));
+  });
+  it("Spanish: the status and the counts line are in Spanish", async () => {
+    const app = await open(new FakeTransactionModel("available", suggestAll), { csv: CSV3 });
+    click("#tx-lang-es");
+    await check(app);
+    click("#tx-confirm-suggestions");
+    expect(text()).toContain(es.suggestionsConfirmed(3, 4));
+    expect(root.querySelector("#tx-counts")!.textContent).toBe(es.countsLine(2, 5, 0));
+  });
+  it("health is personal by code: never asked to the model, in Stays with its reason, and the Confirm button never moves it", async () => {
+    const model = new FakeTransactionModel("available", suggestAll);
+    await check(await open(model, { csv: CSV3 }));
+    expect(model.turns.some((t) => /KAISER/i.test(t))).toBe(false);
+    const li = [...root.querySelectorAll("#tx-list-stays li.tx-row")].find((x) => x.textContent!.includes("KAISER"))!;
+    expect(li.textContent).toContain(en.labels.personal);
+    expect(li.textContent).toContain(en.ruleReason(en.ruleNames.health));
+    click("#tx-confirm-suggestions");
+    expect(root.querySelector("#tx-list-cloud")!.textContent).not.toContain("KAISER");
+  });
+});
+
 describe("without the model: simple rules and the owner decide", () => {
   it("says so, keeps unsure merchants on the device, and lists them largest first with three buttons each", async () => {
     await check(await open(null));

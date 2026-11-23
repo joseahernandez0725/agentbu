@@ -12,6 +12,7 @@ import type { Cleaned, Direction, ParsedRow, Raw } from "../src/transactions/typ
 import vectors from "./shared/row-key-vectors.json";
 
 const c = (s: string) => clean(s as Raw).cleaned;
+const withoutRowKey = <T extends { rowKey: string }>(row: T): Omit<T, "rowKey"> => { const { rowKey: _rowKey, ...rest } = row; return rest; };
 const key = (s: string, d: Direction = "out") => merchantKey(c(s), d);
 
 describe("the Third_Party_Rule", () => {
@@ -51,15 +52,31 @@ describe("the Third_Party_Rule", () => {
         const cleaned = clean(description as Raw).cleaned;
         const result = applyThirdParty(cleaned, direction)!;
         expect(result).toBe(direction === "in" ? "customer payment" : "payment to a person");
-        expect(result.toLowerCase()).not.toContain(n.toLowerCase());
-        const rows = prepareRows([{ rowNumber: 2, date: "2026-01-05", cents: direction === "in" ? 5000 : -5000, raw: description as Raw }]);
+        const cents = direction === "in" ? 5000 : -5000;
+        const rows = prepareRows([{ rowNumber: 2, date: "2026-01-05", cents, raw: description as Raw }]);
         expect(rows[0].cleaned).toBe(result);
         expect(rows[0].thirdParty).toBe(true);
         expect(rows[0].merchantKey).toBe(`${result}|${direction}`);
-        expect(JSON.stringify(rows[0])).not.toMatch(new RegExp(`\\b${n}\\b`, "i"));
+        // The oracle is exact, not a text search: the row is the same as the row of another name and memo (except its Row_Key, which
+        // is the hash of the bank row), so nothing of the name or the memo is in it. A search for the name would also find it in the
+        // generic text ("ust" in "customer", "aym" in "payment") and in the row's own field names ("card", "date"), which is not a leak.
+        const other = prepareRows([{ rowNumber: 2, date: "2026-01-05", cents, raw: casing(`${l} Jo`) as Raw }]);
+        expect(withoutRowKey(rows[0])).toEqual(withoutRowKey(other[0]));
+        expect(rows[0].rowKey).toMatch(/^[0-9a-f]{64}$/);
       }),
       { numRuns: 200 },
     );
+  });
+  it("B4, found cases (22 Nov): a name that is part of the generic text or of a field name of the row is not a leak", () => {
+    // Found with numRuns 5000: names "AYm", "meN" and "USt" are inside "payment" and "customer"; "card", "date" and "out" are field names or values.
+    for (const [n, direction] of [["AYm", "in"], ["meN", "in"], ["USt", "in"], ["tom", "in"], ["card", "out"], ["date", "in"], ["out", "out"], ["total", "in"]] as const) {
+      const raw = `Zelle payment from ${n}` as Raw;
+      const cents = direction === "in" ? 5000 : -5000;
+      const row = prepareRows([{ rowNumber: 2, date: "2026-01-05", cents, raw }])[0];
+      const other = prepareRows([{ rowNumber: 2, date: "2026-01-05", cents, raw: "Zelle payment from Jo" as Raw }])[0];
+      expect(row.cleaned, n).toBe(direction === "in" ? "customer payment" : "payment to a person");
+      expect(withoutRowKey(row), n).toEqual(withoutRowKey(other));
+    }
   });
 });
 
