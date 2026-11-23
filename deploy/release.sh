@@ -16,8 +16,8 @@
 # production, so nothing here reads it, and nothing changes it. No secret value is read, printed or written: the service
 # receives two Secret Manager secrets by reference, pinned to a version number.
 #
-# Environment (all optional): TAG (default: git short sha, "-dirty" when the tree has changes), NEBIUS_SECRET_VERSION and
-# DATABASE_SECRET_VERSION (default 1), SKIP_TESTS=1, ALLOW_NO_DEMO=1 (the smoke check accepts an empty demo list before seeding).
+# Environment (all optional): TAG (default: git short sha, "-dirty" when the tree has changes), NEBIUS_SECRET_VERSION,
+# DATABASE_SECRET_VERSION, PUBLIC_IP_SECRET_VERSION and JUDGES_SECRET_VERSION (default 1), SKIP_TESTS=1, ALLOW_NO_DEMO=1 (the smoke check accepts an empty demo list before seeding).
 set -euo pipefail
 
 PROJECT="contentbu-73210"
@@ -31,6 +31,8 @@ PY="$ROOT/apps/contentbu/backend/.venv/bin/python"
 ALEMBIC="$ROOT/agentbu/backend/.venv/bin/alembic"
 NEBIUS_SECRET_VERSION="${NEBIUS_SECRET_VERSION:-1}"
 DATABASE_SECRET_VERSION="${DATABASE_SECRET_VERSION:-1}"
+PUBLIC_IP_SECRET_VERSION="${PUBLIC_IP_SECRET_VERSION:-1}"
+JUDGES_SECRET_VERSION="${JUDGES_SECRET_VERSION:-1}"
 STATE_DIR="$ROOT/.local/release"   # git-ignored: image tag and previous revision of the last run
 mkdir -p "$STATE_DIR"
 
@@ -76,7 +78,8 @@ preflight() {
     "$PY" "$ROOT/deploy/check_config.py" --release
   fi
   # The two secret versions the service will be pinned to must exist and be enabled (their values are never read).
-  for pair in "contentbu-nebius-api-key:$NEBIUS_SECRET_VERSION" "contentbu-database-url:$DATABASE_SECRET_VERSION"; do
+  for pair in "contentbu-nebius-api-key:$NEBIUS_SECRET_VERSION" "contentbu-database-url:$DATABASE_SECRET_VERSION" \
+              "contentbu-public-ip-hash-key:$PUBLIC_IP_SECRET_VERSION" "contentbu-judges-code-hashes:$JUDGES_SECRET_VERSION"; do
     gcloud secrets versions describe "${pair#*:}" --secret "${pair%%:*}" --project "$PROJECT" --format="value(state)" | grep -qx ENABLED \
       || { echo "secret ${pair%%:*} version ${pair#*:} is not enabled" >&2; return 1; }
   done
@@ -117,7 +120,7 @@ deploy() {
   # A brand-new service cannot start without traffic: its first revision takes it. Later releases never do.
   [ -s "$STATE_DIR/previous-revision" ] || traffic_flag="--tag candidate"
   # shellcheck disable=SC2086
-  gcloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" --image "$IMAGE" --service-account "$RUNTIME_SA" --allow-unauthenticated --min-instances 0 --max-instances 2 --cpu 1 --memory 1Gi --concurrency 20 --timeout 300 --cpu-boost $traffic_flag --env-vars-file "$ROOT/deploy/service.env.yaml" --set-secrets "NEBIUS_API_KEY=contentbu-nebius-api-key:${NEBIUS_SECRET_VERSION},DATABASE_URL=contentbu-database-url:${DATABASE_SECRET_VERSION}"
+  gcloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" --image "$IMAGE" --service-account "$RUNTIME_SA" --allow-unauthenticated --min-instances 0 --max-instances 2 --cpu 1 --memory 1Gi --concurrency 20 --timeout 300 --cpu-boost $traffic_flag --env-vars-file "$ROOT/deploy/service.env.yaml" --set-secrets "NEBIUS_API_KEY=contentbu-nebius-api-key:${NEBIUS_SECRET_VERSION},DATABASE_URL=contentbu-database-url:${DATABASE_SECRET_VERSION},PUBLIC_IP_HASH_KEY=contentbu-public-ip-hash-key:${PUBLIC_IP_SECRET_VERSION},JUDGES_CODE_HASHES=contentbu-judges-code-hashes:${JUDGES_SECRET_VERSION}"
   echo "rollback target after promote: $(cat "$STATE_DIR/previous-revision")"
 }
 
