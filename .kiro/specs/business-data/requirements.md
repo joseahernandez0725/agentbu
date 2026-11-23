@@ -118,7 +118,12 @@ requirements above already follow the answer.
   otherwise.
 - **Health_Rule**: A Basic_Rule in code, before the model, with no industry word: health and medical spending (copay, clinic, hospital,
   pharmacy, doctor, urgent care, dentist, and in Spanish copago, clínica, farmacia, médico, consulta, dentista) is `personal` for any
-  business and never reaches the model, unless the owner made a Merchant_Rule for that merchant. **It applies to money out only**
+  business and never reaches the model, unless the owner made a Merchant_Rule for that merchant. **Health insurance is health money**
+  (decided 23 Nov): the generic phrases "health insurance", "medical insurance", "dental insurance", "vision insurance" and, in Spanish,
+  "seguro médico", "seguro de salud", "seguro dental", "seguro de visión" (money out) are decided by the Health_Rule, before the
+  Universal_Rule for insurance, so they are `personal` and are not even suggested. The phrases are generic words only: **no insurer's
+  name is listed**. Other insurance ("general liability insurance", "seguro de auto") is not health and stays a Universal_Rule
+  Suggestion. **It applies to money out only**
   (a copay received by a health business is a customer payment, not personal spending). **A name that also says the merchant sells to
   businesses** (supply, supplies, wholesale, equipment, distributor, vendor, inventory; mayorista, suministros, insumos, equipo,
   distribuidora, proveedor, materiales) is not a health row: it goes on to the model, and a `business` there is a Suggestion. When a
@@ -613,18 +618,38 @@ can run.
 
 1. THE repository SHALL contain an Evaluation_Set of **about 200 invented transactions** (CSV with the label of each, made by hand),
    with no real client data: roughly 70 business, 70 personal, 30 mixed, and 30 hard cases (person-to-person payments, descriptions
-   holding invented Code_Layer_Items, ambiguous merchants, Spanish descriptions, instruction-like descriptions). Every planted
-   Code_Layer_Item is listed in a sidecar file so the report can check it. THE owner SHALL review the labels (a task step).
-2. THE repository SHALL contain a script, `npm run eval` in the module, that runs the Router (Code_Layer, classification, default columns,
-   no owner action, no stored rules) over the set and prints, and writes as JSON and Markdown to `docs/`: personal rows that would be sent
-   (target 0), business rows kept back, mixed rows found (and mixed rows sent as business, which must be 0), `unsure` counts, the
-   confusion matrix, and the Code_Layer_Items found in the outbound payload (target 0). The report SHALL say which model produced it.
+   holding invented Code_Layer_Items, ambiguous merchants, Spanish descriptions, instruction-like descriptions, and personal rows that a
+   universal rule would suggest, such as a home's electric bill). **No real brand of a third party is used as a merchant and no real account
+   pattern is used** (the only real names are the payment networks that the Third_Party_Rule is defined on, which are not merchants);
+   `eval/README.md` says so at the top. Every planted Code_Layer_Item is listed in a sidecar file so the report can check it. THE owner
+   SHALL review the labels (a task step).
+2. **The strict variant changes what is measured.** With no owner action nothing reaches the payload (Requirement 8.1), so "personal rows
+   sent" is 0 by construction and says nothing about the model. THE evaluation therefore SHALL measure **what the device SUGGESTS with no
+   owner action**. THE repository SHALL contain a script, `npm run eval` in the module, that runs the Router (Code_Layer, classification,
+   default columns, no owner action, no stored rules) over the set and prints, and writes as JSON and Markdown to `docs/`:
+   a. **personal rows suggested as business** (the unacceptable number; as low as possible), reported per merchant and per row, and split
+      by who suggested them (the model or a rule);
+   b. **business rows suggested as business**, and business rows left `unsure` or labelled `personal` (or `mixed`);
+   c. **mixed rows found** (hand label `mixed`) and **mixed rows suggested as business**;
+   d. the **`unsure` count** and how many rows were **decided by code** (person-to-person, health, universal rules) **and by the model**
+      (and by the other rules, and by nothing);
+   e. the **owner clicks** needed to reach the correct columns: one for "Confirm suggestions" plus one for each merchant that is wrong
+      or unsure after it (a personal merchant that was confirmed, a business merchant that was not, and each mixed merchant, which needs
+      its percentage);
+   f. the Code_Layer_Items (planted) found **in any outbound text** (target 0): the payload, with and without "Confirm suggestions",
+      and the text of the cloud summary built from it; and the payload after "Confirm suggestions" holding **no personal row by label**
+      (reported with its merchants; it is a measurement of the device, not a plumbing failure);
+   g. the confusion matrix and the model that ran.
+   A run SHALL fail the command only for a broken invariant: a row in the payload with no owner action, a planted item in outbound text,
+   or a payload row that no suggestion explains.
 3. THE script SHALL run with the **Fake_Device_Model** in tests and CI (it proves the plumbing and the invariants and SHALL say "plumbing
    run, no accuracy claim" in its output), and with the **real on-device model** from a page in the module (`check/eval.html`, desktop Chrome)
    because the model only exists in a browser (Question 6). The two share one runner.
-4. THE Router's safety properties (B1 to B12 of the design) SHALL be property-based tests: **for any transaction and any model answer, no
-   outbound payload contains a personal row or a Code_Layer_Item.**
-5. THE evaluation SHALL NOT use owner rules or answers. Its figures are the model's and the code's alone.
+4. THE Router's safety properties (B1 to B14 of the design) SHALL be property-based tests: **for any transaction and any model answer, no
+   outbound payload contains a personal row or a Code_Layer_Item with no owner action; and after "Confirm suggestions" no planted
+   Code_Layer_Item is in any outbound text, and no row that code decided (a health row, a person-to-person row) is in the payload.**
+5. THE evaluation SHALL NOT use owner rules or answers other than the one simulated action, "Confirm suggestions". Its figures are the
+   model's and the code's alone.
 
 ### Requirement 16: Example business and languages
 

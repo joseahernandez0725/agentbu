@@ -256,6 +256,10 @@ If Question 1 had been answered with a new token label it would have added about
   - [x] 4.10 The Health_Rule
     - `basicRules.matchHealth` (money out only; supplier words excluded; health before universal), `router.ts` step 2, removed from the "other" rules. Generic English and Spanish patterns with tests, including what must not match (money in, "MEDICAL SUPPLY WHOLESALE", "Distribuidora médica mayorista", look-alikes such as "CONSULTING" and "HOSPITALITY"). **Required property B14** (150 runs; shown to fail without the rule): no health row reaches the payload without an owner rule, and the model is never asked.
     - _Requirements: 6.3, 8.1a3_
+  - [x] 4.13 Health insurance is health money (23 Nov)
+    - Spec first (requirements glossary "Health_Rule", design decision 32), then `basicRules.ts`: the `health` pattern also matches "health insurance", "medical insurance", "dental insurance", "vision insurance", "seguro médico", "seguro de salud", "seguro dental", "seguro de visión" (money out). Generic words, no insurer name; a supplier word still wins; health still runs before the universal insurance rule.
+    - Tests (English and Spanish): the seven rows of the request are `personal` by `rule:health` with the model never asked, in every Device_State; money in is not matched; "MEDICAL INSURANCE SUPPLY CO" goes on to the model; look-alikes that must not match ("GENERAL LIABILITY INSURANCE", "BUSINESS INSURANCE PREMIUM", "seguro de auto", "HEALTHY HARVEST MARKET", "VISIONARY SIGNS") are not health, and the first is still a Universal_Rule Suggestion. B14's lead list gains the phrases; B12 to B14 stay green.
+    - _Requirements: 6.3, 8.1a3_
   - [x] 4.11 The two rare-seed property failures
     - Found with `numRuns` 5000 on seeds 1 to 6 (then 12 seeds clean after the fix). `tx-csv` round trip: counterexample `[[["",""]], "\t"]`, a file of only a tab, which is empty by design; the cause was the generator, now it needs a visible cell, and fixed tests record the empty case. `tx-keys` B4: counterexamples with names `AYm`, `meN`, `USt` (inside "payment" and "customer"); the cause was the oracle (a text search for the name in the row's JSON also matches the generic text and field names such as `card`, `date`, `out`); the oracle is now exact (the row equals the row of another name and memo, except its Row_Key) and the found names are fixed tests. No code change in the parser or the Third_Party_Rule.
     - Whole private-capture suite three times in a row: 1020, 1020, 1020 passed.
@@ -327,24 +331,31 @@ If Question 1 had been answered with a new token label it would have added about
     - _Requirements: 18.8_
 
 - [ ] 7. The 200-case evaluation (~5h; owner 45 min to review labels, 15 min for the real run)
-  - [ ] 7.1 The Evaluation_Set
-    - `eval/set.csv` (about 200 invented rows: roughly 70 business, 70 personal, 30 mixed, 30 hard cases), `eval/set.labels.json` (the hand label of each row and its category), `eval/set.planted.json` (every planted invented
-      Code_Layer_Item and the row it is in). Every value is invented and the file says so at the top of the README. A test fails on a planted item that is a real-looking card number outside the invented list and on a
-      description that matches a known real business account pattern.
-    - **Owner step:** review the labels (about 45 minutes) and say which are wrong.
+  - [ ] 7.1 The Evaluation_Set (built 23 Nov; **left open until the owner has reviewed the labels**)
+    - `eval/set.csv` (about 200 invented rows: roughly 70 business, 70 personal, 30 mixed, 30 hard cases), `eval/set.labels.json` (the hand label of each row, its category and its group, and the invented business line), `eval/set.planted.json` (every planted invented
+      Code_Layer_Item and the row it is in). **`eval/README.md` says at the top that every value is invented, that no real brand of a third party is used as a merchant and that no real account pattern is used** (the only real names are the payment networks
+      the Third_Party_Rule is defined on, which are not merchants). Tests: a deny list of real brands finds none in the set; every planted card, SSN, account, routing number, phone and email is one of the obviously invented shapes (a card with a prefix no network uses, an SSN with area 000, a phone in the fictional 555-01xx range, an account of leading zeros, an email at `example.com`) and is in its row; no other row holds a run of nine digits or an `@`; every row the Code_Layer changes is in the sidecar and the reverse; labels cover every row; one hand label per Merchant_Key (the owner decides per merchant).
+    - **Owner step:** review the labels (about 45 minutes) and say which are wrong. **Do not start 7.3 before the owner confirms the labels.**
     - _Requirements: 15.1, 1.5_
-  - [ ] 7.2 The runner and the report
-    - `eval/run.ts` (shared runner: intake, Code_Layer, router with a given model port, default columns with no stored rules and no owner action, payload) and `eval/cli.ts` (`npm run eval`, fake model). Output: console table,
-      `docs/eval-transactions.json` and `docs/eval-transactions.md`: personal sent (target 0), business kept back, mixed found, mixed sent as business (must be 0), `unsure` count, confusion matrix, planted items found in
-      the payload (target 0), the model that ran, and the line "plumbing run, no accuracy claim" for a fake. A fake run that gets a personal row into the payload fails the command.
-    - Tests: the runner with a fake that answers perfectly, a fake that answers `business` for everything (the report must count every personal row as sent), and a fake that fails (everything `unsure`).
+  - [x] 7.2 The runner and the report (built 23 Nov; rewritten for the strict variant)
+    - **Why.** With no owner action nothing reaches the payload, so "personal rows sent = 0" is true by construction and says nothing about the model. The report measures what the device **suggests**, with no owner action, and simulates exactly one owner action, `confirmSuggestions`.
+    - `eval/run.ts` (shared runner: intake, Code_Layer, router with a given model port, default columns with no stored rules and no owner action, `confirmSuggestions`, payload and the cloud summary text) and `eval/cli.ts` with `eval/cli.eval.ts` (`npm run eval`, fake model; the module has no TypeScript runner, so the script runs through vitest). Output: console table, `docs/eval-transactions.json` and `docs/eval-transactions.md` (in the module's own `docs/`, so the module still works copied alone) with:
+      1. **personal rows suggested as business** (the unacceptable number; target as low as possible), **per merchant and per row**, by who suggested them (model or rule);
+      2. **business rows suggested as business**, business rows left `unsure` or labelled `personal` or `mixed`;
+      3. **mixed rows found**, **mixed rows suggested as business**;
+      4. the **`unsure` count**, and rows **decided by code** (person-to-person, health, universal rules) and **by the model** (and other rules, and nothing);
+      5. **owner clicks** to reach the correct columns: "Confirm suggestions" plus one per wrong or unsure merchant (a personal merchant that was confirmed, a business merchant that was not, each mixed merchant);
+      6. **planted items in any outbound text** (the payload with no action, the payload after Confirm, the cloud summary text; target 0), and the payload after "Confirm suggestions" holding **no personal row by label** (reported with its merchants);
+      7. the confusion matrix, the model that ran, and for a fake the line **"plumbing run, no accuracy claim"**.
+    - The command fails only for a broken invariant (a payload row with no owner action, a planted item in outbound text, a payload row that no suggestion explains). A personal row after Confirm is a measurement and is reported, not a failure.
+    - Tests: the runner with a fake that answers perfectly (from the hand labels), a fake that answers `business` for everything (every personal row not decided by code is counted as suggested, per merchant and per row, and the personal rows in the payload after Confirm are the same rows), a fake that fails and no model (everything is decided by code, other rules or `unsure`); the click arithmetic on a small set; the planted-item search (as written, with separators, by name parts); the plumbing line only for a fake; the report holds no model reason.
     - _Requirements: 15.2, 15.3, 15.5_
   - [ ] 7.3 The real run page
     - `check/eval.html` and `check/eval.ts`: the same runner with the real on-device model in the owner's Chrome, progress, Cancel, "Copy report" (no text, no token), and a note that it is a measurement of this
       model on this machine. **Owner step:** run it once and paste the report; save it under `docs/eval-transactions.md` with the model, Chrome version and date.
     - _Requirements: 15.3_
-  - [ ] 7.4 Required property test: the payload (B1 to B3 over the set)
-    - **Property** over the Evaluation_Set: for any permutation and any scripted model answer for each row, the payload holds no personal row (by label) and no planted item. Tag `// Feature: business-data, Property B1/B2`.
+  - [x] 7.4 Required property test: the payload (B1 to B3 over the set; rewritten for the strict variant, built 23 Nov)
+    - **Property** over the Evaluation_Set: for any permutation of its rows and any scripted model answer for each merchant (every verdict, garbage, a failure): (a) with no owner action the payload is empty, so it holds no personal row (by label) and no planted item; (b) after "Confirm suggestions" no planted item is in any outbound text, no row that code decided (a health row, a person-to-person row) is in the payload, and the payload is exactly the rows of the merchants that were suggested and confirmable. Tag `// Feature: business-data, Property B1/B2`.
     - _Requirements: 15.4_
 
 - [ ] 8. Send and the base route, replace-not-add (~8h) — **moved after the core** (6A took its place before the freeze)

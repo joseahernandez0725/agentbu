@@ -49,13 +49,17 @@ export const UNIVERSAL_RULES: readonly BasicRule[] = [
  *    supplier. It is not decided by this rule; it goes on to the model and, if the model says `business`, to "To confirm".
  *  - When a description matches a health pattern AND a universal rule ("MEDICAL ... INSURANCE"), health wins: the row stays on the device
  *    and the owner can move it. Wrongly keeping a row is safe; wrongly sending one is not.
+ *  - Health insurance is health money (23 Nov): "health / dental / vision insurance" and "seguro de salud / dental / de visión" match here, so
+ *    they are decided before the universal insurance rule and are personal, not even suggested. "medical insurance" and "seguro médico"
+ *    are already matched by `medical` and `médico`. Generic phrases only: no insurer's name. Other insurance ("GENERAL LIABILITY INSURANCE",
+ *    "seguro de auto") is not health and stays a universal Suggestion.
  * Generic English and Spanish words, no industry word, written for this product.
  */
 export const HEALTH_RULES: readonly BasicRule[] = [
   {
     name: "health",
     label: "personal",
-    pattern: /\b(?:copay|co-pay|copago|clinic|cl[ií]nica|hospital|pharmacy|farmacia|doctor|doctora|m[eé]dic[oa]|medical|consulta|urgent care|physician|dentist|dentista)\b/i,
+    pattern: /\b(?:copay|co-pay|copago|clinic|cl[ií]nica|hospital|pharmacy|farmacia|doctor|doctora|m[eé]dic[oa]|medical|consulta|urgent care|physician|dentist|dentista|(?:health|dental|vision) insurance|seguro (?:de salud|dental|de visi[oó]n))\b/i,
     example: "FAMILY CLINIC DOCTOR COPAY",
   },
 ];

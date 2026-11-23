@@ -1,0 +1,49 @@
+{
+ "items": [
+  {
+   "row": 26,
+   "kind": "name",
+   "value": "Devon Albrecht"
+  },
+  {
+   "row": 34,
+   "kind": "account",
+   "value": "0000123456"
+  },
+  {
+   "row": 34,
+   "kind": "routing",
+   "value": "000000018"
+  },
+  {
+   "row": 64,
+   "kind": "name",
+   "value": "Marisol Quintero"
+  },
+  {
+   "row": 98,
+   "kind": "email",
+   "value": "pat.rivera@example.com"
+  },
+  {
+   "row": 103,
+   "kind": "ssn",
+   "value": "000-12-3456"
+  },
+  {
+   "row": 122,
+   "kind": "phone",
+   "value": "(555) 555-0142"
+  },
+  {
+   "row": 149,
+   "kind": "phone",
+   "value": "555-555-0177"
+  },
+  {
+   "row": 163,
+   "kind": "card",
+   "value": "9999 0000 1111 2222"
+  }
+ ]
+}

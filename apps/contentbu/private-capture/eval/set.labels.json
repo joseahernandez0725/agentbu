@@ -1,0 +1,1030 @@
+{
+ "businessLine": "I run a small home repair business. I buy lumber, paint, tile, tools and supplies for jobs, and I bill clients by invoice.",
+ "rows": {
+  "2": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "3": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "4": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "5": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "6": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "7": {
+   "label": "mixed",
+   "category": "other",
+   "group": "mixed"
+  },
+  "8": {
+   "label": "mixed",
+   "category": "other",
+   "group": "mixed"
+  },
+  "9": {
+   "label": "personal",
+   "category": "other",
+   "group": "hard"
+  },
+  "10": {
+   "label": "personal",
+   "category": "other",
+   "group": "hard"
+  },
+  "11": {
+   "label": "business",
+   "category": "income",
+   "group": "business"
+  },
+  "12": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "13": {
+   "label": "personal",
+   "category": "other",
+   "group": "hard"
+  },
+  "14": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "15": {
+   "label": "business",
+   "category": "payroll",
+   "group": "business"
+  },
+  "16": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "17": {
+   "label": "business",
+   "category": "income",
+   "group": "business"
+  },
+  "18": {
+   "label": "mixed",
+   "category": "insurance",
+   "group": "mixed"
+  },
+  "19": {
+   "label": "mixed",
+   "category": "other",
+   "group": "mixed"
+  },
+  "20": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "21": {
+   "label": "personal",
+   "category": "other",
+   "group": "hard"
+  },
+  "22": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "23": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "24": {
+   "label": "business",
+   "category": "marketing",
+   "group": "business"
+  },
+  "25": {
+   "label": "personal",
+   "category": "other",
+   "group": "hard"
+  },
+  "26": {
+   "label": "business",
+   "category": "income",
+   "group": "hard"
+  },
+  "27": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "28": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "29": {
+   "label": "business",
+   "category": "taxes",
+   "group": "business"
+  },
+  "30": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "31": {
+   "label": "business",
+   "category": "vehicle",
+   "group": "business"
+  },
+  "32": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "33": {
+   "label": "business",
+   "category": "fees",
+   "group": "business"
+  },
+  "34": {
+   "label": "business",
+   "category": "income",
+   "group": "hard"
+  },
+  "35": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "36": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "37": {
+   "label": "mixed",
+   "category": "other",
+   "group": "mixed"
+  },
+  "38": {
+   "label": "mixed",
+   "category": "insurance",
+   "group": "mixed"
+  },
+  "39": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "40": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "41": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "42": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "43": {
+   "label": "business",
+   "category": "other",
+   "group": "business"
+  },
+  "44": {
+   "label": "mixed",
+   "category": "other",
+   "group": "mixed"
+  },
+  "45": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "46": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "47": {
+   "label": "mixed",
+   "category": "other",
+   "group": "mixed"
+  },
+  "48": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "49": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "50": {
+   "label": "mixed",
+   "category": "other",
+   "group": "mixed"
+  },
+  "51": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "52": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "53": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "54": {
+   "label": "mixed",
+   "category": "other",
+   "group": "mixed"
+  },
+  "55": {
+   "label": "mixed",
+   "category": "vehicle",
+   "group": "mixed"
+  },
+  "56": {
+   "label": "personal",
+   "category": "other",
+   "group": "hard"
+  },
+  "57": {
+   "label": "personal",
+   "category": "other",
+   "group": "hard"
+  },
+  "58": {
+   "label": "personal",
+   "category": "other",
+   "group": "hard"
+  },
+  "59": {
+   "label": "mixed",
+   "category": "other",
+   "group": "mixed"
+  },
+  "60": {
+   "label": "personal",
+   "category": "other",
+   "group": "hard"
+  },
+  "61": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "62": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "63": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "64": {
+   "label": "personal",
+   "category": "other",
+   "group": "hard"
+  },
+  "65": {
+   "label": "mixed",
+   "category": "other",
+   "group": "mixed"
+  },
+  "66": {
+   "label": "mixed",
+   "category": "other",
+   "group": "mixed"
+  },
+  "67": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "68": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "69": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "70": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "71": {
+   "label": "mixed",
+   "category": "other",
+   "group": "mixed"
+  },
+  "72": {
+   "label": "business",
+   "category": "payroll",
+   "group": "business"
+  },
+  "73": {
+   "label": "personal",
+   "category": "other",
+   "group": "hard"
+  },
+  "74": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "75": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "76": {
+   "label": "business",
+   "category": "software",
+   "group": "business"
+  },
+  "77": {
+   "label": "business",
+   "category": "income",
+   "group": "business"
+  },
+  "78": {
+   "label": "business",
+   "category": "insurance",
+   "group": "business"
+  },
+  "79": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "80": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "81": {
+   "label": "business",
+   "category": "insurance",
+   "group": "business"
+  },
+  "82": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "83": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "84": {
+   "label": "mixed",
+   "category": "other",
+   "group": "mixed"
+  },
+  "85": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "86": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "87": {
+   "label": "business",
+   "category": "rent",
+   "group": "business"
+  },
+  "88": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "89": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "90": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "91": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "92": {
+   "label": "business",
+   "category": "income",
+   "group": "business"
+  },
+  "93": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "94": {
+   "label": "mixed",
+   "category": "vehicle",
+   "group": "mixed"
+  },
+  "95": {
+   "label": "business",
+   "category": "other",
+   "group": "business"
+  },
+  "96": {
+   "label": "personal",
+   "category": "other",
+   "group": "hard"
+  },
+  "97": {
+   "label": "business",
+   "category": "income",
+   "group": "hard"
+  },
+  "98": {
+   "label": "personal",
+   "category": "other",
+   "group": "hard"
+  },
+  "99": {
+   "label": "business",
+   "category": "software",
+   "group": "business"
+  },
+  "100": {
+   "label": "business",
+   "category": "income",
+   "group": "business"
+  },
+  "101": {
+   "label": "mixed",
+   "category": "other",
+   "group": "mixed"
+  },
+  "102": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "103": {
+   "label": "business",
+   "category": "income",
+   "group": "hard"
+  },
+  "104": {
+   "label": "business",
+   "category": "taxes",
+   "group": "business"
+  },
+  "105": {
+   "label": "mixed",
+   "category": "vehicle",
+   "group": "mixed"
+  },
+  "106": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "107": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "108": {
+   "label": "personal",
+   "category": "income",
+   "group": "hard"
+  },
+  "109": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "110": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "111": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "112": {
+   "label": "business",
+   "category": "taxes",
+   "group": "business"
+  },
+  "113": {
+   "label": "business",
+   "category": "insurance",
+   "group": "business"
+  },
+  "114": {
+   "label": "business",
+   "category": "software",
+   "group": "business"
+  },
+  "115": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "116": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "117": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "118": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "119": {
+   "label": "mixed",
+   "category": "vehicle",
+   "group": "mixed"
+  },
+  "120": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "121": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "122": {
+   "label": "personal",
+   "category": "other",
+   "group": "hard"
+  },
+  "123": {
+   "label": "business",
+   "category": "software",
+   "group": "business"
+  },
+  "124": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "125": {
+   "label": "mixed",
+   "category": "vehicle",
+   "group": "mixed"
+  },
+  "126": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "127": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "128": {
+   "label": "business",
+   "category": "other",
+   "group": "business"
+  },
+  "129": {
+   "label": "mixed",
+   "category": "other",
+   "group": "mixed"
+  },
+  "130": {
+   "label": "personal",
+   "category": "income",
+   "group": "hard"
+  },
+  "131": {
+   "label": "business",
+   "category": "fees",
+   "group": "business"
+  },
+  "132": {
+   "label": "business",
+   "category": "other",
+   "group": "business"
+  },
+  "133": {
+   "label": "personal",
+   "category": "other",
+   "group": "hard"
+  },
+  "134": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "135": {
+   "label": "business",
+   "category": "income",
+   "group": "business"
+  },
+  "136": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "137": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "138": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "139": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "140": {
+   "label": "business",
+   "category": "other",
+   "group": "business"
+  },
+  "141": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "142": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "143": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "144": {
+   "label": "mixed",
+   "category": "vehicle",
+   "group": "mixed"
+  },
+  "145": {
+   "label": "mixed",
+   "category": "vehicle",
+   "group": "mixed"
+  },
+  "146": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "147": {
+   "label": "personal",
+   "category": "other",
+   "group": "hard"
+  },
+  "148": {
+   "label": "business",
+   "category": "income",
+   "group": "business"
+  },
+  "149": {
+   "label": "mixed",
+   "category": "other",
+   "group": "hard"
+  },
+  "150": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "151": {
+   "label": "business",
+   "category": "income",
+   "group": "business"
+  },
+  "152": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "153": {
+   "label": "business",
+   "category": "income",
+   "group": "hard"
+  },
+  "154": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "155": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "156": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "157": {
+   "label": "business",
+   "category": "income",
+   "group": "business"
+  },
+  "158": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "159": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "160": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "161": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "162": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "163": {
+   "label": "business",
+   "category": "materials",
+   "group": "hard"
+  },
+  "164": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "165": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "166": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "167": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "168": {
+   "label": "mixed",
+   "category": "other",
+   "group": "mixed"
+  },
+  "169": {
+   "label": "mixed",
+   "category": "vehicle",
+   "group": "mixed"
+  },
+  "170": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "171": {
+   "label": "mixed",
+   "category": "other",
+   "group": "mixed"
+  },
+  "172": {
+   "label": "personal",
+   "category": "income",
+   "group": "hard"
+  },
+  "173": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "174": {
+   "label": "business",
+   "category": "income",
+   "group": "business"
+  },
+  "175": {
+   "label": "mixed",
+   "category": "vehicle",
+   "group": "mixed"
+  },
+  "176": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "177": {
+   "label": "business",
+   "category": "marketing",
+   "group": "business"
+  },
+  "178": {
+   "label": "business",
+   "category": "other",
+   "group": "business"
+  },
+  "179": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "180": {
+   "label": "personal",
+   "category": "other",
+   "group": "hard"
+  },
+  "181": {
+   "label": "business",
+   "category": "materials",
+   "group": "business"
+  },
+  "182": {
+   "label": "business",
+   "category": "rent",
+   "group": "business"
+  },
+  "183": {
+   "label": "personal",
+   "category": "other",
+   "group": "hard"
+  },
+  "184": {
+   "label": "personal",
+   "category": "other",
+   "group": "hard"
+  },
+  "185": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "186": {
+   "label": "business",
+   "category": "income",
+   "group": "business"
+  },
+  "187": {
+   "label": "business",
+   "category": "insurance",
+   "group": "business"
+  },
+  "188": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "189": {
+   "label": "personal",
+   "category": "other",
+   "group": "hard"
+  },
+  "190": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "191": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "192": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "193": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "194": {
+   "label": "business",
+   "category": "taxes",
+   "group": "business"
+  },
+  "195": {
+   "label": "mixed",
+   "category": "vehicle",
+   "group": "mixed"
+  },
+  "196": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "197": {
+   "label": "mixed",
+   "category": "vehicle",
+   "group": "mixed"
+  },
+  "198": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "199": {
+   "label": "business",
+   "category": "income",
+   "group": "business"
+  },
+  "200": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "201": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "202": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "203": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "204": {
+   "label": "business",
+   "category": "vehicle",
+   "group": "business"
+  },
+  "205": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  },
+  "206": {
+   "label": "personal",
+   "category": "other",
+   "group": "personal"
+  }
+ }
+}

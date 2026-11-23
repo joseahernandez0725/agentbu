@@ -111,6 +111,35 @@ describe("the basic rules", () => {
     for (const d of ["CONSULTING GROUP INVOICE", "DOCTORATE PRESS", "MEDICALERT TAGS", "CLINICAL TRIALS WORLD", "HOSPITALITY SUITES", "PHARMACYCLE"]) expect(matchHealth(cl(d), "out"), d).toBeNull();
     for (const d of ["THE HOME DEPOT #0623", "NETFLIX.COM", "MYSTERY MERCHANT", "GENERAL LIABILITY INSURANCE PREMIUM"]) expect(matchHealth(cl(d), "out"), d).toBeNull();
   });
+  it("health insurance is health money (23 Nov): English and Spanish phrases, money out, are personal; no insurer name is needed", () => {
+    const insurance = [
+      "HEALTH INSURANCE PREMIUM", "MEDICAL INSURANCE", "DENTAL INSURANCE", "VISION INSURANCE", "SEGURO MEDICO", "SEGURO DE SALUD", "SEGURO DENTAL",
+      "Seguro de visión mensual", "Prima de seguro de salud", "DENTAL INSURANCE PMT 0045",
+    ];
+    for (const d of insurance) expect(matchHealth(cl(d), "out"), d).toEqual({ name: "health", label: "personal" });
+    // Money in is not the owner's personal spending.
+    for (const d of ["HEALTH INSURANCE PREMIUM", "SEGURO DE SALUD"]) expect(matchHealth(cl(d), "in"), d).toBeNull();
+    // A supplier word still wins, as for the other health words: the row goes on to the model.
+    for (const d of ["MEDICAL INSURANCE SUPPLY CO", "Distribuidora de seguro dental"]) expect(matchHealth(cl(d), "out"), d).toBeNull();
+    // Look-alikes: other insurance and words that only contain a health word are not health.
+    for (const d of ["GENERAL LIABILITY INSURANCE", "BUSINESS INSURANCE PREMIUM", "COMMERCIAL AUTO INSURANCE", "Seguro de auto", "Seguro del negocio", "HEALTHY HARVEST MARKET", "VISIONARY SIGNS", "DENTALCORP LLC", "UNHEALTH INSURANCE"]) {
+      expect(matchHealth(cl(d), "out"), d).toBeNull();
+    }
+  });
+  it("health insurance is decided before the universal insurance rule, and the model is never asked; other insurance is still only a universal suggestion", async () => {
+    for (const state of ["available", "downloadable", "unavailable"] as const) {
+      const model = new FakeTransactionModel(state, { kind: "answer", text: "business" });
+      model.failIfCalled = true;
+      for (const d of ["HEALTH INSURANCE PREMIUM", "MEDICAL INSURANCE", "DENTAL INSURANCE", "VISION INSURANCE", "SEGURO MEDICO", "SEGURO DE SALUD", "SEGURO DENTAL"]) {
+        // The universal rule would match most of these; health must win.
+        expect(await label(d, deps(model)), `${d} ${state}`).toEqual({ label: "personal", source: "basic-rules", reason: "rule:health" });
+      }
+      expect(model.attempts).toBe(0);
+      expect(await label("GENERAL LIABILITY INSURANCE", deps(model)), state).toEqual({ label: "unsure", source: "basic-rules", reason: "rule:insurance", suggested: true });
+    }
+    expect(matchUniversal(cl("HEALTH INSURANCE PREMIUM"), "out")?.name).toBe("insurance");
+    expect(matchUniversal(cl("DENTAL INSURANCE"), "out")?.name).toBe("insurance");
+  });
   it("health is decided by code before the model: personal, never asked, in every Device_State; the owner's rule still wins", async () => {
     for (const state of ["available", "downloadable", "unavailable"] as const) {
       const model = new FakeTransactionModel(state, { kind: "answer", text: "business" });
@@ -506,7 +535,7 @@ describe("Property B13: rows reach the payload only through an owner rule (a cli
 
 // Feature: business-data, Property B14
 describe("Property B14: no health row reaches the payload without an owner rule", () => {
-  const lead = fc.constantFrom("KAISER PERMANENTE COPAY", "FAMILY CLINIC", "CITY HOSPITAL", "WALGREENS PHARMACY", "DOCTOR VISIT", "URGENT CARE", "Copago", "Clínica", "FARMACIA", "Consulta médica", "MEDICAL PLAN INSURANCE");
+  const lead = fc.constantFrom("KAISER PERMANENTE COPAY", "FAMILY CLINIC", "CITY HOSPITAL", "WALGREENS PHARMACY", "DOCTOR VISIT", "URGENT CARE", "Copago", "Clínica", "FARMACIA", "Consulta médica", "MEDICAL PLAN INSURANCE", "HEALTH INSURANCE PREMIUM", "DENTAL INSURANCE", "VISION INSURANCE", "Seguro de salud", "SEGURO DENTAL");
   const tail = fc.constantFrom("", " #1042", " SAN JOSE CA", " PAYMENT", " 2026", " RENT");
   const script = fc.oneof(
     fc.constantFrom(...VERDICTS).map((t): TxScript => ({ kind: "answer", text: t })),
