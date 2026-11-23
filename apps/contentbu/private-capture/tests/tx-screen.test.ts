@@ -484,7 +484,7 @@ describe("the cloud summary of the business column", () => {
     // Only the rows of "Goes to the cloud" (the rent, the insurance and the payroll fee), cleaned; nothing from "Stays on this device".
     for (const d of ["MONTHLY RENT STUDIO LEASE PAYMENT", "GENERAL LIABILITY INSURANCE PREMIUM", "ADP PAYROLL FEES"]) expect(calls[0].turn).toContain(d);
     expect(calls[0].turn).not.toMatch(/NETFLIX|Pat Lee|fence memo|customer payment|payment to a person/);
-    expect(calls[0].turn).toContain("2026-03-01 | MONTHLY RENT STUDIO LEASE PAYMENT | -1800.00");
+    expect(calls[0].turn).toContain("2026-03-01 | MONTHLY RENT STUDIO LEASE PAYMENT | -1,800.00");
     expect(calls[0].turn).not.toMatch(/cents|-180000|other/);
     const box = root.querySelector("#tx-summary-answer")!;
     expect(box.textContent).toContain(en.summaryLabel);
@@ -569,6 +569,115 @@ describe("the cloud summary of the business column", () => {
     expect((cloud as FakeCloudSummary).calls[0].instruction).toBe(cloudSummaryInstruction("es"));
     expect(root.querySelector("#tx-summary-answer")!.textContent).toContain(es.summaryLabel);
     expect(root.querySelector("#tx-summary-answer")!.textContent).toContain(es.summaryTotals("0.00", "-1,938.00", "-1,938.00"));
+  });
+});
+
+describe("every row, in either column, lets the owner choose Business, Personal or Mixed", () => {
+  const ROW_CSV = ["Date,Description,Amount", "2026-03-01,MONTHLY RENT STUDIO LEASE PAYMENT,-1800.00", "2026-03-02,VERIZON WIRELESS PAYMENT,-120.00", "2026-03-03,VERIZON WIRELESS PAYMENT,-33.33", "2026-03-04,NETFLIX.COM,-15.49"].join("\n");
+  // The model says Personal for the phone bill (the owner's finding) and Personal for the streaming service.
+  const personalModel = () => new FakeTransactionModel("available", { kind: "by-turn", answer: () => "personal" });
+  const rowOf = (listId: string, text: string) => [...root.querySelectorAll(`#${listId} li.tx-row`)].find((x) => x.textContent!.includes(text))!;
+  const choose = (row: Element, label: "business" | "personal" | "mixed") => (row.querySelector(`.tx-row-decide[aria-label^="${en.labels[label]}:"]`) as HTMLButtonElement).click();
+
+  it("a row the model called Personal offers Business, Personal and Mixed, as buttons with accessible names, in both columns", async () => {
+    await check(await open(personalModel(), { csv: ROW_CSV }));
+    for (const [list, text] of [["tx-list-stays", "VERIZON"], ["tx-list-stays", "NETFLIX"], ["tx-list-cloud", "RENT"]] as const) {
+      const row = rowOf(list, text);
+      const buttons = [...row.querySelectorAll(".tx-row-decide")] as HTMLButtonElement[];
+      expect(buttons.map((b) => b.textContent), `${list} ${text}`).toEqual([en.labels.business, en.labels.personal, en.labels.mixed]);
+      for (const b of buttons) {
+        expect(b.tagName).toBe("BUTTON");
+        expect(b.type).toBe("button");
+        expect(b.getAttribute("aria-label")).toMatch(/^\w+: /);
+        expect(b.tabIndex).toBeGreaterThanOrEqual(0);
+      }
+    }
+    // The current label is shown as pressed (the model's Personal), and the others are not.
+    const verizon = rowOf("tx-list-stays", "VERIZON");
+    expect([...verizon.querySelectorAll(".tx-row-decide")].map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "true", "false"]);
+    // The move buttons are still there.
+    expect(verizon.querySelector(".tx-move")).not.toBeNull();
+    expect(verizon.querySelector(".tx-move-one")).not.toBeNull();
+  });
+  it("Mixed on a Personal row opens the percentage dialog; 60 saves a rule for the merchant and sends only that share to the cloud rows", async () => {
+    await check(await open(personalModel(), { csv: ROW_CSV }));
+    choose(rowOf("tx-list-stays", "VERIZON"), "mixed");
+    expect(root.querySelector("#tx-percent-title")!.textContent).toBe(en.percentTitle("verizon wireless payment"));
+    expect(root.querySelector("#tx-list-cloud")!.textContent).not.toContain("VERIZON"); // it stays until a percentage is saved
+    (root.querySelector("#tx-percent-input") as HTMLInputElement).value = "60";
+    click("#tx-percent-save");
+    expect(JSON.parse(store.get(RULES_KEY)!)["verizon wireless payment|out"]).toMatchObject({ label: "mixed", percent: 60 });
+    expect(rowOf("tx-list-cloud", "VERIZON").textContent).toContain(en.mixedRowLine(60, "-72.00"));
+    expect(root.querySelector("#tx-list-cloud")!.textContent).toContain(en.mixedRowLine(60, "-20.00"));
+  });
+  it("Business moves the merchant to the cloud as a rule, and Personal moves it back; both are in a row of either column", async () => {
+    await check(await open(personalModel(), { csv: ROW_CSV }));
+    choose(rowOf("tx-list-stays", "NETFLIX"), "business");
+    expect(rowOf("tx-list-cloud", "NETFLIX")).toBeDefined();
+    expect(JSON.parse(store.get(RULES_KEY)!)["netflix.com|out"].label).toBe("business");
+    choose(rowOf("tx-list-cloud", "NETFLIX"), "personal");
+    expect(root.querySelector("#tx-list-cloud")!.textContent).not.toContain("NETFLIX");
+    expect(JSON.parse(store.get(RULES_KEY)!)["netflix.com|out"].label).toBe("personal");
+    choose(rowOf("tx-list-cloud", "RENT"), "personal");
+    expect(root.querySelector("#tx-list-cloud")!.textContent).not.toContain("RENT");
+  });
+  it("Mixed on a row that is already Mixed reopens the dialog with its percentage and changes nothing until saved", async () => {
+    await check(await open(personalModel(), { csv: ROW_CSV }));
+    choose(rowOf("tx-list-stays", "VERIZON"), "mixed");
+    (root.querySelector("#tx-percent-input") as HTMLInputElement).value = "60";
+    click("#tx-percent-save");
+    choose(rowOf("tx-list-cloud", "VERIZON"), "mixed");
+    expect((root.querySelector("#tx-percent-input") as HTMLInputElement).value).toBe("60");
+    click("#tx-percent-cancel");
+    expect(JSON.parse(store.get(RULES_KEY)!)["verizon wireless payment|out"].percent).toBe(60);
+  });
+  it("'Only this row' still works for one row, including a percentage for one row of a Personal merchant, and saves no rule", async () => {
+    await check(await open(personalModel(), { csv: ROW_CSV }));
+    const first = rowOf("tx-list-stays", "VERIZON");
+    (first.querySelector(".tx-set-percent-one") as HTMLButtonElement).click();
+    expect(root.querySelector("#tx-percent-save")!.textContent).toBe(en.percentSaveOne);
+    (root.querySelector("#tx-percent-input") as HTMLInputElement).value = "50";
+    click("#tx-percent-save");
+    expect(store.get(RULES_KEY)).toBeNull();
+    expect(root.querySelector("#tx-list-cloud")!.querySelectorAll("li.tx-row")).toHaveLength(2); // the rent and the one Verizon row
+    expect(root.querySelector("#tx-list-stays")!.textContent).toContain("VERIZON"); // the other Verizon row stays
+    // The move of one row still works too.
+    (rowOf("tx-list-stays", "NETFLIX").querySelector(".tx-move-one") as HTMLButtonElement).click();
+    expect(root.querySelector("#tx-list-cloud")!.textContent).toContain("NETFLIX");
+    expect(store.get(RULES_KEY)).toBeNull();
+  });
+  it("Spanish: the three choices read Negocio, Personal and Mixto, with accessible names", async () => {
+    store.set(LANG_KEY, "es");
+    await check(await open(personalModel(), { csv: ROW_CSV }));
+    const row = rowOf("tx-list-stays", "VERIZON");
+    expect([...row.querySelectorAll(".tx-row-decide")].map((b) => b.textContent)).toEqual([es.labels.business, es.labels.personal, es.labels.mixed]);
+    expect(row.querySelector(".tx-row-decide")!.getAttribute("aria-label")).toBe(es.helperChoose(es.labels.business, "verizon wireless payment"));
+    choose2(row, es.labels.mixed);
+    expect(root.querySelector("#tx-percent-title")!.textContent).toBe(es.percentTitle("verizon wireless payment"));
+  });
+  const choose2 = (row: Element, text: string) => ([...row.querySelectorAll(".tx-row-decide")].find((b) => b.textContent === text) as HTMLButtonElement).click();
+
+  it("end to end: Verizon Mixed at 60%, Summarize, and the request holds 60% of each amount and nothing of the other 40%", async () => {
+    const cloud = new FakeCloudSummary({ kind: "sentences", sentences: ["The rent of $1,800.00 is the largest expense.", "Phone bills are repeated.", "No income is shown."] });
+    const remote = new FakeRemote({ regionAllowed: true });
+    store.set(SUMMARY_CONSENT_KEY, "on");
+    await check(await open(personalModel(), { csv: ROW_CSV, cloud, remote }));
+    choose(rowOf("tx-list-stays", "VERIZON"), "mixed");
+    (root.querySelector("#tx-percent-input") as HTMLInputElement).value = "60";
+    click("#tx-percent-save");
+    click("#tx-summarize");
+    await vi.waitFor(() => expect(root.querySelector("#tx-summary-answer, #tx-summary-problem")).not.toBeNull());
+    expect(root.querySelector("#tx-summary-problem")).toBeNull();
+    expect(cloud.calls).toHaveLength(1);
+    const turn = cloud.calls[0].turn;
+    // 60% of 120.00 is 72.00 and 60% of 33.33 is 20.00 (19.998 rounded half away from zero), written as the screen writes them.
+    expect(turn).toContain("2026-03-02 | VERIZON WIRELESS PAYMENT | -72.00");
+    expect(turn).toContain("2026-03-03 | VERIZON WIRELESS PAYMENT | -20.00");
+    expect(turn).toContain("2026-03-01 | MONTHLY RENT STUDIO LEASE PAYMENT | -1,800.00");
+    // Nothing of the other 40% (48.00 and 13.33), nothing of the original amounts, no percentage, no personal row.
+    expect(turn).not.toMatch(/48\.00|13\.33|120\.00|33\.33|60%|\b60\b|percent|NETFLIX|cents/i);
+    // The totals are of the shares: -1,800.00 - 72.00 - 20.00.
+    expect(turn).toContain("expense total: -1,892.00");
   });
 });
 

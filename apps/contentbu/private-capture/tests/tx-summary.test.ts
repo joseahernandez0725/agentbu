@@ -3,7 +3,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { applyDecisions, columnOf, confirmSuggestions, decideMerchant, move, type LabeledRow } from "../src/transactions/columns";
-import { shareCents } from "../src/transactions/money";
+import { formatMoney, shareCents } from "../src/transactions/money";
 import { buildOutbound, truncateDescription } from "../src/transactions/payload";
 import { prepareRows } from "../src/transactions/rows";
 import { classifyRows, type Decision } from "../src/transactions/router";
@@ -94,13 +94,13 @@ describe("the payload: exactly the rows of the business column, four fields each
     const text = summaryText(p);
     // Cents stay the unit in the code; the text writes dollars and cents, a sign and two decimals.
     expect(text).toContain("income total: 750.50");
-    expect(text).toContain("expense total: -1245.50");
+    expect(text).toContain("expense total: -1,245.50");
     expect(text).toContain("net total: -495.00");
     expect(text).toContain("rows: 4");
     expect(text).not.toMatch(/cents|75050|124550|49500/);
     const rowLines = text.split("\n").slice(text.split("\n").indexOf("rows (date | description | amount):") + 1);
     expect(rowLines).toHaveLength(4);
-    expect(rowLines.every((l) => /^2026-02-01 \| .+ \| -?\d+\.\d{2}$/.test(l))).toBe(true);
+    expect(rowLines.every((l) => /^2026-02-01 \| .+ \| -?[\d,]+\.\d{2}$/.test(l))).toBe(true);
     expect(rowLines).toContain("2026-02-01 | CLIENT PAYMENT INVOICE | 500.00");
     expect(rowLines).toContain("2026-02-01 | WATER UTILITY BILL | -45.50");
     expect(totals.income + totals.expenses).toBe(totals.net);
@@ -120,7 +120,7 @@ describe("the payload: exactly the rows of the business column, four fields each
     const text = summaryText(p);
     expect(text).toContain("WATER UTILITY BILL | 3 | -85.51");
     expect(text).toContain("CLIENT PAYMENT INVOICE | 2 | 750.50");
-    expect(text).toContain("2026-02-01 | RENT PAYMENT | -1200.00");
+    expect(text).toContain("2026-02-01 | RENT PAYMENT | -1,200.00");
     // Exact equality of the cleaned text only: a different description is not a repeat.
     expect(repeatedDescriptions(buildSummaryPayload(labeled([["ACME SUPPLY", -100], ["ACME SUPPLIES", -100]], () => business)))).toEqual([]);
     expect(summaryText(buildSummaryPayload(labeled([["ACME SUPPLY", -100]], () => business)))).toContain("rows | total):\nnone");
@@ -207,6 +207,25 @@ describe("the number check", () => {
       "Money out was $800.00 against $1234.56 in.",
     ]) {
       expect(sentencesMatchNumbers([s], payload), s).toBe(true);
+    }
+  });
+  it("amounts are written the same way in the text sent and on screen: a sign, a thousands separator and two decimals", () => {
+    const big = buildSummaryPayload(labeled([["CLIENT PAYMENT INVOICE", 123456789], ["RENT PAYMENT", -180000], ["SMALL BILL", -5]], () => business));
+    const text = summaryText(big);
+    for (const c of [123456789, -180000, -5, 123456789 - 180000 - 5, -180005]) expect(text, String(c)).toContain(formatMoney(c));
+    expect(text).toContain("income total: 1,234,567.89");
+    expect(text).toContain("expense total: -1,800.05");
+    expect(text).toContain("2026-02-01 | RENT PAYMENT | -1,800.00");
+    expect(text).toContain("2026-02-01 | SMALL BILL | -0.05");
+    expect(text).not.toMatch(/-?\d{4,}\.\d{2}/); // no amount without its separator
+  });
+  it("accepts the amount in that form, and the same value without the separator; any other value is refused", () => {
+    const big = buildSummaryPayload(labeled([["CLIENT PAYMENT INVOICE", 123456], ["RENT PAYMENT", -180000]], () => business));
+    for (const s of ["Rent was $1,800.00.", "Rent was -1,800.00.", "Rent was $1800.00.", "Income was $1,234.56 and the net was -$565.44.", "Money out was $1,800.00 against $1,234.56 in."]) {
+      expect(sentencesMatchNumbers([s], big), s).toBe(true);
+    }
+    for (const s of ["Rent was $1,800.01.", "Rent was $1,800.", "Rent was $18,00.00.", "Rent was $1.800,00.", "Rent was $180.00.", "Income was $1,234.57."]) {
+      expect(sentencesMatchNumbers([s], big), s).toBe(false);
     }
   });
   it("refuses a number that is not in the payload, however small or plausible", () => {

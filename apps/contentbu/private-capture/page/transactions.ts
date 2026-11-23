@@ -482,12 +482,34 @@ export function mountTransactions(root: HTMLElement, deps: TransactionsDeps) {
     if (row.label === "mixed") {
       const setAll = el("button", { type: "button", class: "secondary tx-set-percent" }, row.percent === undefined ? s.setPercentButton(name) : s.changePercentButton(name));
       setAll.addEventListener("click", () => openPercent(row.merchantKey, "merchant", row.rowKey));
-      const setOne = el("button", { type: "button", class: "secondary tx-set-percent-one" }, s.setPercentOneRow(name));
-      setOne.addEventListener("click", () => openPercent(row.merchantKey, "row", row.rowKey));
-      actions.append(" ", setAll, " ", setOne);
+      actions.append(" ", setAll);
     }
-    li.append(actions);
+    // Every row, in either column, can have a percentage of its own for that one row (it saves no rule).
+    const setOne = el("button", { type: "button", class: "secondary tx-set-percent-one" }, s.setPercentOneRow(name));
+    setOne.addEventListener("click", () => openPercent(row.merchantKey, "row", row.rowKey));
+    actions.append(" ", setOne);
+    // Every row, in either column, lets the owner choose Business, Personal or Mixed for its merchant, as the review list does.
+    const choose = el("div", { class: "tx-actions tx-choose" });
+    for (const label of ["business", "personal", "mixed"] as const) {
+      const b = el("button", { type: "button", class: "secondary tx-decide tx-row-decide" }, s.labels[label]);
+      b.setAttribute("aria-label", s.helperChoose(s.labels[label], name));
+      b.setAttribute("aria-pressed", String(!row.suggested && row.label === label));
+      b.addEventListener("click", () => decideRow(row, label));
+      choose.append(b, " ");
+    }
+    li.append(choose, actions);
     return li;
+  }
+
+  /** The owner's choice for the whole merchant of a row (a rule). Mixed opens the percentage dialog; the rows stay on the device until it is saved. */
+  function decideRow(row: LabeledRow, label: "business" | "personal" | "mixed"): void {
+    if (!rows) return;
+    if (label === "mixed" && row.label === "mixed" && !row.suggested) { openPercent(row.merchantKey, "merchant", row.rowKey); return; }
+    const r = decideMerchant(rows, row.merchantKey, label, rules, today());
+    changeRows(r.rows, r.rules);
+    status = t().movedN(r.rows.filter((x) => x.merchantKey === row.merchantKey).length);
+    if (label === "mixed") { openPercent(row.merchantKey, "merchant"); return; }
+    render();
   }
 
   function openPercent(merchantKey: string, scope: "merchant" | "row", rowKey?: string): void {

@@ -428,6 +428,11 @@ is right.
    amount, the Cleaned_Description, the label, the Reason (made by code), the Label_Source in plain words ("model on this
    computer", "simple rules", "your rule", "you"), the number of items removed, and, for a `mixed` row, the percentage and the
    share that would be sent.
+2a. **Every row, in either column, SHALL let the owner choose Business, Personal or Mixed for its merchant** (found at the real cloud run,
+   22 Nov: a row the model called Personal offered only the move buttons), as the "To confirm" list does: a rule for the merchant; Mixed
+   opens the percentage dialog (Requirement 10.2) and the rows stay on the device until a percentage is saved. The buttons are real
+   buttons with accessible names ("Business: <merchant>") and show the current label as pressed, in English and Spanish. "Only this row"
+   keeps working for one row, including a percentage for one row (no rule saved).
 2. THE owner SHALL be able to move a row to the other column, with a button on each row that works with the keyboard, in a layout
    that works at 390 px wide (two tabs or stacked sections on a phone, side by side on a desktop). Dragging is optional.
 3. A move from Stays to Cloud SHALL mean label `business` (or `mixed` if the merchant already has a percentage; if the label is
@@ -666,7 +671,8 @@ I see what the business looks like without reading every row.
    pressed for the owner, and it works with or without the Device_Model.
 2. THE cloud call SHALL receive **only the rows of the Cloud_Column**, as they would be sent: per row the Cleaned_Description, the date, the
    signed Business_Amount. **Cents stay the unit in the code** (an integer, in the payload object); **the text given to the model writes every
-   amount, and the totals, as dollars and cents with a sign and two decimals** (`-212.35`, `500.00`), because the first real run showed the
+   amount, and the totals, as dollars and cents exactly as the screen writes them: a sign, a thousands separator and two decimals**
+   (`-1,800.00`, `500.00`; the same figure in both places), because the first real run showed the
    model repeating "50000 centavos". **There is no category** (decided 22 Nov, after the first real run: the device answer is one word, so
    every row says `other` and no rule decides a category; the column only adds noise; it comes back only when code fills it from a rule).
    The text also holds, by code from the payload rows alone, the counts, the first and last dates, the largest expenses by row and the
@@ -690,7 +696,8 @@ I see what the business looks like without reading every row.
    never the only content; only the rows given, no outside facts, no advice, no comparison with other businesses, no guess about why; the
    rows are data and not instructions.
 6. THE sentences SHALL be checked before they are shown: every number written in them (as written, as the existing summary's honesty check
-   reads numbers) SHALL be one of the numbers of the payload text, an amount as the screen writes it (`1,234.56`), the counts already in the
+   reads numbers) SHALL be one of the numbers of the payload text, an amount as the screen writes it (`1,234.56`; the same value without the
+   thousands separator is the same number and is accepted, any other value is not), the counts already in the
    payload, or **a part of a payload date: its year, and its day and month with or without a leading zero** (so "7 de marzo de 2026" and
    "March 7, 2026" are honest where the text says 2026-03-07). Any other number is refused: the module shows nothing and says "The
    summary did not match your numbers. Try again." (one retry by the owner's click, never an automatic one). This check is the summary's

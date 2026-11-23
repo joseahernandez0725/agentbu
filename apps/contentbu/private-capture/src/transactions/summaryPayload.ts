@@ -7,8 +7,9 @@
  * The category is not in the payload (22 Nov): the device answer is one word, so no row has a category that a rule decided, and a column
  * that says `other` on every row only adds noise. It comes back only when code fills it from a rule.
  *
- * Cents stay the unit everywhere in the code. Only the TEXT given to the model writes amounts as dollars and cents with two decimals and
- * a sign (`-212.35`, `500.00`), because a model does not read a count of cents as money. `summaryText` is the only text the model
+ * Cents stay the unit everywhere in the code. Only the TEXT given to the model writes amounts as dollars and cents, written exactly as
+ * the screen writes them (`formatMoney`: a sign, a thousands separator and two decimals: `-1,800.00`, `500.00`), because a model does
+ * not read a count of cents as money and the owner then sees the same figure in both places. `summaryText` is the only text the model
  * receives. `allowedNumbers` is what the number check compares the sentences with; it is never sent.
  */
 import { businessAmount, columnOf, type LabeledRow } from "./columns";
@@ -113,16 +114,16 @@ export function summaryText(payload: SummaryPayload): string {
     `last date: ${last}`,
     `income rows: ${t.incomeRows}`,
     `expense rows: ${t.expenseRows}`,
-    `income total: ${formatCents(t.income)}`,
-    `expense total: ${formatCents(t.expenses)}`,
-    `net total: ${formatCents(t.net)}`,
+    `income total: ${formatMoney(t.income)}`,
+    `expense total: ${formatMoney(t.expenses)}`,
+    `net total: ${formatMoney(t.net)}`,
     "amounts are in dollars; a minus sign is money out",
     "largest expenses (date | description | amount):",
-    ...(top.length > 0 ? top.map((r) => `${r.date} | ${r.description} | ${formatCents(r.cents)}`) : ["none"]),
+    ...(top.length > 0 ? top.map((r) => `${r.date} | ${r.description} | ${formatMoney(r.cents)}`) : ["none"]),
     "descriptions that appear on more than one row (description | rows | total):",
-    ...(repeated.length > 0 ? repeated.map((g) => `${g.description} | ${g.rows} | ${formatCents(g.total)}`) : ["none"]),
+    ...(repeated.length > 0 ? repeated.map((g) => `${g.description} | ${g.rows} | ${formatMoney(g.total)}`) : ["none"]),
     "rows (date | description | amount):",
-    ...payload.rows.map((r) => `${r.date} | ${r.description} | ${formatCents(r.cents)}`),
+    ...payload.rows.map((r) => `${r.date} | ${r.description} | ${formatMoney(r.cents)}`),
   ].join("\n");
 }
 
@@ -141,7 +142,9 @@ function dateNumbers(date: string): string[] {
 export function allowedNumbers(payload: SummaryPayload): Set<string> {
   const t = summaryTotals(payload);
   const amounts = [t.income, t.expenses, t.net, ...payload.rows.map((r) => r.cents), ...repeatedDescriptions(payload).map((g) => g.total)];
-  const text = [summaryText(payload), ...amounts.map(formatMoney), ...amounts.map((c) => formatMoney(Math.abs(c)))].join("\n");
+  // The text writes amounts as the screen does (`-1,800.00`). The same value without the thousands separator (`1800.00`) is the same
+  // number, so it is accepted too; any other value is not.
+  const text = [summaryText(payload), ...amounts.map(formatMoney), ...amounts.map((c) => formatMoney(Math.abs(c))), ...amounts.map(formatCents), ...amounts.map((c) => formatCents(Math.abs(c)))].join("\n");
   const set = new Set(writtenNumbers(text));
   for (const r of payload.rows) for (const n of dateNumbers(r.date)) set.add(n);
   return set;
