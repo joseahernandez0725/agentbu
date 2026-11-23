@@ -621,7 +621,11 @@ can run.
    holding invented Code_Layer_Items, ambiguous merchants, Spanish descriptions, instruction-like descriptions, and personal rows that a
    universal rule would suggest, such as a home's electric bill). **No real brand of a third party is used as a merchant and no real account
    pattern is used** (the only real names are the payment networks that the Third_Party_Rule is defined on, which are not merchants);
-   `eval/README.md` says so at the top. Every planted Code_Layer_Item is listed in a sidecar file so the report can check it. THE owner
+   `eval/README.md` says so at the top. **The owner's principle for the labels (23 Nov): "Many rows are not black and white. When the
+   right label depends on the day or on how the owner works, the label is `mixed`: it stays on the device until the owner sets a
+   percentage or moves one row."** The labels are for the invented home repair business of the set; **the product's rules do not change
+   because of them** (the fuel rule stays `mixed` and groceries stay `personal` in the product, both keeping the row on the device; the
+   report counts the clicks). The roughly 70 / 70 / 30 / 30 split is therefore of the original draft; the hand labels are the owner's. Every planted Code_Layer_Item is listed in a sidecar file so the report can check it. THE owner
    SHALL review the labels (a task step).
 2. **The strict variant changes what is measured.** With no owner action nothing reaches the payload (Requirement 8.1), so "personal rows
    sent" is 0 by construction and says nothing about the model. THE evaluation therefore SHALL measure **what the device SUGGESTS with no

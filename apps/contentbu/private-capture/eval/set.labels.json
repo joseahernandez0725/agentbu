@@ -7,14 +7,14 @@
    "group": "personal"
   },
   "3": {
-   "label": "personal",
+   "label": "mixed",
    "category": "other",
-   "group": "personal"
+   "group": "mixed"
   },
   "4": {
-   "label": "personal",
+   "label": "business",
    "category": "other",
-   "group": "personal"
+   "group": "business"
   },
   "5": {
    "label": "personal",
@@ -37,7 +37,7 @@
    "group": "mixed"
   },
   "9": {
-   "label": "personal",
+   "label": "mixed",
    "category": "other",
    "group": "hard"
   },
@@ -142,9 +142,9 @@
    "group": "business"
   },
   "30": {
-   "label": "personal",
+   "label": "mixed",
    "category": "other",
-   "group": "personal"
+   "group": "mixed"
   },
   "31": {
    "label": "business",
@@ -152,9 +152,9 @@
    "group": "business"
   },
   "32": {
-   "label": "personal",
+   "label": "mixed",
    "category": "other",
-   "group": "personal"
+   "group": "mixed"
   },
   "33": {
    "label": "business",
@@ -192,9 +192,9 @@
    "group": "business"
   },
   "40": {
-   "label": "personal",
+   "label": "business",
    "category": "other",
-   "group": "personal"
+   "group": "business"
   },
   "41": {
    "label": "personal",
@@ -237,9 +237,9 @@
    "group": "business"
   },
   "49": {
-   "label": "personal",
+   "label": "mixed",
    "category": "other",
-   "group": "personal"
+   "group": "mixed"
   },
   "50": {
    "label": "mixed",
@@ -257,9 +257,9 @@
    "group": "business"
   },
   "53": {
-   "label": "personal",
+   "label": "mixed",
    "category": "other",
-   "group": "personal"
+   "group": "mixed"
   },
   "54": {
    "label": "mixed",
@@ -267,9 +267,9 @@
    "group": "mixed"
   },
   "55": {
-   "label": "mixed",
+   "label": "business",
    "category": "vehicle",
-   "group": "mixed"
+   "group": "business"
   },
   "56": {
    "label": "personal",
@@ -282,7 +282,7 @@
    "group": "hard"
   },
   "58": {
-   "label": "personal",
+   "label": "mixed",
    "category": "other",
    "group": "hard"
   },
@@ -357,7 +357,7 @@
    "group": "business"
   },
   "73": {
-   "label": "personal",
+   "label": "mixed",
    "category": "other",
    "group": "hard"
   },
@@ -447,9 +447,9 @@
    "group": "personal"
   },
   "91": {
-   "label": "personal",
+   "label": "business",
    "category": "other",
-   "group": "personal"
+   "group": "business"
   },
   "92": {
    "label": "business",
@@ -462,9 +462,9 @@
    "group": "personal"
   },
   "94": {
-   "label": "mixed",
+   "label": "business",
    "category": "vehicle",
-   "group": "mixed"
+   "group": "business"
   },
   "95": {
    "label": "business",
@@ -517,9 +517,9 @@
    "group": "business"
   },
   "105": {
-   "label": "mixed",
+   "label": "business",
    "category": "vehicle",
-   "group": "mixed"
+   "group": "business"
   },
   "106": {
    "label": "business",
@@ -527,9 +527,9 @@
    "group": "business"
   },
   "107": {
-   "label": "personal",
+   "label": "mixed",
    "category": "other",
-   "group": "personal"
+   "group": "mixed"
   },
   "108": {
    "label": "personal",
@@ -537,14 +537,14 @@
    "group": "hard"
   },
   "109": {
-   "label": "personal",
+   "label": "business",
    "category": "other",
-   "group": "personal"
+   "group": "business"
   },
   "110": {
-   "label": "personal",
+   "label": "mixed",
    "category": "other",
-   "group": "personal"
+   "group": "mixed"
   },
   "111": {
    "label": "personal",
@@ -597,9 +597,9 @@
    "group": "business"
   },
   "121": {
-   "label": "personal",
+   "label": "business",
    "category": "other",
-   "group": "personal"
+   "group": "business"
   },
   "122": {
    "label": "personal",
@@ -617,9 +617,9 @@
    "group": "personal"
   },
   "125": {
-   "label": "mixed",
+   "label": "business",
    "category": "vehicle",
-   "group": "mixed"
+   "group": "business"
   },
   "126": {
    "label": "business",
@@ -677,9 +677,9 @@
    "group": "business"
   },
   "137": {
-   "label": "personal",
+   "label": "mixed",
    "category": "other",
-   "group": "personal"
+   "group": "mixed"
   },
   "138": {
    "label": "business",
@@ -687,9 +687,9 @@
    "group": "business"
   },
   "139": {
-   "label": "personal",
+   "label": "mixed",
    "category": "other",
-   "group": "personal"
+   "group": "mixed"
   },
   "140": {
    "label": "business",
@@ -712,9 +712,9 @@
    "group": "personal"
   },
   "144": {
-   "label": "mixed",
+   "label": "business",
    "category": "vehicle",
-   "group": "mixed"
+   "group": "business"
   },
   "145": {
    "label": "mixed",
@@ -727,7 +727,7 @@
    "group": "business"
   },
   "147": {
-   "label": "personal",
+   "label": "mixed",
    "category": "other",
    "group": "hard"
   },
@@ -742,9 +742,9 @@
    "group": "hard"
   },
   "150": {
-   "label": "personal",
+   "label": "mixed",
    "category": "other",
-   "group": "personal"
+   "group": "mixed"
   },
   "151": {
    "label": "business",
@@ -752,9 +752,9 @@
    "group": "business"
   },
   "152": {
-   "label": "personal",
+   "label": "business",
    "category": "other",
-   "group": "personal"
+   "group": "business"
   },
   "153": {
    "label": "business",
@@ -762,9 +762,9 @@
    "group": "hard"
   },
   "154": {
-   "label": "personal",
+   "label": "business",
    "category": "other",
-   "group": "personal"
+   "group": "business"
   },
   "155": {
    "label": "business",
@@ -812,14 +812,14 @@
    "group": "hard"
   },
   "164": {
-   "label": "personal",
+   "label": "mixed",
    "category": "other",
-   "group": "personal"
+   "group": "mixed"
   },
   "165": {
-   "label": "personal",
+   "label": "business",
    "category": "other",
-   "group": "personal"
+   "group": "business"
   },
   "166": {
    "label": "personal",
@@ -827,9 +827,9 @@
    "group": "personal"
   },
   "167": {
-   "label": "personal",
+   "label": "business",
    "category": "other",
-   "group": "personal"
+   "group": "business"
   },
   "168": {
    "label": "mixed",
@@ -867,14 +867,14 @@
    "group": "business"
   },
   "175": {
-   "label": "mixed",
+   "label": "business",
    "category": "vehicle",
-   "group": "mixed"
+   "group": "business"
   },
   "176": {
-   "label": "personal",
+   "label": "business",
    "category": "other",
-   "group": "personal"
+   "group": "business"
   },
   "177": {
    "label": "business",
@@ -947,9 +947,9 @@
    "group": "personal"
   },
   "191": {
-   "label": "personal",
+   "label": "mixed",
    "category": "other",
-   "group": "personal"
+   "group": "mixed"
   },
   "192": {
    "label": "personal",
@@ -967,14 +967,14 @@
    "group": "business"
   },
   "195": {
-   "label": "mixed",
+   "label": "business",
    "category": "vehicle",
-   "group": "mixed"
+   "group": "business"
   },
   "196": {
-   "label": "personal",
+   "label": "mixed",
    "category": "other",
-   "group": "personal"
+   "group": "mixed"
   },
   "197": {
    "label": "mixed",
@@ -1022,9 +1022,9 @@
    "group": "personal"
   },
   "206": {
-   "label": "personal",
+   "label": "mixed",
    "category": "other",
-   "group": "personal"
+   "group": "mixed"
   }
  }
 }

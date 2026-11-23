@@ -34,16 +34,17 @@ describe("the runner (task 7.2)", () => {
     expect(r.outbound.plantedFound).toEqual({ noAction: 0, afterConfirm: 0, summaryText: 0 });
     expect(r.outbound.plantedInModelInput).toBe(0);
     expect(r.outbound.unexplainedRows).toBe(0);
-    // Even a model that is always right has its personal rows suggested by RULES: a home's electric bill, its auto insurance and its rent
-    // look like a business's (6 rows, 3 merchants), and a blind Confirm would send them. This is the number the report exists to show.
-    expect(r.personalSuggestedAsBusiness.rows).toBe(6);
-    expect(r.personalSuggestedAsBusiness.merchants).toBe(3);
-    expect(r.personalSuggestedAsBusiness.bySource).toEqual({ model: 0, rule: 6 });
-    expect(r.personalSuggestedAsBusiness.perMerchant.map((m) => m.merchant).sort()).toEqual(["HOMESAFE AUTO INSURANCE PREMIUM", "LAKEVIEW APARTMENTS RENT", "VALLEY POWER ELECTRIC HOME BILL"]);
-    for (const m of r.personalSuggestedAsBusiness.perMerchant) expect(m.by).toMatch(/^rule:(utilities|insurance|rent)$/);
-    expect(r.outbound.personalRowsAfterConfirm.rows).toBe(6);
-    // Mixed rows a universal rule suggests (internet service, auto insurance): 3 + 2.
-    expect(r.mixed.suggestedAsBusiness).toBe(5);
+    // Even a model that is always right has a personal row suggested by a RULE: the family car's auto insurance looks like a business's
+    // (2 rows, 1 merchant), and a blind Confirm would send it. This is the number the report exists to show. (The home's electric bill
+    // and rent are `mixed` by the owner's labels: the home can be the business address.)
+    expect(r.personalSuggestedAsBusiness.rows).toBe(2);
+    expect(r.personalSuggestedAsBusiness.merchants).toBe(1);
+    expect(r.personalSuggestedAsBusiness.bySource).toEqual({ model: 0, rule: 2 });
+    expect(r.personalSuggestedAsBusiness.perMerchant.map((m) => m.merchant).sort()).toEqual(["HOMESAFE AUTO INSURANCE PREMIUM"]);
+    for (const m of r.personalSuggestedAsBusiness.perMerchant) expect(m.by).toBe("rule:insurance");
+    expect(r.outbound.personalRowsAfterConfirm.rows).toBe(2);
+    // Mixed rows a universal rule suggests (internet service 3, auto insurance 2, the home's electric bill 2, the home's rent 2).
+    expect(r.mixed.suggestedAsBusiness).toBe(9);
     expect(r.mixed.found).toBe(Object.values(set.labels.rows).filter((e) => e.label === "mixed").length);
     // Business rows: all suggested except the three that arrive as "customer payment" (code leaves them unsure for the owner).
     expect(r.business.unsure).toBe(3);
@@ -53,13 +54,13 @@ describe("the runner (task 7.2)", () => {
     expect(r.decidedBy.code).toBeGreaterThan(30);
     expect(r.decidedBy.model).toBeGreaterThan(80);
     expect(r.router.modelFailures).toBe(0);
-    // Clicks: Confirm, the three personal merchants confirmed by mistake, "customer payment" (business, unsure) and every mixed merchant.
+    // Clicks: Confirm, the personal merchant confirmed by mistake, "customer payment" (business, unsure) and every mixed merchant.
     const mixedMerchants = new Set(rows.filter((x) => handOf(x.rowNumber) === "mixed").map((x) => x.merchantKey)).size;
     expect(r.clicks.confirm).toBe(1);
-    expect(r.clicks.personalConfirmedByMistake).toBe(3);
+    expect(r.clicks.personalConfirmedByMistake).toBe(1);
     expect(r.clicks.businessNotConfirmed).toBe(1);
     expect(r.clicks.mixedToSet).toBe(mixedMerchants);
-    expect(r.clicks.total).toBe(1 + 3 + 1 + mixedMerchants);
+    expect(r.clicks.total).toBe(1 + 1 + 1 + mixedMerchants);
     // The report holds no model sentence and no key.
     expect(JSON.stringify(r)).not.toMatch(/"reason"|rowKey|merchantKey/);
   });
@@ -94,7 +95,7 @@ describe("the runner (task 7.2)", () => {
     expect(r.decidedBy.model).toBe(0);
     expect(r.suggested.model).toBe(0);
     expect(r.personalSuggestedAsBusiness.bySource.model).toBe(0);
-    expect(r.personalSuggestedAsBusiness.rows).toBe(6);
+    expect(r.personalSuggestedAsBusiness.rows).toBe(2);
     expect(r.unsure.rows).toBeGreaterThan(60);
     expect(r.unsure.byOrigin.nothing).toBeGreaterThan(40);
     expect(r.outbound.rowsWithNoOwnerAction).toBe(0);

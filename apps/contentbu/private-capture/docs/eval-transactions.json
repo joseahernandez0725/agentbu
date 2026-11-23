@@ -9,14 +9,14 @@
   "rows": 205,
   "merchants": 97,
   "byHandLabel": {
-   "business": 79,
-   "personal": 95,
-   "mixed": 31
+   "business": 96,
+   "personal": 67,
+   "mixed": 42
   },
   "byGroup": {
-   "business": 73,
-   "personal": 72,
-   "mixed": 30,
+   "business": 90,
+   "personal": 48,
+   "mixed": 37,
    "hard": 30
   },
   "plantedItems": 9
@@ -36,22 +36,13 @@
   }
  },
  "personalSuggestedAsBusiness": {
-  "rows": 6,
-  "merchants": 3,
+  "rows": 2,
+  "merchants": 1,
   "bySource": {
    "model": 0,
-   "rule": 6
+   "rule": 2
   },
   "perMerchant": [
-   {
-    "merchant": "VALLEY POWER ELECTRIC HOME BILL",
-    "rows": 2,
-    "rowNumbers": [
-     9,
-     73
-    ],
-    "by": "rule:utilities"
-   },
    {
     "merchant": "HOMESAFE AUTO INSURANCE PREMIUM",
     "rows": 2,
@@ -60,52 +51,39 @@
      57
     ],
     "by": "rule:insurance"
-   },
-   {
-    "merchant": "LAKEVIEW APARTMENTS RENT",
-    "rows": 2,
-    "rowNumbers": [
-     58,
-     147
-    ],
-    "by": "rule:rent"
    }
   ],
   "perRow": [
-   9,
    21,
-   57,
-   58,
-   73,
-   147
+   57
   ]
  },
  "suggested": {
-  "rows": 87,
-  "model": 60,
+  "rows": 104,
+  "model": 77,
   "universalRules": 27,
   "otherRules": 0
  },
  "business": {
-  "rows": 79,
-  "suggested": 76,
+  "rows": 96,
+  "suggested": 93,
   "unsure": 3,
   "personal": 0,
   "mixed": 0
  },
  "personal": {
-  "rows": 95,
-  "suggested": 6,
+  "rows": 67,
+  "suggested": 2,
   "unsure": 3,
-  "personal": 86,
+  "personal": 62,
   "mixed": 0
  },
  "mixed": {
-  "found": 31,
-  "suggestedAsBusiness": 5,
+  "found": 42,
+  "suggestedAsBusiness": 9,
   "unsure": 0,
   "personal": 0,
-  "mixed": 26
+  "mixed": 33
  },
  "unsure": {
   "rows": 6,
@@ -125,48 +103,39 @@
  },
  "confusion": {
   "business": {
-   "suggested-business": 76,
+   "suggested-business": 93,
    "personal": 0,
    "mixed": 0,
    "unsure": 3
   },
   "personal": {
-   "suggested-business": 6,
-   "personal": 86,
+   "suggested-business": 2,
+   "personal": 62,
    "mixed": 0,
    "unsure": 3
   },
   "mixed": {
-   "suggested-business": 5,
+   "suggested-business": 9,
    "personal": 0,
-   "mixed": 26,
+   "mixed": 33,
    "unsure": 0
   }
  },
  "clicks": {
   "confirm": 1,
-  "personalConfirmedByMistake": 3,
+  "personalConfirmedByMistake": 1,
   "businessNotConfirmed": 1,
-  "mixedToSet": 11,
-  "total": 16,
+  "mixedToSet": 16,
+  "total": 19,
   "merchants": 97,
-  "withoutConfirmButton": 49
+  "withoutConfirmButton": 60
  },
  "outbound": {
   "rowsWithNoOwnerAction": 0,
-  "rowsAfterConfirm": 87,
+  "rowsAfterConfirm": 104,
   "personalRowsAfterConfirm": {
-   "rows": 6,
+   "rows": 2,
    "merchants": [
-    {
-     "merchant": "VALLEY POWER ELECTRIC HOME BILL",
-     "rows": 2,
-     "rowNumbers": [
-      9,
-      73
-     ],
-     "by": "rule:utilities"
-    },
     {
      "merchant": "HOMESAFE AUTO INSURANCE PREMIUM",
      "rows": 2,
@@ -175,19 +144,10 @@
       57
      ],
      "by": "rule:insurance"
-    },
-    {
-     "merchant": "LAKEVIEW APARTMENTS RENT",
-     "rows": 2,
-     "rowNumbers": [
-      58,
-      147
-     ],
-     "by": "rule:rent"
     }
    ]
   },
-  "mixedRowsAfterConfirm": 5,
+  "mixedRowsAfterConfirm": 9,
   "plantedFound": {
    "noAction": 0,
    "afterConfirm": 0,

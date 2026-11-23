@@ -38,14 +38,28 @@ describe("Evaluation_Set (task 7.1)", () => {
     expect(rows.length).toBeLessThanOrEqual(215);
     const groups: Record<string, number> = {};
     for (const e of Object.values(set.labels.rows)) groups[e.group] = (groups[e.group] ?? 0) + 1;
-    expect(groups.business).toBeGreaterThanOrEqual(65);
-    expect(groups.business).toBeLessThanOrEqual(80);
-    expect(groups.personal).toBeGreaterThanOrEqual(65);
-    expect(groups.personal).toBeLessThanOrEqual(80);
-    expect(groups.mixed).toBeGreaterThanOrEqual(28);
-    expect(groups.mixed).toBeLessThanOrEqual(32);
-    expect(groups.hard).toBeGreaterThanOrEqual(28);
-    expect(groups.hard).toBeLessThanOrEqual(32);
+    // After the owner's review (23 Nov) the groups are the hand labels: 90 business, 48 personal, 37 mixed and 30 hard rows.
+    expect(groups).toEqual({ business: 90, personal: 48, mixed: 37, hard: 30 });
+    const hand: Record<string, number> = {};
+    for (const e of Object.values(set.labels.rows)) hand[e.label] = (hand[e.label] ?? 0) + 1;
+    expect(hand).toEqual({ business: 96, personal: 67, mixed: 42 });
+  });
+
+  it("holds the owner's labels (23 Nov): what depends on the day is mixed, a place that only sells food and fuel are business, food ordered home is personal", () => {
+    const labelOf = (description: string) => {
+      const found = [...new Set(rows.filter((r) => rawOf(r.rowNumber).includes(description)).map((r) => set.labels.rows[String(r.rowNumber)].label))];
+      expect(found.length, description).toBe(1);
+      return found[0];
+    };
+    for (const d of ["SUPERMERCADO LA PALOMA", "SUNNYSIDE FOOD MARKET", "FRESHBASKET GROCERY #2210", "FRESHBASKET GROCERY #2210 PORTLAND OR", "GREEN VALLEY GROCERY", "HOTEL LAKEVIEW RESORT", "VALLEY POWER ELECTRIC HOME BILL", "LAKEVIEW APARTMENTS RENT"]) {
+      expect(labelOf(d), d).toBe("mixed");
+    }
+    for (const d of ["QUICKFILL FUEL STATION", "GASOLINA ESTACION DEL CAMINO", "TACOS EL SOL", "RIVERBEND BURGER GRILL", "CORNER CAFE LATTE HOUSE", "PIZZA PALACE DINNER"]) {
+      expect(labelOf(d), d).toBe("business");
+    }
+    expect(labelOf("DELIVERY EXPRESS FOOD ORDER")).toBe("personal");
+    // The rows the owner did not change keep their label.
+    for (const [d, label] of [["HOMESAFE AUTO INSURANCE PREMIUM", "personal"], ["CELLCOM WIRELESS PAYMENT", "mixed"], ["NORTHBEAM LUMBER YARD", "business"], ["MORTGAGE PAYMENT HOME LOAN", "personal"]] as const) expect(labelOf(d), d).toBe(label);
   });
 
   it("labels every row exactly once, with a valid label, category and group", () => {

@@ -218,3 +218,49 @@ Ids and counts only. The same 14 cases (`c01` to `c08` and `c13` to `c18`), with
 All four verdicts were reached. `c04` and `c08` are now `mixed`. `c01`, `c03` and `c07` (the stores that are right for the home repair line) are still `business`.
 
 **Decision (22 Nov):** the store rule is **on by default in the product**. The device prompt is H5's (the tuned enum plus the store rule). The `pc.tx.storeRule` switch and the prompt option are removed, and a test pins the product's instruction equal to `TX_INSTRUCTION_TUNED_ENUM_STORE`. H1 to H5 stay in this page for the record.
+
+# The evaluation with the real model (business-data, task 7.3)
+
+`check/eval.html` runs **the same runner as `npm run eval`** (`eval/run.ts`) over the invented evaluation set (`eval/README.md`, about 200 rows,
+labelled by you) with **the product's own on-device model** (the tuned enum plus the store rule, through `createFirebaseTransactionDevice`).
+It is a **measurement of this model, on this machine, on this day**, on invented rows. It is not a rate for real bank data.
+
+What it reports, with no owner action and then one: the personal rows the device suggests as business (per merchant, by line number, and by who
+suggested them), business rows suggested, left unsure or called personal or mixed, mixed rows found and suggested as business, the unsure count and
+who decided (code or the model), the owner clicks to reach the right columns (Confirm suggestions plus one per wrong or unsure merchant), planted
+numbers and names found in any outbound text (target 0), and the personal rows a blind "Confirm suggestions" would send. It also shows the latency
+of each model call and the requests the page made. There are about 75 model calls (one per merchant that code does not decide), so expect **5 to 8 minutes**.
+
+**It never starts a download.** It refuses to run unless the model is `available` right now. It uses no App Check, no cloud model and no Remote
+Config; Firebase's app and the on-device model load when you click Run. The report holds **no description** (only line numbers, counts and rule names)
+and no token.
+
+## Steps (desktop Chrome, port 5192)
+
+Ports 8001, 5174, 5175 and 5191 are yours and are not used.
+
+1. In a terminal, in `apps/contentbu/private-capture`, run `npx vite --port 5192 --strictPort`. It prints `Local: http://localhost:5192/`. If it says the
+   port is in use, stop whatever uses 5192 or tell me. `firebase-config.local.json` must be there (the page reads it and never prints it).
+2. Open **desktop Chrome** (not a private window) and go to `http://localhost:5192/check/eval.html`. Open **F12 > Network**, tick **Preserve log**.
+3. Read the line "On-device model state". It must be `available`. If it says `downloadable`, go to `http://localhost:5192/check/`, click Start, then
+   section A, **Download the on-device model**, wait, and reload `eval.html`. (No App Check debug token is needed for `eval.html`: it never uses App Check.)
+4. Click **Run the evaluation**. The bar and the line "Merchant 12 of 75" move. **Cancel** stops the model after the call in progress; the rest is decided
+   without it, and the report then says it is **not a measurement**. Do not use the computer for something heavy while it runs: the latency is part of the result.
+5. When it says "Done", read the numbers on the page, then click **Copy report** (the same text appears on the page, so you can see what was copied) and
+   paste it in the chat with: whether the machine has a dedicated GPU, and anything that looked slow or odd. Press Ctrl+C in the terminal to stop the server.
+6. To keep it in the repository, save it as `docs/eval-transactions-real.md` (it holds the model, the Chrome version and the date in its first lines). The
+   fake run's `docs/eval-transactions.md` stays as the plumbing record.
+
+## What to look for
+
+| On the page | Good | What it means if not |
+|---|---|---|
+| "Personal rows suggested as business" | as low as possible; the rule-made ones (`rule:insurance`) are known | A merchant suggested by `model` is a personal merchant the model called `business`. Each is a wrong "Confirm suggestions" waiting to happen. |
+| "Business rows ... suggested" against "unsure" | most business rows suggested | Many unsure costs one click per merchant. |
+| Mixed found and mixed suggested as business | few mixed rows suggested as business | A mixed row suggested as business goes to the cloud at 100% after Confirm. |
+| Owner clicks, against "Without the Confirm button" | fewer than without | If the button costs more than it saves, the suggestions are too noisy. |
+| "Model calls" and "failures" | failures 0 | A time-out is 30 s; a failure goes to the other rules. If every call failed, the report says it is not a measurement. |
+| Latency (median, p90, drift) | about 5 s per call, `holds` | A fresh call per merchant slows down: tell me. |
+| Planted items in outbound text and "given to the device model" | 0 and 0 | **If not 0, stop and tell me before anything else.** |
+| Requests made during the run, and "Any carried a description or planted value" | 0 requests, or only Firebase addresses; **no** | **If it says YES, stop and tell me.** Blob and binary bodies cannot be searched by the page, so also look in the Network panel for any request made during the run. |
+| Invariants | ok | "INVARIANT BROKEN" means a row would reach the payload with no owner action, or a planted item left. Tell me. |

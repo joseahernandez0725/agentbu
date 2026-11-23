@@ -9,8 +9,15 @@ The only real names in the set are the payment networks the Third_Party_Rule is 
 the set because the rule has to be measured on them. They are not merchants: code replaces the whole description of such a row with
 "customer payment" or "payment to a person".
 
-The labels are one person's judgement for **one invented business** (`businessLine` in `set.labels.json`: a small home repair business). The
-owner reviews them; a label is a decision about where the owner of that invented business would put the row, not a fact.
+The labels are the owner's, for **one invented business** (`businessLine` in `set.labels.json`: a small home repair business); a label is a
+decision about where the owner of that invented business would put the row, not a fact. The owner reviewed them on 23 Nov.
+
+**The principle of the labels:** "Many rows are not black and white. When the right label depends on the day or on how the owner works,
+the label is `mixed`: it stays on the device until the owner sets a percentage or moves one row." So a grocery or a market (the family's or
+a quick meal while working), a hotel (a business trip or not), and the home's electric bill and rent (the home can be the business address)
+are `mixed`. Places that only sell food (the crew stopped there while working) and fuel (for this business, always the work truck) are
+`business`. Food ordered home is `personal`. **The product's rules do not change because of the labels:** its fuel rule still says `mixed`
+and its grocery rule still says `personal`; both keep the row on the device, and the report counts the clicks that the difference costs.
 
 ## Files
 
