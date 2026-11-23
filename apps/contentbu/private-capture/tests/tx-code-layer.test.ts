@@ -75,6 +75,42 @@ describe("the Code_Layer rules", () => {
   });
 });
 
+describe("items that touch each other are all removed in one call (review finding, 22 Nov)", () => {
+  // Found by fast-check (seed -1400498837, path "273:7:6:15"): one pass left the second account number in the output.
+  const cases: [string, string, Partial<Record<"email" | "card" | "number" | "phone" | "account", number>>][] = [
+    ["acct 55555acct 55555", "[removed] [removed]", { account: 2 }],
+    ["jane.doe@example.testops@shop.example.test", "[removed] [removed]", { email: 2 }],
+    ["PAY a@b.example.test,c@d.example.test DONE", "PAY [removed] [removed] DONE", { email: 2 }],
+    ["ACCT4000 1234 5678 9010", "ACCT [removed]", { card: 1 }],
+    ["4000 1234 5678 9010acct 4821", "[removed] [removed]", { card: 1, account: 1 }],
+    // A phone glued to more digits is one run of 14 digits: it goes, counted by its length (13 to 19 digits count as a card).
+    ["CALL (555) 555-01421234", "CALL [removed]", { card: 1 }],
+    ["CALL 1234(555) 555-0142", "CALL [removed]", { card: 1 }],
+    ["CALL (555) 555-0142 1", "CALL [removed]", { number: 1 }],
+    ["ACCT55555 ROUTING9999", "[removed] [removed]", { account: 2 }],
+  ];
+  it.each(cases)("%j", (input, expected, counts) => {
+    const r = clean(input as Raw);
+    expect(r.cleaned).toBe(expected);
+    expect(r.removed).toMatchObject(counts);
+    expect(r.removed.total).toBe(Object.values(counts).reduce((a, b) => a + b, 0));
+    // No account number, card, phone, `@` or nine-digit run survives the first call, and a second call changes nothing.
+    expect(r.cleaned).not.toMatch(/\d/);
+    expect(r.cleaned).not.toContain("@");
+    expect(clean(r.cleaned as unknown as Raw)).toEqual({ cleaned: r.cleaned, removed: { email: 0, card: 0, number: 0, phone: 0, account: 0, total: 0 } });
+  });
+  it("a long chain of glued account tokens is removed in one call, and counted once each", () => {
+    const chain = Array.from({ length: 40 }, () => "acct 55555").join("");
+    const r = clean(chain as Raw);
+    expect(r.cleaned).not.toMatch(/\d/);
+    expect(r.removed.account).toBe(40);
+  });
+  it("a word that only contains a label is not an account label", () => {
+    expect(clean("ACCOUNTANT 1234 FEES" as Raw).cleaned).toBe("ACCOUNTANT 1234 FEES");
+    expect(clean("TACCT 1234" as Raw).cleaned).toBe("TACCT 1234");
+  });
+});
+
 describe("pure, total, idempotent", () => {
   it("never throws and is idempotent for any string (fast-check)", () => {
     fc.assert(
@@ -83,7 +119,7 @@ describe("pure, total, idempotent", () => {
         expect(out(once)).toBe(once);
         expect(clean(raw(s)).removed.total).toBeGreaterThanOrEqual(0);
       }),
-      { numRuns: 300 },
+      { numRuns: Number(process.env.TX_CODE_LAYER_RUNS ?? 300) },
     );
   });
   it("is idempotent and total for strings built from the pieces that matter (digits, separators, @, labels, brackets)", () => {
@@ -93,8 +129,14 @@ describe("pure, total, idempotent", () => {
         const s = parts.join("");
         const once = out(s);
         expect(out(once)).toBe(once);
+        // The leak the review found: after ONE call no item is left (an account token, a run of nine digits, an address with `@`).
+        expect(once).not.toMatch(/(?<![a-z])acct(?![a-z])[\s#:.-]*\d{4,}/i);
+        // Oracle written from Requirement 4.3, not from the code: digit groups joined by at most three separators count as one run.
+        const runs = once.split(/[^\d .()+-]|[ .()+-]{4,}/).map((piece) => piece.replace(/\D/g, ""));
+        expect(runs.some((run) => run.length >= 9), once).toBe(false);
+        expect(once).not.toMatch(/[^\s@]*@[^\s@]+/);
       }),
-      { numRuns: 400 },
+      { numRuns: Number(process.env.TX_CODE_LAYER_RUNS ?? 400) },
     );
   });
   it("gives the same result on every call", () => {

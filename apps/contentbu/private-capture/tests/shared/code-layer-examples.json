@@ -359,7 +359,7 @@
   },
   {
    "input": "5100 0000 1111 2222 +1 555 555 0142",
-   "expected": "[removed] [removed]",
+   "expected": "[removed]",
    "kind": "combo",
    "value": "5100 0000 1111 2222"
   },
