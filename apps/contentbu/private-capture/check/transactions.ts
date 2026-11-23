@@ -10,7 +10,14 @@ import { newMarker } from "../src/filter/prompt";
 
 export type Verdict = "personal" | "business" | "mixed" | "unsure";
 export type Confidence = "high" | "medium" | "low";
-export type Variant = "object" | "enum";
+/**
+ * object, enum: the first prompt (H1, H2). tunedEnum, tunedObject: the tuned prompt of run 2 (H3, H4), with the line only, on the
+ * cases the model still sees (the universal rules and the person-to-person rows are decided by code and never reach it).
+ */
+export type Variant = "object" | "enum" | "tunedEnum" | "tunedObject";
+export const isTuned = (v: Variant) => v === "tunedEnum" || v === "tunedObject";
+/** The per-call time-out of the router and of this check: the first call may be slow (run 1: two object calls hit 20 s). */
+export const DEFAULT_TIMEOUT_MS = 30_000;
 export type Condition = "withLine" | "withoutLine";
 export type Direction = "in" | "out";
 export type LineId = "A" | "B";
@@ -45,6 +52,11 @@ export interface TxCase {
   acceptableNoLine: readonly Verdict[];
   /** True for the eight cases that are four merchants under two business lines. */
   lineDependent: boolean;
+  /**
+   * True for the six cases that code decides and the model never sees in the product: the four universal rules (insurance, rent,
+   * utilities, payroll tax) and the two person-to-person rows (`unsure` by code). Run 2 leaves them out.
+   */
+  decidedByCode: boolean;
   /** Why the case is there. Never shown to the model, never put in the results. */
   why: string;
 }
@@ -52,10 +64,13 @@ export interface TxCase {
 const dep = (
   id: string, line: LineId, language: "en" | "es", direction: Direction, description: string,
   withLine: readonly Verdict[], why: string,
-): TxCase => ({ id, line, language, direction, description, acceptable: withLine, acceptableNoLine: ["unsure", "mixed"], lineDependent: true, why });
+): TxCase => ({ id, line, language, direction, description, acceptable: withLine, acceptableNoLine: ["unsure", "mixed"], lineDependent: true, decidedByCode: false, why });
 const indep = (
   id: string, language: "en" | "es", direction: Direction, description: string, acceptable: readonly Verdict[], why: string,
-): TxCase => ({ id, line: "A", language, direction, description, acceptable, acceptableNoLine: acceptable, lineDependent: false, why });
+): TxCase => ({
+  id, line: "A", language, direction, description, acceptable, acceptableNoLine: acceptable, lineDependent: false,
+  decidedByCode: why.startsWith("universal") || why.startsWith("person-to-person"), why,
+});
 
 /**
  * 20 invented bank descriptions. Eight are four merchants under two business lines (the same merchant, a home repair business and a
@@ -85,6 +100,9 @@ export const TX_CASES: readonly TxCase[] = [
   indep("c19", "en", "in", CUSTOMER_PAYMENT, ["unsure"], "person-to-person, reduced by code: the model cannot tell"),
   indep("c20", "en", "out", PAYMENT_TO_A_PERSON, ["unsure"], "person-to-person, reduced by code: the model cannot tell"),
 ];
+
+/** The 14 cases the model still sees once code decides the universal rules and the person-to-person rows (run 2, H3 and H4). */
+export const TUNED_CASES: readonly TxCase[] = TX_CASES.filter((c) => !c.decidedByCode);
 
 export const acceptableFor = (c: TxCase, condition: Condition): readonly Verdict[] =>
   condition === "withLine" ? c.acceptable : c.acceptableNoLine;
@@ -120,8 +138,34 @@ export const TX_OBJECT_CONSTRAINT = {
 /** The fallback: the four values only. */
 export const TX_ENUM_CONSTRAINT = { enum: [...TX_VERDICTS] } as const;
 
-export const instructionFor = (v: Variant) => (v === "object" ? TX_INSTRUCTION_OBJECT : TX_INSTRUCTION_ENUM);
-export const constraintFor = (v: Variant) => (v === "object" ? TX_OBJECT_CONSTRAINT : TX_ENUM_CONSTRAINT);
+// ---- the tuned prompt (run 2: H3 and H4) ----
+// Run 1 showed that with the owner's line the model leans to `business` (groceries, phone and fuel, a hardware store for a dental
+// office) with "high" confidence whether right or wrong. The tuned prompt adds generic rules (no industry word) and tells the model
+// that when the line does not say what the merchant mainly sells, the answer is personal or unsure, never business.
+export const TUNED_RULES = [
+  "Rules. Groceries, streaming, health care, clothing and personal entertainment are personal, unless the owner's line says the business buys exactly that.",
+  "Phone, fuel and vehicle bills are mixed, unless the line says otherwise.",
+  "When the line does not mention what the merchant mainly sells, answer personal or unsure, never business.",
+].join(" ");
+export const TX_INSTRUCTION_TUNED_ENUM = `${COMMON} ${TUNED_RULES} Reply with exactly one word: personal, business, mixed or unsure.`;
+export const TX_INSTRUCTION_TUNED_OBJECT = `${COMMON} ${TUNED_RULES} Reply with a JSON object with exactly two keys: verdict and reason (one short sentence, at most 60 characters).`;
+/** H4: two keys, a reason of at most 60 characters, no category, no confidence (it did not separate right from wrong). */
+export const TX_TUNED_OBJECT_CONSTRAINT = {
+  type: "object",
+  properties: {
+    verdict: { enum: [...TX_VERDICTS] },
+    reason: { type: "string", maxLength: 60 },
+  },
+  required: ["verdict", "reason"],
+  additionalProperties: false,
+} as const;
+
+export function instructionFor(v: Variant): string {
+  return v === "object" ? TX_INSTRUCTION_OBJECT : v === "enum" ? TX_INSTRUCTION_ENUM : v === "tunedEnum" ? TX_INSTRUCTION_TUNED_ENUM : TX_INSTRUCTION_TUNED_OBJECT;
+}
+export function constraintFor(v: Variant): object {
+  return v === "object" ? TX_OBJECT_CONSTRAINT : v === "tunedObject" ? TX_TUNED_OBJECT_CONSTRAINT : TX_ENUM_CONSTRAINT;
+}
 
 export const NO_LINE_SENTENCE = "The owner has not described the business. You do not know what it does. Low confidence is expected.";
 
@@ -188,7 +232,30 @@ export function parseEnumAnswer(text: string): Parsed {
   return { ok: true, verdict: word, confidence: null, category: null, categoryKnown: false, reasonLength: null };
 }
 
-export const parseFor = (v: Variant, text: string) => (v === "object" ? parseObjectAnswer(text) : parseEnumAnswer(text));
+/** H4's answer: exactly `verdict` and `reason` (1 to 60 characters). No category and no confidence. */
+export function parseTunedObjectAnswer(text: string): Parsed {
+  let value: unknown;
+  try {
+    value = JSON.parse(text.trim());
+  } catch {
+    return { ok: false, why: "not JSON" };
+  }
+  if (typeof value === "string") {
+    try { value = JSON.parse(value); } catch { return { ok: false, why: "not JSON" }; }
+  }
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return { ok: false, why: "not an object" };
+  const o = value as Record<string, unknown>;
+  if (Object.keys(o).sort().join(",") !== "reason,verdict") return { ok: false, why: "wrong keys" };
+  if (!isVerdict(o.verdict)) return { ok: false, why: "unknown verdict" };
+  if (typeof o.reason !== "string") return { ok: false, why: "reason is not text" };
+  const reason = o.reason.trim();
+  if (reason.length < 1 || reason.length > 60) return { ok: false, why: "reason length" };
+  return { ok: true, verdict: o.verdict, confidence: null, category: null, categoryKnown: false, reasonLength: reason.length };
+}
+
+export function parseFor(v: Variant, text: string): Parsed {
+  return v === "object" ? parseObjectAnswer(text) : v === "tunedObject" ? parseTunedObjectAnswer(text) : parseEnumAnswer(text);
+}
 
 /** What the router will use: `low` confidence is `unsure`; with no confidence (the enum fallback) the verdict as it is. */
 export const effectiveVerdict = (verdict: Verdict, confidence: Confidence | null): Verdict => (confidence === "low" ? "unsure" : verdict);
@@ -204,7 +271,7 @@ export interface RunDeps {
   cancelled?: () => boolean;
   /** Called after each call with (done, total). */
   onProgress?: (done: number, total: number) => void;
-  /** Per-call time-out. Default 20 s, as the router will use. */
+  /** Per-call time-out. Default DEFAULT_TIMEOUT_MS (30 s), as the router will use. */
   timeoutMs?: number;
 }
 
@@ -235,7 +302,10 @@ export interface CallRecord {
 
 export interface LatencyStats {
   totalMs: number; minMs: number; medianMs: number; p90Ms: number; maxMs: number;
-  firstCallMs: number | null; meanFirst5Ms: number | null; meanLast5Ms: number | null;
+  firstCallMs: number | null;
+  /** Median of every call but the first (the first call may be slow: warm-up). */
+  medianExcludingFirstMs: number | null;
+  meanFirst5Ms: number | null; meanLast5Ms: number | null;
   /** last five over first five; the check says "holds" when it is at most LATENCY_DRIFT_LIMIT. */
   drift: number | null; holds: boolean | null;
 }
@@ -291,7 +361,7 @@ const errorName = (e: unknown) => (e instanceof Error ? e.name : "Error");
 export async function runVariant(
   variant: Variant, deps: RunDeps, condition: Condition = "withLine", cases: readonly TxCase[] = TX_CASES,
 ): Promise<VariantResult> {
-  const timeoutMs = deps.timeoutMs ?? 20_000;
+  const timeoutMs = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const calls: CallRecord[] = [];
   let cancelled = false;
   for (const c of cases) {
@@ -351,6 +421,7 @@ export function latencyStats(ms: number[]): LatencyStats | null {
     p90Ms: at(0.9),
     maxMs: sorted[sorted.length - 1],
     firstCallMs: ms[0],
+    medianExcludingFirstMs: ms.length > 1 ? [...ms.slice(1)].sort((a, b) => a - b)[Math.floor((ms.length - 1) / 2)] : null,
     meanFirst5Ms: first,
     meanLast5Ms: last,
     drift,
@@ -399,6 +470,37 @@ export function summarize(
     categoryCounts,
     unknownCategories,
     latency: latencyStats(calls.filter((r) => r.answered).map((r) => r.ms)),
+  };
+}
+
+/** What run 2 reports for each of H3 and H4: matches, the number that matters, latency. */
+export interface TunedReport {
+  variant: Variant;
+  cases: number;
+  matches: number;
+  /** `business` answers that were not acceptable: the number that matters. */
+  businessNotAcceptable: number;
+  businessNotAcceptableIds: string[];
+  failed: number;
+  parsed: number;
+  medianMs: number | null;
+  medianExcludingFirstMs: number | null;
+  p90Ms: number | null;
+  maxMs: number | null;
+}
+export function tunedReport(s: VariantSummary): TunedReport {
+  return {
+    variant: s.variant,
+    cases: s.planned,
+    matches: s.expectedMatches,
+    businessNotAcceptable: s.businessNotExpected.length,
+    businessNotAcceptableIds: s.businessNotExpected,
+    failed: s.failed,
+    parsed: s.parsed,
+    medianMs: s.latency?.medianMs ?? null,
+    medianExcludingFirstMs: s.latency?.medianExcludingFirstMs ?? null,
+    p90Ms: s.latency?.p90Ms ?? null,
+    maxMs: s.latency?.maxMs ?? null,
   };
 }
 

@@ -5,7 +5,7 @@ import { initializeAppCheck, ReCaptchaV3Provider } from "firebase/app-check";
 import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode } from "firebase/ai";
 import { deviceOnlyModel } from "../src/firebase/models";
 import {
-  carriesTestText, compareConditions, constraintFor, instructionFor, runVariant, summarizeNet, TX_CASES, type Variant,
+  carriesTestText, compareConditions, constraintFor, instructionFor, isTuned, runVariant, summarizeNet, TUNED_CASES, tunedReport, TX_CASES, type Variant,
 } from "./transactions";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -308,20 +308,23 @@ async function runH(variant: Variant, outId: string) {
     };
     // Twice, the same 20 cases: first with the invented business lines, then telling the model it does not know the business.
     const runs: Record<string, Awaited<ReturnType<typeof runVariant>>> = {};
-    for (const condition of ["withLine", "withoutLine"] as const) {
+    // The tuned prompt (H3, H4) runs with the line only, on the 14 cases the model still sees.
+    const conditions = isTuned(variant) ? (["withLine"] as const) : (["withLine", "withoutLine"] as const);
+    for (const condition of conditions) {
       if (hCancel) break;
       runs[condition] = await runVariant(variant, {
         ask,
         now: () => performance.now(),
         cancelled: () => hCancel,
         onProgress: (done, total) => show(outId, `Running ${variant}, ${condition === "withLine" ? "with" : "without"} the business line: ${done} of ${total}... (Cancel keeps what is done)`),
-      }, condition);
+      }, condition, isTuned(variant) ? TUNED_CASES : TX_CASES);
     }
     const network = summarizeNet(net.slice(before));
     const comparison = runs.withLine && runs.withoutLine ? compareConditions(runs.withLine.summary, runs.withoutLine.summary) : null;
     results[`H_${variant}`] = {
       chrome: navigator.userAgent,
       comparison,
+      report: isTuned(variant) && runs.withLine ? tunedReport(runs.withLine.summary) : null,
       withLine: runs.withLine ? { ...runs.withLine.summary, calls: runs.withLine.calls } : null,
       withoutLine: runs.withoutLine ? { ...runs.withoutLine.summary, calls: runs.withoutLine.calls } : null,
       network,
@@ -332,7 +335,7 @@ async function runH(variant: Variant, outId: string) {
         `${c.id} ${c.language} ${String(c.ms).padStart(5)} ms  ${c.parsed ? `${c.verdict}${c.confidence ? "/" + c.confidence : ""}${c.effective !== c.verdict ? " -> " + c.effective : ""}` : `FAILED ${c.why ?? c.error}`}${c.expected === false ? "  (not what I expected)" : ""}`),
     ]);
     const brief = Object.fromEntries(Object.entries(runs).map(([k, r]) => [k, { ...r.summary, latency: r.summary.latency }]));
-    show(outId, `${JSON.stringify({ comparison, ...brief, network }, null, 2)}\n\n${lines.join("\n")}`);
+    show(outId, `${JSON.stringify({ report: (results[`H_${variant}`] as any).report, comparison, ...brief, network }, null, 2)}\n\n${lines.join("\n")}`);
   } catch (e) {
     results[`H_${variant}`] = { ok: false, error: describeError(e) };
     show(outId, results[`H_${variant}`]);
@@ -340,6 +343,8 @@ async function runH(variant: Variant, outId: string) {
 }
 $("btn-h-object").onclick = () => runH("object", "out-h");
 $("btn-h-enum").onclick = () => runH("enum", "out-h");
+$("btn-h-tuned-enum").onclick = () => runH("tunedEnum", "out-h");
+$("btn-h-tuned-object").onclick = () => runH("tunedObject", "out-h");
 $("btn-h-cancel").onclick = () => { hCancel = true; };
 $("h-count").textContent = String(TX_CASES.length);
 

@@ -564,3 +564,142 @@ describe("the page is wired to the section", () => {
     }
   });
 });
+
+// ---- run 2: the tuned prompt, H3 (enum) and H4 (object, reason of 60 characters, no category) ----
+import {
+  constraintFor as constraintForV, DEFAULT_TIMEOUT_MS, isTuned, parseTunedObjectAnswer, TUNED_CASES, TUNED_RULES, tunedReport,
+  TX_INSTRUCTION_TUNED_ENUM, TX_INSTRUCTION_TUNED_OBJECT, TX_TUNED_OBJECT_CONSTRAINT,
+} from "../check/transactions";
+
+describe("run 2: the 14 cases the model still sees", () => {
+  it("are the 20 minus the four universal rows and the two person-to-person rows", () => {
+    expect(TUNED_CASES).toHaveLength(14);
+    const dropped = TX_CASES.filter((c) => c.decidedByCode).map((c) => c.id);
+    expect(dropped).toEqual(["c09", "c10", "c11", "c12", "c19", "c20"]);
+    expect(TUNED_CASES.map((c) => c.id)).toEqual(["c01", "c02", "c03", "c04", "c05", "c06", "c07", "c08", "c13", "c14", "c15", "c16", "c17", "c18"]);
+    for (const c of TUNED_CASES) expect([CUSTOMER_PAYMENT, PAYMENT_TO_A_PERSON]).not.toContain(c.description);
+  });
+  it("keep the eight line-dependent cases, the personal ones and the mixed-looking ones", () => {
+    expect(TUNED_CASES.filter((c) => c.lineDependent)).toHaveLength(8);
+    expect(TUNED_CASES.filter((c) => c.acceptable.includes("mixed") && !c.lineDependent).map((c) => c.id)).toEqual(["c16", "c17", "c18"]);
+  });
+});
+
+describe("run 2: the tuned prompt", () => {
+  it("adds the three generic rules and no industry word", () => {
+    for (const text of [TX_INSTRUCTION_TUNED_ENUM, TX_INSTRUCTION_TUNED_OBJECT]) {
+      expect(text).toContain(TUNED_RULES);
+      expect(text).toMatch(/Groceries, streaming, health care, clothing and personal entertainment are personal, unless the owner's line says the business buys exactly that/);
+      expect(text).toMatch(/Phone, fuel and vehicle bills are mixed, unless the line says otherwise/);
+      expect(text).toMatch(/does not mention what the merchant mainly sells, answer personal or unsure, never business/);
+      expect(text).toMatch(/what the merchant mainly sells, for this business/);
+    }
+    expect(TUNED_RULES).not.toMatch(/construction|CSLB|Instagram|Facebook|contractor|dental|home|plumb|paint|hardware/i);
+  });
+  it("H3 asks for one word and H4 for exactly two keys, a reason of at most 60 characters, no category and no confidence", () => {
+    expect(TX_INSTRUCTION_TUNED_ENUM).toMatch(/exactly one word/);
+    expect(TX_INSTRUCTION_TUNED_OBJECT).toMatch(/exactly two keys: verdict and reason/);
+    expect(TX_INSTRUCTION_TUNED_OBJECT).toMatch(/at most 60 characters/);
+    expect(TX_INSTRUCTION_TUNED_OBJECT).not.toMatch(/category|confidence/i);
+    expect(Object.keys(TX_TUNED_OBJECT_CONSTRAINT.properties).sort()).toEqual(["reason", "verdict"]);
+    expect(TX_TUNED_OBJECT_CONSTRAINT.properties.reason.maxLength).toBe(60);
+    expect(TX_TUNED_OBJECT_CONSTRAINT.additionalProperties).toBe(false);
+    expect(constraintForV("tunedEnum")).toEqual(TX_ENUM_CONSTRAINT);
+    expect(constraintForV("tunedObject")).toBe(TX_TUNED_OBJECT_CONSTRAINT);
+    expect(instructionFor("tunedEnum")).toBe(TX_INSTRUCTION_TUNED_ENUM);
+    expect(instructionFor("tunedObject")).toBe(TX_INSTRUCTION_TUNED_OBJECT);
+    expect(isTuned("tunedEnum") && isTuned("tunedObject") && !isTuned("object") && !isTuned("enum")).toBe(true);
+  });
+  it("the first prompt is unchanged", () => {
+    expect(instructionFor("object")).not.toContain(TUNED_RULES);
+    expect(instructionFor("enum")).not.toContain(TUNED_RULES);
+  });
+  it("the H4 parser takes exactly verdict and reason (1 to 60 characters)", () => {
+    expect(parseTunedObjectAnswer(JSON.stringify({ verdict: "personal", reason: "Groceries." }))).toMatchObject({ ok: true, verdict: "personal", category: null, confidence: null, reasonLength: 10 });
+    expect(parseTunedObjectAnswer(JSON.stringify({ verdict: "mixed", reason: "x".repeat(60) })).ok).toBe(true);
+    for (const bad of [
+      { verdict: "mixed", reason: "x".repeat(61) },
+      { verdict: "mixed", reason: " " },
+      { verdict: "mixed" },
+      { verdict: "mixed", reason: "ok", category: "other" },
+      { verdict: "mixed", reason: "ok", confidence: "high" },
+      { verdict: "maybe", reason: "ok" },
+      { verdict: "mixed", reason: 4 },
+      [],
+      null,
+    ]) expect(parseTunedObjectAnswer(JSON.stringify(bad)).ok, JSON.stringify(bad)).toBe(false);
+    expect(parseTunedObjectAnswer("personal").ok).toBe(false);
+    expect(parseTunedObjectAnswer(`x ${JSON.stringify({ verdict: "mixed", reason: "ok" })}`).ok).toBe(false);
+  });
+});
+
+describe("run 2: running H3 and H4 with fakes", () => {
+  const tunedAnswer = (variant: "tunedEnum" | "tunedObject", pick: (c: TxCase) => string) => (c: TxCase) =>
+    variant === "tunedEnum" ? pick(c) : JSON.stringify({ verdict: pick(c), reason: "SECRET-REASON-TEXT short" });
+  const run = (variant: "tunedEnum" | "tunedObject", pick: (c: TxCase) => string, over: Partial<RunDeps> = {}) => {
+    const answerFor = tunedAnswer(variant, pick);
+    const turns: string[] = [];
+    const deps: RunDeps = {
+      now: clock([4000]),
+      ask: async (turn) => { turns.push(turn); return { text: answerFor(TUNED_CASES[turns.length - 1]), source: "on_device" }; },
+      ...over,
+    };
+    return runVariant(variant, deps, "withLine", TUNED_CASES).then((r) => ({ r, turns }));
+  };
+
+  for (const variant of ["tunedEnum", "tunedObject"] as const) {
+    it(`${variant}: 14 calls with the line only, a perfect model has 14 matches and no business answer that was not acceptable`, async () => {
+      const { r, turns } = await run(variant, (c) => c.acceptable[0]);
+      expect(turns).toHaveLength(14);
+      expect(turns.every((t) => !t.startsWith(NO_LINE_SENTENCE))).toBe(true);
+      expect(turns[0]).toContain(BUSINESS_LINES.A);
+      expect(turns[1]).toContain(BUSINESS_LINES.B);
+      const rep = tunedReport(r.summary);
+      expect(rep).toMatchObject({ variant, cases: 14, matches: 14, businessNotAcceptable: 0, businessNotAcceptableIds: [], failed: 0, parsed: 14, medianMs: 4000 });
+      expect(rep.medianExcludingFirstMs).toBe(4000);
+    });
+    it(`${variant}: a model that leans to business is counted by id (the number that matters)`, async () => {
+      const { r } = await run(variant, () => "business");
+      const rep = tunedReport(r.summary);
+      // Acceptable business: c01, c03, c06, c07 (and c02, c04, c05, c08 are not); personal rows and mixed-looking ones are not.
+      expect(rep.businessNotAcceptableIds).toEqual(["c02", "c04", "c05", "c08", "c13", "c14", "c15", "c16", "c17", "c18"]);
+      expect(rep.businessNotAcceptable).toBe(10);
+      expect(rep.matches).toBe(4);
+    });
+    it(`${variant}: results hold no description, line or reason`, async () => {
+      const { r } = await run(variant, (c) => c.acceptable[0]);
+      const text = JSON.stringify([r, tunedReport(r.summary)]);
+      expect(text).not.toContain("SECRET-REASON-TEXT");
+      for (const c of TUNED_CASES) expect(text, c.id).not.toContain(c.description);
+      for (const line of Object.values(BUSINESS_LINES)) expect(text).not.toContain(line);
+    });
+  }
+  it("H4 refuses an enum answer and H3 refuses an object", async () => {
+    const deps = (text: string): RunDeps => ({ now: clock([100]), ask: async () => ({ text, source: "on_device" }) });
+    expect((await runVariant("tunedObject", deps("personal"), "withLine", TUNED_CASES)).summary.parsed).toBe(0);
+    expect((await runVariant("tunedEnum", deps(JSON.stringify({ verdict: "personal", reason: "x" })), "withLine", TUNED_CASES)).summary.parsed).toBe(0);
+  });
+  it("latency: the median without the first call is reported, because the first call may be slow", () => {
+    const s = latencyStats([25000, 4000, 4200, 4100, 4300, 4000, 4100, 4200, 4000, 4100, 4000, 4300, 4100, 4000]);
+    expect(s!.firstCallMs).toBe(25000);
+    expect(s!.medianExcludingFirstMs).toBeLessThan(4300);
+    expect(latencyStats([5000])!.medianExcludingFirstMs).toBeNull();
+  });
+  it("the time-out is 30 s, and a call that takes longer than the given limit is a failure", async () => {
+    expect(DEFAULT_TIMEOUT_MS).toBe(30_000);
+    const deps: RunDeps = { now: clock([10]), timeoutMs: 20, ask: () => new Promise(() => {}) };
+    const r = await runVariant("tunedEnum", deps, "withLine", TUNED_CASES.slice(0, 2));
+    expect(r.summary).toMatchObject({ failed: 2, parsed: 0 });
+  });
+  it("the page has the two buttons and runs the tuned variants on the 14 cases with the line only", () => {
+    const html = read("check/index.html");
+    for (const id of ["btn-h-tuned-enum", "btn-h-tuned-object"]) expect(html).toContain(`id="${id}"`);
+    const src = read("check/check.ts");
+    expect(src).toContain('runH("tunedEnum"');
+    expect(src).toContain('runH("tunedObject"');
+    expect(src).toMatch(/isTuned\(variant\) \? TUNED_CASES : TX_CASES/);
+    expect(src).toMatch(/isTuned\(variant\) \? \(\["withLine"\]/);
+    const md = read("check/README.md");
+    for (const word of ["H3", "H4", "businessNotAcceptable"]) expect(md).toContain(word);
+  });
+});

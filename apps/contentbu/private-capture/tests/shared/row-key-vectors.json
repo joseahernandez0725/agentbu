@@ -1,0 +1,101 @@
+{
+ "_note": "Invented rows. hash = sha256 of 'v1|date|direction|originalCents|cleaned|ordinal' (UTF-8), made with Python's hashlib.",
+ "vectors": [
+  {
+   "date": "2026-01-05",
+   "direction": "in",
+   "originalCents": 125000,
+   "cleaned": "DEPOSIT FROM CLIENT INVOICE 1001",
+   "ordinal": 0,
+   "hash": "fd8b656f547cdf095a271ffcd757dc932db1e1a8d74673a5aa4d3534594cf4e4"
+  },
+  {
+   "date": "2026-01-06",
+   "direction": "out",
+   "originalCents": -31040,
+   "cleaned": "WHOLESALE SUPPLY INVOICE 2002",
+   "ordinal": 0,
+   "hash": "38e6e07788f56f3f5640b308e7010ed2cd21620a67c663a15b5f358f9edcdb1c"
+  },
+  {
+   "date": "2026-01-07",
+   "direction": "out",
+   "originalCents": -1299,
+   "cleaned": "STREAMING SERVICE",
+   "ordinal": 0,
+   "hash": "b34e6e148e8f3c2f253c089d47cb23f8bc1d1630ea3da4cc424fcceca2c361ab"
+  },
+  {
+   "date": "2026-02-01",
+   "direction": "out",
+   "originalCents": -450,
+   "cleaned": "COFFEE SHOP",
+   "ordinal": 0,
+   "hash": "6f985b16859081ce60fb78c1646f56398a0bba684ba57b0b6b4cdaec9f44acbd"
+  },
+  {
+   "date": "2026-02-01",
+   "direction": "out",
+   "originalCents": -450,
+   "cleaned": "COFFEE SHOP",
+   "ordinal": 1,
+   "hash": "a3d5b207d48f119f867c6a19e0b4e7d608c7f867fadc8f31dda6e768fc129d0c"
+  },
+  {
+   "date": "2026-02-02",
+   "direction": "in",
+   "originalCents": 5000,
+   "cleaned": "customer payment",
+   "ordinal": 0,
+   "hash": "09dd084af45e16472c8abbc14d0fdf941fce417b1de05ef0e337bd29cf48e3aa"
+  },
+  {
+   "date": "2026-02-02",
+   "direction": "out",
+   "originalCents": -5000,
+   "cleaned": "payment to a person",
+   "ordinal": 0,
+   "hash": "0d694e14ecbd45eaf0c4f6659f0ddfadce5147ca64080577fa2f176a3f033449"
+  },
+  {
+   "date": "2026-03-10",
+   "direction": "out",
+   "originalCents": -12000,
+   "cleaned": "Pago mensual de teléfono celular",
+   "ordinal": 0,
+   "hash": "82a9d74d3b2f6bb1381420a6da682ccf32680b4480ec5787cd77b3ac82c273d2"
+  },
+  {
+   "date": "2026-03-15",
+   "direction": "in",
+   "originalCents": 0,
+   "cleaned": "ADJUSTMENT",
+   "ordinal": 0,
+   "hash": "b46749e9668814b3b67d52503b7ee86bd045e6d2b31fb926ca3fb81972f0de07"
+  },
+  {
+   "date": "2027-12-31",
+   "direction": "out",
+   "originalCents": -99999999,
+   "cleaned": "LARGE PURCHASE [removed]",
+   "ordinal": 2,
+   "hash": "bbbcb44793e9df0e336450eb8e1d3d7a623447fb61178146ef87c8fc51548f12"
+  },
+  {
+   "date": "2026-06-30",
+   "direction": "in",
+   "originalCents": 1,
+   "cleaned": "ONE CENT",
+   "ordinal": 0,
+   "hash": "576836ba3e515133a243e23ec6245d9c77f479339b02a83f77613cc0247eb8e4"
+  },
+  {
+   "date": "2026-07-04",
+   "direction": "out",
+   "originalCents": -2500,
+   "cleaned": "RESTAURANT ñandú café",
+   "ordinal": 0,
+   "hash": "c1f384adaf715bf2aa970e9dfc11b9adfc94a7f00f1133ac6c1e0550c58f272f"
+  }
+ ]
+}

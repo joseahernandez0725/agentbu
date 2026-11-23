@@ -75,6 +75,14 @@
       </p>
       <button id="btn-h-object">H1. Object schema (40 calls: 20 with the business line, 20 without)</button>
       <button id="btn-h-enum">H2. Four-value enum (40 calls: 20 with the business line, 20 without)</button>
+      <p class="note">
+        <b>Run 2, the tuned prompt</b> (generic rules: groceries, streaming, health care, clothing and personal entertainment are personal
+        unless the line says the business buys exactly that; phone, fuel and vehicle bills are mixed; if the line does not say what the
+        merchant mainly sells, never business). With the line only, on the 14 cases the model still sees (the universal rows and the
+        person-to-person rows are decided by code). About one minute each.
+      </p>
+      <button id="btn-h-tuned-enum">H3. Tuned, enum (14 calls)</button>
+      <button id="btn-h-tuned-object">H4. Tuned, object: verdict and a reason of 60 characters at most (14 calls)</button>
       <button id="btn-h-cancel">Cancel</button>
       <pre id="out-h"></pre>
     </section>

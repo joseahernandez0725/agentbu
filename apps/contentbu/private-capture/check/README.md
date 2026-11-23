@@ -111,9 +111,65 @@ Each of H1 and H2 has `comparison` (the two conditions side by side), `withLine`
 | `disagreements` | few, and none of `c13` to `c15` (personal) | These are **my** guesses of a good answer (`acceptable` and `acceptableNoLine` in `check/transactions.ts`). The mixed-looking ones are judgment calls. |
 | `latency.medianMs`, `p90Ms`, `maxMs` | about 1 to 3 s, as in hybrid-capture | The router makes one call per merchant, so 200 merchants take about `200 x median`. |
 | `latency.drift` and `holds` | `holds: true` (the last five calls take at most 1.5 times the first five) | A fresh call per row slows down: the router needs a pause or a new session every so often. `firstCallMs` includes warm-up. |
-| `failed`, `notOnDevice` | 0 and 0 | A time-out is 20 s. `notOnDevice` counts answers whose `inferenceSource` was not `on_device`; the product would refuse those. |
+| `failed`, `notOnDevice` | 0 and 0 | A time-out is 30 s. `notOnDevice` counts answers whose `inferenceSource` was not `on_device`; the product would refuse those. |
 | `network.requests` and `network.byPlace` | 0, or only Firebase or App Check addresses | Firebase and App Check start-up may make requests that have nothing to do with the descriptions. They are listed by address only. |
 | `network.anyCarriedTheText` and `anyRequestEverCarriedTheText` | `false` | **If this is `true`, stop and tell me before anything else.** The watch looks for the descriptions and the business lines, as written and URL-decoded. Blob and binary bodies cannot be searched by the page, so also look in the Network panel for a request made during the run. |
 
 What the owner can decide from it: the object schema works, so task 3.2 builds `parseTxVerdict` for four keys; it fails, so 3.2
 selects the enum fallback (Requirement 2.3), the Reason is made by code and there is no confidence. Either way the check page stays as a record.
+
+## Results of run 1 (22 Nov 2026, the owner's Chrome 157.0.8103.78 on Linux)
+
+Case ids only; the descriptions are in `check/transactions.ts`. "Acceptable" is the set a good model would give (my guess, see `TX_CASES`).
+
+**Network:** zero requests during every on-device run (only the App Check debug-token exchange at Start). `anyRequestEverCarriedTheText` was `false`. Availability: text `en`/`es` available, text and image available.
+
+**Latency (median per call):** object 11.4 s with the line, 11.1 s without; enum 4.3 s with the line, 4.0 s without. Two object calls (the first two, `c01` and `c02`) hit the 20 s time-out; the other 18 parsed. The time-out is now 30 s and the first call may be slow.
+
+**With the business line** (object / enum; `X` marks an answer that was not acceptable; `code` means the product decides it in code and the model never sees it):
+
+| Case | Acceptable | Object | Enum |
+|---|---|---|---|
+| c01 | business, mixed | timeout | business |
+| c02 | personal, unsure | timeout | business X |
+| c03 | business, mixed | business | business |
+| c04 | personal, unsure | business X | business X |
+| c05 | personal, unsure | personal | personal |
+| c06 | business | business | business |
+| c07 | business, mixed | business | business |
+| c08 | personal, unsure | personal | personal |
+| c09 to c12 (insurance, rent, utilities, payroll tax) | business | code | code |
+| c13 | personal | personal | personal |
+| c14 | personal | business X | business X |
+| c15 | personal | mixed (stays on the device) | personal |
+| c16 | mixed, unsure | business X | personal X |
+| c17 | mixed, unsure | business X | personal X |
+| c18 | mixed, unsure | business X | personal X |
+| c19, c20 (person-to-person) | unsure | business X | business X |
+
+(For c09 to c12 and c19, c20 the model's raw answers were also recorded: they are decided by code, so they do not count.)
+
+**Object confidence with the line:** 16 high, 2 medium, 0 low. It was high for right and wrong answers alike, so it is not a safety signal.
+
+**Without the line:** the object answered every case with low confidence (all `unsure`); the enum gave 13 `unsure`, 6 `personal`, 1 `mixed`, 0 `business`.
+
+**What it means.** With the line the model leans to `business`: groceries (`c14`), the hardware store for the dental office (`c02`, `c04`), phone and fuel bills (object), and both person-to-person rows. The person-to-person rows and the universal rows are now decided by code before the model. The enum is about 2.6 times faster than the object. Without the line the model is safe but useless (everything `unsure`).
+
+## Run 2: the tuned prompt, H3 and H4
+
+The tuned prompt adds three generic rules (no industry word): groceries, streaming, health care, clothing and personal entertainment are personal unless the owner's line says the business buys exactly that; phone, fuel and vehicle bills are mixed unless the line says otherwise; and when the line does not mention what the merchant mainly sells, answer personal or unsure, never business. It runs **with the line only**, on the **14 cases** the model still sees (the four universal cases and the two person-to-person cases are decided by code and left out).
+
+- **H3. Tuned, enum:** one word, 14 calls.
+- **H4. Tuned, object:** `{verdict, reason}` with a reason of at most 60 characters, no category and no confidence, 14 calls.
+
+Steps: the same as above (port 5192, Start, **A. Detect**), then click **H3** (about one minute) and **H4** (about two or three minutes), then **G. Copy results** and paste the block.
+
+What to look for, in `H_tunedEnum.report` and `H_tunedObject.report`:
+
+| Field | Meaning |
+|---|---|
+| `matches` | answers a good model would give, out of 14 |
+| `businessNotAcceptable` and `businessNotAcceptableIds` | **`business` answers that were not acceptable: the number that matters.** It should be 0. On these 14 cases run 1's enum had 3 (`c02`, `c04`, `c14`) and its object had 5 (`c04`, `c14`, `c16`, `c17`, `c18`; `c01` and `c02` timed out) |
+| `medianMs`, `medianExcludingFirstMs`, `p90Ms`, `maxMs` | latency; the first call may be slow, so the median without it is shown too |
+| `failed`, `parsed` | time-outs (now 30 s) and answers that did not parse |
+| `network.anyCarriedTheText` | must be `false`; if `true`, stop and tell me |

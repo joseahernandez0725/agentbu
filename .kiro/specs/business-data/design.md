@@ -103,12 +103,13 @@ flowchart TD
     E --> F["Merchant_Key + direction"]
     F --> G{"1. Merchant_Rule?"}
     G -- "yes" --> L["label from rule (source: merchant-rule)"]
-    G -- "no" --> V{"2. Universal_Rule? rent, utilities, insurance, bank fees, payroll services, tax agencies"}
+    G -- "no" --> PP{"2a. person-to-person row? (generic text)"}
+    PP -- "yes" --> U
+    PP -- "no" --> V{"2b. Universal_Rule? rent, utilities, insurance, bank fees, payroll services, tax agencies"}
     V -- "yes" --> LV["business (source: basic-rules)"]
     V -- "no" --> H{"3. Device_Model available and started?"}
     H -- "yes" --> I["device classifies with the Business_Line, strict parse"]
-    I -- "answer ok, confidence high or medium" --> L2["verdict (source: device-model)"]
-    I -- "answer ok, confidence low" --> U
+    I -- "answer ok (low confidence is unsure, in the variant that has one)" --> L2["verdict (source: device-model)"]
     I -- "failure: decides nothing" --> J
     H -- "no" --> J{"4. other Basic_Rules decide?"}
     J -- "yes" --> L3["label (source: basic-rules)"]
@@ -202,7 +203,7 @@ and `codeLayer` mentions `Raw`.
 - **Dates** (`csv/dates.ts`): parse by the chosen format, validate the calendar (leap years), emit `YYYY-MM-DD`.
 - **Row_Key** (`rowKey.ts`, computed at intake over **every** parsed row, after `clean`): `sha256_hex("v1|" + date + "|" + direction + "|" + originalCents + "|" + cleaned + "|" + ordinal)`,
   where `originalCents` is the signed integer amount of the bank row (no percentage), `direction` is `in` or `out`, and `ordinal` is the 0-based position of the row among the file's rows with
-  the same `(date, direction, originalCents, cleaned)`. It is stored on the `TxnRow` (so `buildOutbound` stays pure and synchronous) and uses `crypto.subtle.digest` (secure contexts: `localhost`
+  the same `(date, direction, originalCents, cleaned)`. It is stored on the `TxnRow` (so `buildOutbound` stays pure and synchronous) and is a plain-code SHA-256 in `rowKey.ts` (no dependency, synchronous, checked against Node's own and Python's hashlib; `crypto.subtle` was not used) (earlier idea: secure contexts: `localhost`
   and `https`, both true here). Computed over all rows, so a move between columns, a new percentage or a changed label never changes it; a different file with the same bank rows in another
   order gives the same keys except for the ordinal of exact duplicates, which can swap with each other, which changes nothing that matters (identical rows). Shared test vectors (a JSON file
   of inputs and expected hex) are read by the module's tests and by the base's tests.
@@ -309,14 +310,34 @@ so a failure can never become `business`. `effectiveVerdict(parsed)` is `unsure`
 `"No reason given"` or the name of the matched basic rule; the category is `other` (the owner can still send); **there is no confidence and the verdict is used as it is**. The same `parseTxVerdict` accepts the bare word in that mode only, selected by a
 setting recorded at the checkpoint, not guessed per call. The prompt keeps the business block; it asks for one word.
 
+### Evidence from the real model, run 1 (22 Nov, Chrome 157, Linux) and the variants
+
+Zero network requests during on-device runs. Enum about 4 s per call, the first object variant about 11 s (two calls at the 20 s limit, so the time-out is now 30 s). **With the line** the model leans to `business`: groceries, a hardware store for the dental
+office, phone and fuel bills (object) and both person-to-person rows; confidence was `high` for right and wrong answers alike (16 high, 2 medium, 0 low). **Without the line** it says `unsure` almost everywhere (object: all low; enum: 13 unsure, 6 personal, 1 mixed, 0 business).
+What changed in the design: (1) person-to-person rows are `unsure` by code and never reach the model; (2) the universal rules stay before the model, and the four universal cases never reach it (a test with a fake model that fails the test if it is called for them); (3) **confidence is not a safety
+signal** and is kept only if the chosen variant needs it; (4) the prompt gets the tuned generic rules below; (5) the per-call time-out is 30 s and the first call may be slow (the progress screen says so); (6) the variant is chosen by the next measurement.
+
+**The Model_Variants** (task 3.2 keeps all four, selected by one setting; the check page runs each):
+
+| Variant | Check | Answer | Prompt |
+|---|---|---|---|
+| `object` | H1 | `{verdict, reason, category, confidence}` | first prompt |
+| `enum` | H2 | one word | first prompt |
+| `tunedEnum` | H3 | one word | first prompt plus the tuned rules |
+| `tunedObject` | H4 | `{verdict, reason}`, reason at most 60 characters, no category, no confidence | first prompt plus the tuned rules |
+
+**The tuned rules** (generic, no industry word, in the fixed instruction): groceries, streaming, health care, clothing and personal entertainment are personal unless the owner's line says the business buys exactly that; phone, fuel and vehicle bills are mixed unless the line says
+otherwise; when the line does not mention what the merchant mainly sells, answer personal or unsure, never business. Without a category, the product assigns `other` or a category from the matched rule, and the owner can still send (a category is not needed to classify). **The choice** is
+the variant with no `business` answer that is not acceptable on the 14 cases, then the fewer wrong answers, then the lower latency.
+
 ### Per-merchant queue (`router.ts`)
 
 **The Decision_Order** (one order, the same in the requirements, the diagram and the tests). Group rows by Merchant_Key; for each key in order of row count (largest first):
 
 1. **Merchant rule.** A Merchant_Rule gives the label at once (Label_Source `merchant-rule`, no model call).
-2. **Universal rules.** Otherwise, if a Universal_Rule matches the cleaned description (rent to a landlord or property manager, utilities, insurance, bank fees, payroll services, tax agencies), the label is `business` (Label_Source `basic-rules`, no model call), in every Device_State.
-3. **Model.** Otherwise, if the Device_State is `available` and the owner started the model, one call (20 s timeout) with the Business_Line and the cleaned description of the first row of that key; a valid answer is applied
-   to every row of the key (Label_Source `device-model`) through `effectiveVerdict`, so **low confidence is `unsure`** and stops there. A time-out, an error or an answer that does not parse is a **failure**, and a failure **decides nothing**: go to step 4.
+2. **Code decides; the model never sees the row.** Otherwise (a) a person-to-person row (the generic text of the Third_Party_Rule) is `unsure` (Label_Source `basic-rules`; in run 1 the model said `business` for both), and (b) if a Universal_Rule matches the cleaned description (rent to a landlord or property manager, utilities, insurance, bank fees, payroll services, tax agencies), the label is `business` (Label_Source `basic-rules`). No model call, in every Device_State.
+3. **Model.** Otherwise, if the Device_State is `available` and the owner started the model, one call (30 s timeout; the first call may be slow) with the Business_Line and the cleaned description of the first row of that key; a valid answer is applied
+   to every row of the key (Label_Source `device-model`) through `effectiveVerdict`, so, **in the variant that has a confidence, low confidence is `unsure`** and stops there (the other variants use the verdict as it is). A time-out, an error or an answer that does not parse is a **failure**, and a failure **decides nothing**: go to step 4.
 4. **Other basic rules.** Otherwise (no model, or the model failed, or Cancel was pressed), the other Basic_Rules look at the cleaned description and the direction; if one matches, its label is the answer
    (Label_Source `basic-rules`).
 5. **`unsure`.** If none of the four decides, the label is `unsure` (Stays_Column). Nothing in the router turns a failure into `business`: a `business` after a failure exists only

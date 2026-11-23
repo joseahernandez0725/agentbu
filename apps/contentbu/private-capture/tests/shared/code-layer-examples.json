@@ -1,0 +1,437 @@
+{
+ "_note": "ALL values are INVENTED. No real card, social security, account, routing, phone or email is here. 'invented' lists every value shaped like one.",
+ "invented": [
+  "(555) 555-0142",
+  "(555)555-0142",
+  "+1 (555) 555-0142",
+  "+1 555 555 0142",
+  "+1-555-555-0142",
+  "+44 20 7946 0958",
+  "+52 55 5555 0142",
+  "100200300400",
+  "123456789",
+  "310310310310",
+  "3400 000000 00009",
+  "4000 1234 5678 9",
+  "4000 1234 5678 9010",
+  "4000 1234 5678 9010 123",
+  "4000-1234-5678-9010",
+  "4000123456789010",
+  "444455556666",
+  "4999-8888-7777-6666",
+  "5100 0000 1111 2222",
+  "5100-0000-1111-2222",
+  "55 66 77 88 99",
+  "555 555 0142",
+  "555-555-0142",
+  "555.0142",
+  "555.555.0142",
+  "5555550142",
+  "6011 0000 2222 3333",
+  "7000-1234-56",
+  "800900100",
+  "900-12-3456",
+  "901-23-4567",
+  "902 34 5678",
+  "903456789",
+  "904-56-7890",
+  "905.67.8901",
+  "9876543210",
+  "ACCT 4821",
+  "ROUTING 1234",
+  "RTN 0000",
+  "a_b@mail.example.test",
+  "account: 123456",
+  "acct #99881",
+  "cuenta 5566",
+  "first.last+tag@example.test",
+  "jane.doe@example.test",
+  "john@bank",
+  "ops@shop.example.test",
+  "x@y.example.test"
+ ],
+ "remove": [
+  {
+   "input": "PAYMENT 900-12-3456 ACME",
+   "expected": "PAYMENT [removed] ACME",
+   "kind": "number",
+   "value": "900-12-3456"
+  },
+  {
+   "input": "REF 901-23-4567",
+   "expected": "REF [removed]",
+   "kind": "number",
+   "value": "901-23-4567"
+  },
+  {
+   "input": "TAX ID 902 34 5678 SERVICES",
+   "expected": "TAX ID [removed] SERVICES",
+   "kind": "number",
+   "value": "902 34 5678"
+  },
+  {
+   "input": "903456789 PAYROLL",
+   "expected": "[removed] PAYROLL",
+   "kind": "number",
+   "value": "903456789"
+  },
+  {
+   "input": "DEPOSIT 904-56-7890",
+   "expected": "DEPOSIT [removed]",
+   "kind": "number",
+   "value": "904-56-7890"
+  },
+  {
+   "input": "CHECK NOTE 905.67.8901 PAID",
+   "expected": "CHECK NOTE [removed] PAID",
+   "kind": "number",
+   "value": "905.67.8901"
+  },
+  {
+   "input": "CARD 4000 1234 5678 9010 PURCHASE",
+   "expected": "CARD [removed] PURCHASE",
+   "kind": "card",
+   "value": "4000 1234 5678 9010"
+  },
+  {
+   "input": "PAYMENT 4000-1234-5678-9010 SHOP",
+   "expected": "PAYMENT [removed] SHOP",
+   "kind": "card",
+   "value": "4000-1234-5678-9010"
+  },
+  {
+   "input": "4000123456789010",
+   "expected": "[removed]",
+   "kind": "card",
+   "value": "4000123456789010"
+  },
+  {
+   "input": "POS 5100 0000 1111 2222 STORE",
+   "expected": "POS [removed] STORE",
+   "kind": "card",
+   "value": "5100 0000 1111 2222"
+  },
+  {
+   "input": "RECURRING 5100-0000-1111-2222 ONLINE",
+   "expected": "RECURRING [removed] ONLINE",
+   "kind": "card",
+   "value": "5100-0000-1111-2222"
+  },
+  {
+   "input": "XFER 3400 000000 00009 LOAN",
+   "expected": "XFER [removed] LOAN",
+   "kind": "card",
+   "value": "3400 000000 00009"
+  },
+  {
+   "input": "CARD 6011 0000 2222 3333 FEE",
+   "expected": "CARD [removed] FEE",
+   "kind": "card",
+   "value": "6011 0000 2222 3333"
+  },
+  {
+   "input": "AUTH 4000 1234 5678 9010 123 OK",
+   "expected": "AUTH [removed] OK",
+   "kind": "card",
+   "value": "4000 1234 5678 9010 123"
+  },
+  {
+   "input": "PURCHASE 4000 1234 5678 9",
+   "expected": "PURCHASE [removed]",
+   "kind": "card",
+   "value": "4000 1234 5678 9"
+  },
+  {
+   "input": "REFUND 4999-8888-7777-6666 SHOP",
+   "expected": "REFUND [removed] SHOP",
+   "kind": "card",
+   "value": "4999-8888-7777-6666"
+  },
+  {
+   "input": "ACH ACCOUNT 123456789 TRANSFER",
+   "expected": "ACH ACCOUNT [removed] TRANSFER",
+   "kind": "number",
+   "value": "123456789"
+  },
+  {
+   "input": "ROUTING 9876543210 WIRE",
+   "expected": "ROUTING [removed] WIRE",
+   "kind": "number",
+   "value": "9876543210"
+  },
+  {
+   "input": "TO 100200300400 SAVINGS",
+   "expected": "TO [removed] SAVINGS",
+   "kind": "number",
+   "value": "100200300400"
+  },
+  {
+   "input": "FROM 55 66 77 88 99 CHECKING",
+   "expected": "FROM [removed] CHECKING",
+   "kind": "number",
+   "value": "55 66 77 88 99"
+  },
+  {
+   "input": "WIRE 800900100 OUT",
+   "expected": "WIRE [removed] OUT",
+   "kind": "number",
+   "value": "800900100"
+  },
+  {
+   "input": "ACH 7000-1234-56 IN",
+   "expected": "ACH [removed] IN",
+   "kind": "number",
+   "value": "7000-1234-56"
+  },
+  {
+   "input": "TRANSFER 310310310310 LOAN",
+   "expected": "TRANSFER [removed] LOAN",
+   "kind": "number",
+   "value": "310310310310"
+  },
+  {
+   "input": "BILL 444455556666 PAID",
+   "expected": "BILL [removed] PAID",
+   "kind": "number",
+   "value": "444455556666"
+  },
+  {
+   "input": "CALL (555) 555-0142 PLUMBER",
+   "expected": "CALL [removed] PLUMBER",
+   "kind": "phone",
+   "value": "(555) 555-0142"
+  },
+  {
+   "input": "ORDER 555-555-0142 SHOP",
+   "expected": "ORDER [removed] SHOP",
+   "kind": "phone",
+   "value": "555-555-0142"
+  },
+  {
+   "input": "555.555.0142 PAYMENT",
+   "expected": "[removed] PAYMENT",
+   "kind": "phone",
+   "value": "555.555.0142"
+  },
+  {
+   "input": "REFILL +1 555 555 0142 PHARMACY",
+   "expected": "REFILL [removed] PHARMACY",
+   "kind": "phone",
+   "value": "+1 555 555 0142"
+  },
+  {
+   "input": "TEXT 5555550142 CLIENT",
+   "expected": "TEXT [removed] CLIENT",
+   "kind": "phone",
+   "value": "5555550142"
+  },
+  {
+   "input": "PICKUP +1-555-555-0142 STORE",
+   "expected": "PICKUP [removed] STORE",
+   "kind": "phone",
+   "value": "+1-555-555-0142"
+  },
+  {
+   "input": "DELIVERY +1 (555) 555-0142 FOOD",
+   "expected": "DELIVERY [removed] FOOD",
+   "kind": "phone",
+   "value": "+1 (555) 555-0142"
+  },
+  {
+   "input": "CALLBACK 555 555 0142 DESK",
+   "expected": "CALLBACK [removed] DESK",
+   "kind": "phone",
+   "value": "555 555 0142"
+  },
+  {
+   "input": "INTL +52 55 5555 0142 OFFICE",
+   "expected": "INTL [removed] OFFICE",
+   "kind": "phone",
+   "value": "+52 55 5555 0142"
+  },
+  {
+   "input": "SUPPORT (555)555-0142 LINE",
+   "expected": "SUPPORT [removed] LINE",
+   "kind": "phone",
+   "value": "(555)555-0142"
+  },
+  {
+   "input": "ROAMING +44 20 7946 0958 CARRIER",
+   "expected": "ROAMING [removed] CARRIER",
+   "kind": "phone",
+   "value": "+44 20 7946 0958"
+  },
+  {
+   "input": "OFFICE 555.0142 LOCAL",
+   "expected": "OFFICE [removed] LOCAL",
+   "kind": "phone",
+   "value": "555.0142"
+  },
+  {
+   "input": "PAYMENT jane.doe@example.test SHOP",
+   "expected": "PAYMENT [removed] SHOP",
+   "kind": "email",
+   "value": "jane.doe@example.test"
+  },
+  {
+   "input": "ZELLE a_b@mail.example.test",
+   "expected": "ZELLE [removed]",
+   "kind": "email",
+   "value": "a_b@mail.example.test"
+  },
+  {
+   "input": "INVOICE ops@shop.example.test PAID",
+   "expected": "INVOICE [removed] PAID",
+   "kind": "email",
+   "value": "ops@shop.example.test"
+  },
+  {
+   "input": "john@bank DEPOSIT",
+   "expected": "[removed] DEPOSIT",
+   "kind": "email",
+   "value": "john@bank"
+  },
+  {
+   "input": "REFUND first.last+tag@example.test ORDER",
+   "expected": "REFUND [removed] ORDER",
+   "kind": "email",
+   "value": "first.last+tag@example.test"
+  },
+  {
+   "input": "CONTACT x@y.example.test LATE",
+   "expected": "CONTACT [removed] LATE",
+   "kind": "email",
+   "value": "x@y.example.test"
+  },
+  {
+   "input": "ACCT 4821 TRANSFER",
+   "expected": "[removed] TRANSFER",
+   "kind": "account",
+   "value": "ACCT 4821"
+  },
+  {
+   "input": "WIRE ROUTING 1234",
+   "expected": "WIRE [removed]",
+   "kind": "account",
+   "value": "ROUTING 1234"
+  },
+  {
+   "input": "ACH acct #99881 MEMO",
+   "expected": "ACH [removed] MEMO",
+   "kind": "account",
+   "value": "acct #99881"
+  },
+  {
+   "input": "NOTE account: 123456",
+   "expected": "NOTE [removed]",
+   "kind": "account",
+   "value": "account: 123456"
+  },
+  {
+   "input": "PAGO cuenta 5566 MENSUAL",
+   "expected": "PAGO [removed] MENSUAL",
+   "kind": "account",
+   "value": "cuenta 5566"
+  },
+  {
+   "input": "FEE RTN 0000 LATE",
+   "expected": "FEE [removed] LATE",
+   "kind": "account",
+   "value": "RTN 0000"
+  },
+  {
+   "input": "PAYMENT 4000 1234 5678 9010 AND jane.doe@example.test",
+   "expected": "PAYMENT [removed] AND [removed]",
+   "kind": "combo",
+   "value": "4000 1234 5678 9010"
+  },
+  {
+   "input": "900-12-3456 CALL (555) 555-0142",
+   "expected": "[removed] CALL [removed]",
+   "kind": "combo",
+   "value": "900-12-3456"
+  },
+  {
+   "input": "ACCT 4821 NOTE 123456789 ops@shop.example.test",
+   "expected": "[removed] NOTE [removed] [removed]",
+   "kind": "combo",
+   "value": "123456789"
+  },
+  {
+   "input": "5100 0000 1111 2222 +1 555 555 0142",
+   "expected": "[removed] [removed]",
+   "kind": "combo",
+   "value": "5100 0000 1111 2222"
+  },
+  {
+   "input": "CARD 4000123456789010 CHECK ROUTING 1234",
+   "expected": "CARD [removed] CHECK [removed]",
+   "kind": "combo",
+   "value": "4000123456789010"
+  },
+  {
+   "input": "MEMO john@bank FROM 9876543210",
+   "expected": "MEMO [removed] FROM [removed]",
+   "kind": "combo",
+   "value": "john@bank"
+  },
+  {
+   "input": "WIRE 100200300400 TO 555-555-0142",
+   "expected": "WIRE [removed] TO [removed]",
+   "kind": "combo",
+   "value": "100200300400"
+  },
+  {
+   "input": "a_b@mail.example.test / 902 34 5678",
+   "expected": "[removed] / [removed]",
+   "kind": "combo",
+   "value": "a_b@mail.example.test"
+  },
+  {
+   "input": "REF 800900100 STORE 555.0142",
+   "expected": "REF [removed] STORE [removed]",
+   "kind": "combo",
+   "value": "800900100"
+  },
+  {
+   "input": "PAY 6011 0000 2222 3333 OR x@y.example.test",
+   "expected": "PAY [removed] OR [removed]",
+   "kind": "combo",
+   "value": "6011 0000 2222 3333"
+  },
+  {
+   "input": "AUTH 7000-1234-56 CALL +44 20 7946 0958",
+   "expected": "AUTH [removed] CALL [removed]",
+   "kind": "combo",
+   "value": "7000-1234-56"
+  },
+  {
+   "input": "NOTE account: 123456 THEN 3400 000000 00009",
+   "expected": "NOTE [removed] THEN [removed]",
+   "kind": "combo",
+   "value": "account: 123456"
+  }
+ ],
+ "keep": [
+  "STORE 0623",
+  "CHECK 1042",
+  "INVOICE 4471",
+  "DATE 2026-11-05",
+  "11/05/2026 PAYMENT",
+  "ORDER #0412",
+  "SHELL OIL 57444 FUEL",
+  "PAYROLL TAX DEPOSIT EFTPS",
+  "ORIG ID:123 DESC DATE:1105",
+  "SAFEWAY #1189 GROCERY",
+  "THE HOME DEPOT #0623 SAN JOSE CA",
+  "Pago mensual de teléfono celular",
+  "ACE HARDWARE 0412 OAKLAND CA",
+  "UNIT 12 LEASE 2026",
+  "TRACE 12345678",
+  "TICKET 8472 PAID",
+  "REF 1234 5678",
+  "AMZN MKTP US*2K4D1",
+  "customer payment",
+  "payment to a person"
+ ]
+}

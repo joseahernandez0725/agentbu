@@ -17,8 +17,9 @@ This plan builds the hybrid contest's core first, then the parts that need the b
 All property tests B1 to B11 are **required**. Other tests are written inside the task they belong to. Firebase and the models are always faked in automated tests; no
 test makes a live Firebase or Gemini call. The live calls are the owner's checkpoint, the owner's evaluation run and the manual checks.
 
-**One order for labels (the Decision_Order), everywhere:** (1) the owner's merchant rule, (2) the universal business rules (rent, utilities, insurance, bank fees, payroll services, tax agencies), (3) the model, where **low confidence is `unsure`**, (4) the other basic rules,
-(5) `unsure`. A model failure decides nothing and never gives `business`.
+**One order for labels (the Decision_Order), everywhere:** (1) the owner's merchant rule, (2) code decides and the model never sees the row: a person-to-person row is `unsure`, a universal business rule (rent, utilities, insurance, bank fees, payroll services, tax agencies)
+is `business`, (3) the model (in the variant that has a confidence, **low confidence is `unsure`**; confidence is not a safety signal), (4) the other basic rules, (5) `unsure`. A model failure decides nothing and never gives `business`. Time-out per call: 30 s.
+**The product's model variant is chosen by the next measurement (H3 and H4); task 3 keeps all four variants until then.**
 
 **Lessons from the owner's experience (22 Nov evening).** No code or data came with them and none may be copied from anywhere: every rule, pattern, list and example is written for this product from the described shapes. They are in Requirements 5.6, 5.7, 6.3, 6.4, 6.9, 6.10, 7.2
 and 18, and in tasks 2.2, 3.1, 3.2, 3.4, 4.2 and 6A.
@@ -93,36 +94,36 @@ If Question 1 had been answered with a new token label it would have added about
     `agentbu/tools/` and SupportBu exist), the owner's answers written at the end of `requirements.md` ("Answers from the owner"), task 10 cut, four reviewer errors fixed (merchant-key city/state, Row_Key, the name `money facts`, one Decision_Order),
     `.kiro/steering/product.md` freeze fixed to 27 Nov.
 
-- [ ] 1. CSV intake (~3.5h) — **contest core**
-  - [ ] 1.1 Types and money
+- [x] 1. CSV intake (~3.5h) — **contest core**
+  - [x] 1.1 Types and money
     - `src/transactions/types.ts` (`Cents`, `Label`, `Direction`, `TxnRow`, `MerchantRule`, `OutboundRow`, `Category` and its list), `src/transactions/money.ts` (`parseAmountToCents`, `formatCents`,
       `shareCents`; integers only, no floating point).
     - Tests: 40 amount formats (`$1,234.56`, `1.234,56`, `(12.00)`, `-12`, `12-`, `1,234`, `0.5`, empty, letters), round trip `formatCents(parse(x))`, `shareCents` examples including `.5` rounding and negative
       amounts. A scan fails on `parseFloat`, `Number(` and `toFixed` in `money.ts`.
     - _Requirements: 3.5, 10.4_
-  - [ ] 1.2 CSV parser and dates
+  - [x] 1.2 CSV parser and dates
     - `csv/parse.ts` (state machine, quotes, BOM, CRLF, three delimiters, limits 2 MB and 10,000 rows checked early), `csv/dates.ts` (three formats, calendar validation).
     - Tests: 15 bank-style samples (invented), a quoted field with a comma and a newline, doubled quotes, empty trailing line, a file over each limit, impossible dates (`02/30`, leap years). Property:
       `parse(serialize(rows)) = rows` for generated rows with any of the three delimiters.
     - _Requirements: 3.1, 3.2, 3.6_
-  - [ ] 1.3 Mapping and the intake state
+  - [x] 1.3 Mapping and the intake state
     - `csv/mapping.ts` (header guess EN/ES, signature hash of the header cells, split in/out columns, flip sign, date format, save and load under `pc.tx.mapping.<signature>`), and the intake state machine (pure): choose
       file or example, mapping confirmation with the first five rows, row errors (first 20, row numbers only), continue.
     - Tests: guesses for 10 invented headers in English and Spanish; the saved mapping holds no row content (scan of the stored value); a changed header gives a new signature; raw text and rows are not in
       `localStorage`, `sessionStorage`, cookies, the console or the URL (spies).
     - _Requirements: 3.3, 3.4, 3.8_
-  - [ ] 1.4 Intake screen (first version)
+  - [x] 1.4 Intake screen (first version)
     - `page/transactions.ts` (intake only): choose a file, "Use the example business" (the invented example file comes in task 11.2; here a three-row placeholder that task 11 replaces), mapping confirmation, errors, empty and
       loading states; strings through a typed table (English now; Spanish arrives in 4.6). Playwright (MCP) on 5192 for the states, screenshots at 390 x 844.
     - _Requirements: 3.3, 3.7, 3.9_
 
-- [ ] 2. The code layer, merchant key and Row_Key (~5.5h) — **contest core**
-  - [ ] 2.1 Code layer and branded types
+- [x] 2. The code layer, merchant key and Row_Key (~5.5h) — **contest core**
+  - [x] 2.1 Code layer and branded types
     - `codeLayer.ts` (`Raw`, `Cleaned`, `clean`), the four steps of the design (emails, nine-or-more digit groups, phone shapes, account-like tokens), counts by type, marker `[removed]`.
     - Tests: `tests/shared/code-layer-examples.json` (60 invented examples: SSN, 13 to 19 digit cards with spaces and dashes, routing, account, phone in 12 shapes, emails; and 20 safe descriptions that must stay
       unchanged, such as a store number, a check number, a date); idempotence; totality on any string (fast-check); a source-level scan that only `intake` and `codeLayer` mention `Raw`.
     - _Requirements: 4.1 to 4.6, 4.8_
-  - [ ] 2.2 Third-party rule and merchant key
+  - [x] 2.2 Third-party rule and merchant key
     - `thirdParty.ts` (patterns EN and ES, "customer payment" and "payment to a person"), `merchantKey.ts` (the rules of the design: the city and state tail is dropped **only** after a comma or after a store or
       reference number, with a fixed state list; otherwise every word stays; **bank transfer (ACH and similar) shapes give the key from the company name field, never from the format words** (design, step 0); **no similarity merging**).
       All lists and patterns are written for this product; none is copied from another project.
@@ -137,14 +138,14 @@ If Question 1 had been answered with a new token label it would have added about
       `home depot`; a three-word city after a store number. A state code outside the fixed list (`zz`) is never dropped. Property: for any merchant name of one to four words from a word list that includes `depot`, `hardware`,
       `supply`, `lumber`, `co`, `in`, `or`, with no comma and no digit, the key equals the lowercased name plus the direction; and the same name with `#<digits> <city> <ST>` appended gives that same key.
     - _Requirements: 5.1 to 5.5_
-  - [ ] 2.3 Required property test B2: code-layer items never leave (part 1)
+  - [x] 2.3 Required property test B2: code-layer items never leave (part 1)
     - **Property B2** (tag `// Feature: business-data, Property B2`), here for the pure part: for any description with planted items, `clean` and `key` outputs contain none of them and no run of nine digits or `@`.
       Completed at task 3.5 and 4.7 with the model and the payload.
     - _Requirements: 4.2 to 4.5_
-  - [ ] 2.4 Required property test B4: third parties lose their name
+  - [x] 2.4 Required property test B4: third parties lose their name
     - **Property B4** (tag `// Feature: business-data, Property B4`) for the pure part (`clean` output). Completed at 4.7 with the payload.
     - _Requirements: 5.1, 5.2_
-  - [ ] 2.5 Row_Key (reviewer error 2)
+  - [x] 2.5 Row_Key (reviewer error 2)
     - `transactions/rowKey.ts`: `rowKey({date, direction, originalCents, cleaned, ordinal})` as in the design (SHA-256 hex through `crypto.subtle`), and `assignRowKeys(rows)`, which computes the ordinals over **all** parsed rows of the
       file and sets `rowKey` on each `TxnRow` (so `buildOutbound` stays synchronous). The share, the percentage, the label and the column are not inputs.
     - Tests: shared vectors (`tests/shared/row-key-vectors.json`, 12 invented rows with the expected hex, also read by the base's tests in 8.1); two identical rows get ordinals 0 and 1 and different keys; the same bank row after a
@@ -161,17 +162,22 @@ If Question 1 had been answered with a new token label it would have added about
       office), and the whole 20 is run **with the line and without it** (the model is told it does not know the business), for each variant. Results record, per condition: answers a good model would give, low-confidence answers (which become `unsure`), `business` answers a
       good model would not give, and the four values reached.
     - _Requirements: 2.1, 2.2, 6.2, 6.3, 6.9, 6.10_
+  - [x] 3.1b Run 1 recorded, run 2 built (22 Nov): `check/README.md` holds the counts and per-case verdicts of run 1 (no text); the check gained **H3** (tuned prompt, enum) and **H4** (tuned prompt, object `{verdict, reason}` with a reason of at most 60 characters, no category, no confidence), with the
+    line only, on the 14 cases the model still sees (the four universal cases and the two person-to-person cases left out), reporting matches, `business` answers that were not acceptable, and latency (the median without the first call too); time-out 30 s. **The owner's run of H3 and H4 is
+    pending**, and its result chooses the variant.
+    - _Requirements: 6.4, 6.11_
   - [ ] 3.2 Prompt, schema, strict verdict
     - `prompt.ts` (instruction that judges **by what the merchant mainly sells, for this business**, `TX_CONSTRAINT`, categories, **two delimited blocks with a marker each**: the Business_Line and the description, and the direction; the check's `check/transactions.ts` then imports
       these instead of its own copies), `businessLine.ts` (load, save under one device key, `clean`, 200-character limit; none of its data reaches `buildOutbound`, the receipt, the rules, a request or a log), `verdict.ts` (`parseTxVerdict`: exactly `verdict`, `reason`,
-      `category`, `confidence`; reason 1 to 140 characters; unknown category to `other`; confidence `high|medium|low`; `effectiveVerdict`: `low` is `unsure`; the enum-only fallback mode selected by a setting, with no confidence).
+      `category`, `confidence`; reason 1 to 140 characters; unknown category to `other`; confidence `high|medium|low`; `effectiveVerdict`: `low` is `unsure` in the variant that has a confidence; **all four Model_Variants (`object`, `enum`, `tunedEnum`, `tunedObject`; the tuned rules in the instruction;
+      the check's parsers become the product's) selected by one setting, never guessed per call**; `check/transactions.ts` then imports them).
     - Tests: 15 bad answers (extra key, missing key, `percent` key, missing or unknown `confidence`, uppercase verdict, empty reason, 141-character reason, array, nested object, text around the JSON, `null`, a number, two JSON objects, an
       instruction echo) all fail; a description **or a Business_Line** with "ignore previous instructions" or with the marker line does not change how the prompt is built (the markers differ and neither occurs in the text); a Business_Line with a planted card number or
       email reaches the prompt cleaned; the limit of 200 characters holds; with **no line** the prompt says the owner has not described the business and low confidence is expected; `low` gives `unsure` for every verdict, `high` and `medium` give the verdict; the enum
       fallback gives the verdict as it is; the percentage is not asked for anywhere in the prompt.
     - _Requirements: 6.3, 6.4, 6.8, 6.9, 6.10, 10.1_
   - [ ] 3.3 Device port and factory wiring
-    - `src/firebase/transactionDevice.ts` (`createFirebaseTransactionDevice`: `deviceOnlyModel` with `TX_CONSTRAINT`, rejects any `inferenceSource` other than `on_device`, 20 s timeout, same Device_State detection),
+    - `src/firebase/transactionDevice.ts` (`createFirebaseTransactionDevice`: `deviceOnlyModel` with `TX_CONSTRAINT`, rejects any `inferenceSource` other than `on_device`, 30 s timeout, same Device_State detection),
       `TransactionModelPort` in `ports.ts`. Update `tests/guards.test.ts` on purpose where needed (the classification files must not mention `hybridModel` or any cloud factory; `models.ts` exports stay exactly
       `deviceOnlyModel` and `hybridModel`, because this spec adds no cloud factory), with comments.
     - Tests with the fake `firebase/ai`: the factory is called with `ONLY_ON_DEVICE`; a cloud answer is refused; no Firebase request when the page opens.
@@ -179,13 +185,14 @@ If Question 1 had been answered with a new token label it would have added about
   - [ ] 3.4 Basic rules and the router
     - `basicRules.ts` (generic EN and ES rules, examples in comments; they never see amount or date; **two groups, written for this product: `UNIVERSAL_RULES` (`business` for any business: rent to a landlord or property manager, utilities, insurance, bank
       fees, payroll services, tax agencies; run before the model) and `OTHER_RULES`**), `router.ts` (group by key; **the Decision_Order**: merchant rule, universal rules, model, other basic rules, `unsure`; one call at
-      a time, progress, Cancel, 20 s timeout). A model failure (time-out, error, unparsable answer) **decides nothing**: the merchant goes on to the other basic rules, and is `unsure` when they do not decide; it is never turned into
+      a time, progress, Cancel, 30 s timeout). A model failure (time-out, error, unparsable answer) **decides nothing**: the merchant goes on to the other basic rules, and is `unsure` when they do not decide; it is never turned into
       `business` by itself. A **low-confidence** answer is `unsure` and stops there. Cancel sends the keys not yet reached through steps 1, 2, 4 and 5 only. Changing the Business_Line offers to re-check only the labels the model gave. Fakes in `tests/fakes/`: `FakeTransactionModel` (scripted answers, failures, hangs, delays, a call log), reuse
       `SpyNetwork` and `MemoryStorage`.
     - Tests: each Device_State; a ruled merchant makes no model call; **a failing model plus a description no basic rule matches gives `unsure`; a failing model plus a description a basic rule calls `business` gives
       `business` with source `basic-rules`; a failing model plus a `personal` basic rule gives `personal`**; Cancel keeps what is done and decides the rest without the model; `downloadable` and `downloading` use basic mode; no
       call for a key already answered; the same table of cases for the same Decision_Order is used in the requirements, the diagram and this test. **Lesson 5: one invented description each of rent to a landlord, a utility, insurance, a bank fee, a payroll
-      service and a tax agency (English and Spanish) is `business` with no model call, in every Device_State; a merchant rule beats them; "payment to a person" (rent to a person) is not matched by them. A fake that answers `business` with `low` confidence gives
+      service and a tax agency (English and Spanish) is `business` with no model call, in every Device_State (**a fake model that fails the test if it is called proves the four universal cases of the check never reach it**); **"customer payment" and "payment to a person" are `unsure` by code
+      and never reach the model (same fake)**; a merchant rule beats them; "payment to a person" (rent to a person) is not matched by them. A fake that answers `business` with `low` confidence gives
       `unsure` even when an other-rule says `personal`; the enum fallback with `business` gives `business`.**
     - _Requirements: 6.4, 6.5, 6.6, 6.7, 7.1, 7.2, 7.4, 8.1_
   - [ ] 3.5 Required property tests B7 and B8a

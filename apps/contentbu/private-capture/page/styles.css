@@ -45,3 +45,16 @@ label.check input { width: auto; }
 details { margin: 1rem 0; }
 summary { cursor: pointer; padding: 0.5rem 0; }
 #original { opacity: 0.85; }
+
+/* Transactions screen (business-data) */
+.tx-preview { width: 100%; display: block; overflow-x: auto; border-collapse: collapse; font-size: 0.9rem; margin: 0.5rem 0 1rem; }
+.tx-preview caption { text-align: left; color: var(--muted); padding: 0.25rem 0; }
+.tx-preview th, .tx-preview td { text-align: left; padding: 0.3rem 0.6rem; border-bottom: 1px solid var(--line); white-space: nowrap; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
+select { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--muted); border-radius: 0.5rem; padding: 0.5rem; min-height: 44px; max-width: 100%; }
+input[type="checkbox"] { width: auto; min-height: 0; }
+input[type="file"] { padding: 0.5rem; }
+.tx-error { color: var(--danger); background: var(--surface); border-left: 4px solid var(--danger); border-radius: 0.5rem; padding: 0.75rem 1rem; }
+.tx-errors { padding-left: 1.25rem; color: var(--muted); }
+.tx-note, .tx-source, .tx-count, .tx-empty { color: var(--muted); }
+.tx-check { display: flex; gap: 0.5rem; align-items: center; }
+.tx-check label { margin: 0; }
