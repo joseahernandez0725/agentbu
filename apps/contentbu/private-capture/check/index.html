@@ -65,6 +65,19 @@
       <button id="btn-f">Run the on-device classification and list requests</button>
       <pre id="out-f"></pre>
     </section>
+    <section id="h">
+      <h2>H. Bank transactions on the device (business-data)</h2>
+      <p class="note">
+        <span id="h-count"></span> invented bank descriptions, English and Spanish, one fresh on-device call each. Run
+        <b>H1</b> first (JSON object with a verdict, a reason and a category), then <b>H2</b> (the four-value fallback). Needs the
+        model to be <code>available</code> (section A) and Start clicked. Each run takes about a minute or two. Open the Network
+        panel first. The results never contain a description or the model's reason.
+      </p>
+      <button id="btn-h-object">H1. Object schema (20 calls)</button>
+      <button id="btn-h-enum">H2. Four-value enum (20 calls)</button>
+      <button id="btn-h-cancel">Cancel</button>
+      <pre id="out-h"></pre>
+    </section>
     <section id="g">
       <h2>G. Results</h2>
       <button id="btn-g">Copy results</button>

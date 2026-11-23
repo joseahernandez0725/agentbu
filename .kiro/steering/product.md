@@ -71,8 +71,8 @@ A third industry (**restaurant**) is created live in the demo by the new-industr
 | Phase | Dates | Scope |
 |---|---|---|
 | 1 | Nov 7 – 16 | Core (now the AgentBu base), informative cards, MCP connector, browser extension, "Copy & open", both industries, new-industry hook, first deploy |
-| 2 | Nov 17 – 22 | Real use and measuring; if phase 1 holds, short videos from the owner's photos. Feature freeze Nov 22 |
-| Polish | Nov 23 – Dec 3 | Demo doors, README, Kiro write-up, video < 3 min. Submit by Dec 3 |
+| 2 | Nov 17 – 27 | Real use and measuring; if phase 1 holds, short videos from the owner's photos. Feature freeze Nov 27 |
+| Polish | Nov 28 – Dec 3 | Demo doors, README, Kiro write-up, video < 3 min. Submit by Dec 3 |
 | 3 | After the hackathon | Complex videos, linking social accounts, WhatsApp and voice notes, self-research, more industries |
 
 If time runs short, cut from the end of phase 1 (the hook, then the extension), never from the core loop or the MCP

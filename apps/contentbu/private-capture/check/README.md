@@ -47,3 +47,59 @@ These differ from, or add to, the documentation and `design.md`. The check confi
    Chrome profile's drive, whether the machine has a dedicated GPU, and the answers to steps 5 and 7.
 
 Stop the dev server (Ctrl+C) when you are done.
+
+---
+
+# Section H: bank transactions on the device (business-data, task 3.1)
+
+Question: can the on-device model label a bank description with a JSON object (`verdict`, `reason`, `category`), or do we fall back to
+the four-value enum? Section H makes **20 fresh on-device calls with 20 invented bank descriptions** (English and Spanish; business,
+personal, mixed-looking ones such as a phone bill and fuel; and two person-to-person payments already reduced to "customer payment" and
+"payment to a person"). **H1** uses the object schema, **H2** uses the four-value enum. A network watch records every request made while
+each one runs. The results hold ids, verdicts, categories, lengths and timings. They never hold a description or the model's reason, so
+**Copy results** has no text in it.
+
+## Steps (desktop Chrome on this Linux computer, port 5192)
+
+Port 5191 is yours and is not used. Port 5192 is a different address for Chrome, so it needs its own App Check debug token (step 4).
+
+1. In a terminal, in `apps/contentbu/private-capture`, run:
+
+   ```
+   npx vite --port 5192 --strictPort
+   ```
+
+   It prints `Local: http://localhost:5192/`. If it says the port is in use, stop whatever uses 5192 or tell me, and we pick another.
+   `firebase-config.local.json` must exist there (it does on your machine); the page reads it and never prints it.
+2. Open **desktop Chrome** (not Chromium, not a private window) and go to `http://localhost:5192/check/`. From a terminal:
+   `google-chrome http://localhost:5192/check/` (or `google-chrome-stable`, whichever your system has).
+3. Open the developer tools with **F12**, go to the **Network** panel, tick **Preserve log**, and leave the filter on **All**
+   (look at Fetch/XHR, WS and Other too).
+4. Click **Start**. The first time on this address the console prints `AppCheck debug token: "..."`. Register it in the Firebase console
+   (**App Check > Apps > your web app > Manage debug tokens**), reload the page and click **Start** again.
+5. Run **A. Detect**. `availabilityTextEnEs` must be `"available"`. If it says `downloadable`, click the download button in A and wait
+   for it to finish (the section H buttons refuse to run unless the model is `available`, so they never start a download). If it says
+   `unavailable`, open `chrome://settings/ai` and `chrome://on-device-internals`, check that "On-device AI" is on and there is enough
+   free disk space, restart Chrome, and run A again.
+6. Click **H1. Object schema (20 calls)**. Wait for "20 of 20" (about one to two minutes). Then click **H2. Four-value enum (20 calls)**.
+   **Cancel** stops a run and keeps what is done.
+7. Click **G. Copy results** and paste the whole block in the chat, with: your Chrome version (`chrome://version`), whether the machine has
+   a dedicated GPU, and anything that looked slow or odd. Press Ctrl+C in the terminal to stop the server.
+
+## What to look for
+
+| In the result | Good | What it means if not |
+|---|---|---|
+| `H_object.parsed` | 20 of 20 | The device did not follow the object schema every time. The `calls` list says why for each id (`not JSON`, `wrong keys`, `reason length`). The product then uses the enum fallback. |
+| `H_object.unknownCategories` | 0 | The model chose a category outside the list. The product turns it into `other`, so this is not a failure. |
+| `H_enum.parsed` | 20 of 20 | The enum alone does not work: tell me before anything else. |
+| `allFourReached`, `verdictCounts`, `missingVerdicts` | all four values appear | A value that never appears is only a sign, not proof it is unreachable. `c19` and `c20` should be `unsure`, `c15` to `c17` `mixed` or `unsure`. |
+| `disagreements` | few, and none of `c10` to `c14` (personal) | These are **my** guesses of a good answer (`acceptable` in `check/transactions.ts`). The mixed-looking ones are judgment calls. A personal row answered `business` is the one to tell me about. |
+| `latency.medianMs`, `p90Ms`, `maxMs` | about 1 to 3 s, as in hybrid-capture | The router makes one call per merchant, so 200 merchants take about `200 x median`. |
+| `latency.drift` and `holds` | `holds: true` (the last five calls take at most 1.5 times the first five) | A fresh call per row slows down: the router needs a pause or a new session every so often. `firstCallMs` includes warm-up. |
+| `failed`, `notOnDevice` | 0 and 0 | A time-out is 20 s. `notOnDevice` counts answers whose `inferenceSource` was not `on_device`; the product would refuse those. |
+| `network.requests` and `network.byPlace` | 0, or only Firebase or App Check addresses | Firebase and App Check start-up may make requests that have nothing to do with the descriptions. They are listed by address only. |
+| `network.anyCarriedTheText` and `anyRequestEverCarriedTheText` | `false` | **If this is `true`, stop and tell me before anything else.** Blob and binary bodies cannot be searched by the page, so also look in the Network panel for a request made during the run. |
+
+What the owner can decide from it: object schema works, so task 3.2 builds `parseTxVerdict` for three keys; object schema fails, so 3.2
+selects the enum fallback (Requirement 2.3) and the Reason is made by code. Either way the check page stays as a record.

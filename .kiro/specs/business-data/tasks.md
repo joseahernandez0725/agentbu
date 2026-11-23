@@ -2,72 +2,90 @@
 
 ## Overview
 
-This plan builds the hybrid contest's core first, then the parts that need the base. Order:
+This plan builds the hybrid contest's core first, then the parts that need the base. Order (reviewed on Sun 22 Nov 2026; the feature freeze is **Fri 27 Nov**):
 
-1. **The contest core, in the private-capture module** (tasks 1 to 7): CSV intake, the code layer, on-device classification, the two columns with
-   corrections, **checkpoint with the real model in the owner's Chrome** (task 5), mixed transactions with the owner's percentage, the 200-case evaluation.
-2. **The base** (tasks 8 to 10): sending business rows and the route that stores them, the facts, the cloud explanation.
-3. **Hand-over** (tasks 11 and 12): example business, README, manual check, log, final checks.
-4. **Optional** (task 13): retract what was sent.
+0. **Review** (task 0, done 22 Nov), then **task 3.1 first** (the real-model check, so the owner can run it while the rest is built).
+1. **The contest core, in the private-capture module** (tasks 1 to 6): CSV intake, the code layer and the Row_Key, on-device classification with the Decision_Order, the two columns with
+   corrections, **checkpoint with the real model in the owner's Chrome** (task 5), mixed transactions with the owner's percentage. **Tasks 1 to 6 are the contest core.** They keep the whole Router in
+   `apps/contentbu/private-capture/`, which must still work when copied alone; the base is not touched by them.
+2. **Evidence** (task 7): the 200-case evaluation.
+3. **The base** (tasks 8 and 9): sending business rows with replace-not-add storage, the route that stores them, the money facts and their table. (Task 10, the cloud explanation, was **cut** by the owner.)
+4. **Hand-over** (tasks 11 and 12): example business, README, manual check, log, final checks.
+5. **Optional** (task 13): retract what was sent.
 
 All property tests B1 to B10 are **required**. Other tests are written inside the task they belong to. Firebase and the models are always faked in automated tests; no
 test makes a live Firebase or Gemini call. The live calls are the owner's checkpoint, the owner's evaluation run and the manual checks.
 
-**The plan stops at task 5.** Do not start task 6 until the owner confirms the checkpoint. The plan also stops before task 1 for the owner's review of this spec and the answers to the Questions
-in `requirements.md`.
+**One order for labels (the Decision_Order), everywhere:** the owner's merchant rule, then the model, then the basic rules, then `unsure`. A model failure decides nothing and never gives `business`.
+
+**Stops.** The plan stops after task 3.1 today (22 Nov) for the owner to run the check. It stops again at task 5: do not start task 6 until the owner confirms the checkpoint.
 
 Working rules for every task:
 
-- **Never read `.env`.** The Firebase web configuration is the owner's `apps/contentbu/private-capture/firebase-config.local.json` (git-ignored). If it is missing, say so and stop that task.
+- **Never read `.env`.** The Firebase web configuration is the owner's `apps/contentbu/private-capture/firebase-config.local.json` (git-ignored), used only through the code that already loads it; never print its values. If it is missing, say so and stop that task.
+- **No git commit, push or branch change.** Work stays on branch `business-data`. No cloud command.
 - **Ports.** 8001, 5174, 5175 and 5191 belong to the owner. This work uses **8101** for its backend and **5192** for its Vite server (`vite --port 5192 --strictPort`), starts them with
   `control_bash_process`, keeps the returned id, and **stops only a process this work started**. If a port is in use, pick another and say which.
 - **Every cloud command passes `--project contentbu-73210`.** Production changes go through `deploy/release.sh`; this plan only prepares them.
 - **No secrets and no real data** in the repository, logs or `docs/kiro-log.md`: no Firebase value, token, debug token, real bank row, real card, phone or email. Fixtures use invented values, marked as such.
-- **Names.** The base names no app and no industry. The module names no industry. Say "home repairs", not the words `test_agnostic_base.py` and `test_agnostic_app.py` forbid.
+- **Names.** The base names no app and no industry. The module names no industry. Say "home repairs", not the words `test_agnostic_base.py` and `test_agnostic_app.py` forbid. The new money concept is **money facts**
+  (never the bare name `facts`, which belongs to `business_facts` and `agentbu/tools/facts.py`).
 - **Python** runs from `agentbu/backend/.venv` and `apps/contentbu/backend/.venv`; the two suites share one test database, so run them one after the other. Web tests use `npm test` (`vitest --run`).
 - **Code, comments and docs in English.** UI strings in English and Spanish.
 - Files are created and edited with the file tools; scripts longer than a line go under `.local/` and run as one short command.
 
 ## Estimates and schedule
 
-Estimates are **working hours of this agent plus the owner's review time**, written as `~Nh` per task. They assume the module's existing fakes and patterns are reused, no rework after the checkpoint,
-and about 5 to 6 productive hours a day with the owner answering within the day. They are estimates, not promises: the real model (tasks 3 and 5) and the evaluation (task 7) are where they are likely to be wrong.
+Estimates are **working hours of this agent plus the owner's review time**, written as `~Nh` per task, redone on **Sun 22 Nov** with the freeze on **Fri 27 Nov**. They assume the module's existing fakes and patterns are
+reused, no rework after the checkpoint, and about **5 to 6 productive hours a day** with the owner answering within the day. They are estimates, not promises: the real model (tasks 3 and 5) and the evaluation (task 7) are where
+they are likely to be wrong.
 
 | Task | Estimate | Owner time | Planned day |
 |---|---|---|---|
-| 0. Spec review and answers to the Questions | none | about 30 min | Tue 17 (today) |
-| 1. CSV intake | ~3h | none | Wed 18 |
-| 2. Code layer, third parties, merchant key | ~3h | none | Wed 18 |
-| 3. On-device classification | ~6h | 15 min (run the check section) | Thu 19 |
-| 4. Two columns, corrections, rules | ~7h | none | Fri 20 |
-| **5. CHECKPOINT: real model, two columns** | ~1h | 30 to 45 min | **Fri 20 evening or Sat 21** |
-| 6. Mixed and the percentage | ~2h | none | Sat 21 or Sun 22 |
-| 7. The 200-case evaluation | ~5h | 45 min (review labels) + 15 min (real run) | Sun 22 to Mon 23 |
-| 8. Send and the base route | ~7h | none | Tue 24 |
-| 9. Facts and visibility | ~4h | none | Wed 25 |
-| 10. Cloud explanation | ~4h | 15 min (consent text, one real run) | Thu 26 |
-| 11. Example business, hand-over | ~4h | 30 min (manual check) | Fri 27 |
-| 12. Final checks | ~1.5h | 15 min | Fri 27 |
+| 0. Spec review and answers | done | done | Sun 22 |
+| **3.1 Real-model check section (moved first)** | ~1.5h | 15 min (run it) | **Sun 22 (today)**; owner runs it Sun or Mon |
+| **1. CSV intake** (core) | ~3.5h | none | Mon 23 |
+| **2. Code layer, third parties, merchant key, Row_Key** (core) | ~4h | none | Mon 23 (rest) and Tue 24 |
+| **3. On-device classification, 3.2 to 3.6** (core) | ~4.5h | none | Tue 24 |
+| **4. Two columns, corrections, rules** (core) | ~7h | none | Wed 25, to Thu 26 morning |
+| **5. CHECKPOINT: real model, two columns** (core) | ~1h | 30 to 45 min | **Thu 26** |
+| **6. Mixed and the percentage** (core) | ~2h | none | Thu 26 |
+| 7. The 200-case evaluation | ~5h | 45 min (labels) + 15 min (real run) | Fri 27 (7.1, 7.2); the rest after |
+| 8. Send and the base route (replace-not-add) | ~8h | none | after the core |
+| 9. Money facts, route and table | ~5.5h | none | after the core |
+| 10. (cut: the cloud explanation) | none | none | not built |
+| 11. Example business, hand-over | ~4h | 30 min (manual check) | after the core |
+| 12. Final checks | ~1.5h | 15 min | last |
 | 13. (optional) Retract what was sent | ~3h | none | only if there is time |
-| **Total (1 to 12)** | **~47.5h** | about 3h | |
+| **Total (3.1, 1 to 9, 11, 12)** | **~47.5h** | about 2.5h | |
 
-Core for the contest (tasks 1 to 7): **~27h, done by about Mon 23 Nov**. Base part (8 to 10): **~15h, done by about Thu 26**. Hand-over (11, 12): **~5.5h, Fri 27**. This leaves **no slack before the
-feature freeze on 27 Nov** and three days (28 to 30) for the contest submission, which is not a feature. Triggers to cut, in order:
+**What fits before the freeze.** From today to Fri 27 there are about **29 productive hours**: 1.5 today, then Mon to Thu about 22, then Fri about 5.5. The **core (tasks 1 to 6 and 3.1) is ~23.5h**: it fits, with **no slack**, and is
+done on **Thu 26**. Friday's ~5.5h go to task 7.1 and 7.2 (the evaluation with the fake model) and 12.1. **Tasks 7.3, 8, 9 and 11 (~18h) do not fit before the freeze** at this pace. The owner decides on Thu 26, after the checkpoint,
+whether to spend the polish window (28 Nov to 3 Dec, which the README, write-up and video also need) on task 8, which is the one that makes "only the business part leaves" real end to end, or to keep 8 and 9 as a
+specified, tested-by-design extension. This plan does not assume either.
 
-1. If the checkpoint (task 5) is not passed by **Sat 21**: drop task 10 (the cloud explanation) and ship the Facts as a table. Task 9 stays.
-2. If the evaluation (task 7) is not done by **Mon 23**: run it with the 100 first cases, and say so in the report.
-3. If task 8 is not done by **Tue 24**: drop the privacy receipt's screen (keep the stored receipt) and the batches (one request of at most 500 rows).
-4. Never cut: the code layer (2), the router properties (B1 to B8), the evaluation's real-model run, the route's privacy validator.
+**What is cut first if the core is late** (first item first):
 
-If Question 1 is answered with a new token label, add about 1.5h to task 8. If Question 2 is answered with the PWA screen, add about 6h (and cut task 10).
+1. **Task 6** (the percentage dialog and its arithmetic). `mixed` rows stay in the Stays_Column and the screen says "mixed rows stay on this device until you set a percentage". This is safe by B3 and saves ~2h.
+2. **4.6** (Playwright screenshots on 5192): keep the jsdom view tests; saves ~1h.
+3. **The side-by-side layout from 900 px** in 4.2 (keep the two tabs at every width); saves ~0.5h.
+4. **4.3's Spanish polish** is not cut (the owner is Spanish first), but the Spanish table may ship with the English one reviewed first and the Spanish reviewed on Thu.
+
+**Never cut:** the code layer (2), the Row_Key (2.5), the Decision_Order and properties B1 to B4 and B7, the real-model check (3.1) and the checkpoint (5).
+
+**If the core is on time and Fri 27 is free,** the order after the core is: 7.1 and 7.2, then 8.1 to 8.4, then 9.1 to 9.3, then 11, then 7.3, 9.4 and 11.4. If time runs out, cut from the end of that list: **11.4 (hook), 9.4 (money facts table), 7.3 (real
+evaluation page)**, then the privacy receipt's screen in 8.3 (keep the stored receipt) and the batches (one request of at most 500 rows). Never cut the route's privacy validator or the replace-not-add rule.
+
+If Question 1 had been answered with a new token label it would have added about 1.5h to task 8; it was not. The PWA screen of Question 2 was not chosen.
 
 ## Tasks
 
-- [ ] 0. Review (no code)
-  - [ ] 0.1 Owner reviews `requirements.md`, `design.md` and `tasks.md`, answers the Questions (at least 1, 2, 3, 5, 6, 7, 9 and 16), and says to start task 1. The answers are written into the end of
-    `requirements.md` ("Answers from the owner"), and the requirements are updated where an answer changes them.
+- [x] 0. Review (no code)
+  - [x] 0.1 Spec reviewed against the code after lean-base (22 Nov): paths, names and the migration number updated (the next base revision is `0009`; the base is `agentbu/backend/agentbu/`, ContentBu is `apps/contentbu/backend/contentbu/`,
+    `agentbu/tools/` and SupportBu exist), the owner's answers written at the end of `requirements.md` ("Answers from the owner"), task 10 cut, four reviewer errors fixed (merchant-key city/state, Row_Key, the name `money facts`, one Decision_Order),
+    `.kiro/steering/product.md` freeze fixed to 27 Nov.
 
-- [ ] 1. CSV intake (~3h)
+- [ ] 1. CSV intake (~3.5h) — **contest core**
   - [ ] 1.1 Types and money
     - `src/transactions/types.ts` (`Cents`, `Label`, `Direction`, `TxnRow`, `MerchantRule`, `OutboundRow`, `Category` and its list), `src/transactions/money.ts` (`parseAmountToCents`, `formatCents`,
       `shareCents`; integers only, no floating point).
@@ -90,16 +108,21 @@ If Question 1 is answered with a new token label, add about 1.5h to task 8. If Q
       loading states; strings through a typed table (English now; Spanish arrives in 4.6). Playwright (MCP) on 5192 for the states, screenshots at 390 x 844.
     - _Requirements: 3.3, 3.7, 3.9_
 
-- [ ] 2. The code layer (~3h)
+- [ ] 2. The code layer, merchant key and Row_Key (~4h) — **contest core**
   - [ ] 2.1 Code layer and branded types
     - `codeLayer.ts` (`Raw`, `Cleaned`, `clean`), the four steps of the design (emails, nine-or-more digit groups, phone shapes, account-like tokens), counts by type, marker `[removed]`.
     - Tests: `tests/shared/code-layer-examples.json` (60 invented examples: SSN, 13 to 19 digit cards with spaces and dashes, routing, account, phone in 12 shapes, emails; and 20 safe descriptions that must stay
       unchanged, such as a store number, a check number, a date); idempotence; totality on any string (fast-check); a source-level scan that only `intake` and `codeLayer` mention `Raw`.
     - _Requirements: 4.1 to 4.6, 4.8_
   - [ ] 2.2 Third-party rule and merchant key
-    - `thirdParty.ts` (patterns EN and ES, "customer payment" and "payment to a person"), `merchantKey.ts` (the rules of the design).
+    - `thirdParty.ts` (patterns EN and ES, "customer payment" and "payment to a person"), `merchantKey.ts` (the rules of the design: the city and state tail is dropped **only** after a comma or after a store or
+      reference number, with a fixed state list; otherwise every word stays).
     - Tests: 30 invented person-to-person descriptions with names and memos in several spellings; 20 non-matching descriptions (a supplier named like a person is expected to stay unchanged); 40 merchant pairs
       that must give the same key and 15 that must differ; the key never holds a digit run of nine or more or the planted name.
+    - **City and state tests (reviewer error 1).** Keys that must stay whole: `home depot`, `the home depot`, `ace hardware`, `the home depot san jose ca` (no boundary: unchanged), `coffee co`, `shell oil co`, `lumber supply in`, `true value hardware or`, a merchant whose last word is a state code (`co`, `in`, `or`, `me`, `hi`, `pa`, `ma`, `de`, `id`, `ok`, `oh`). Keys
+      that must lose the tail: `the home depot #0623 san jose ca` gives `the home depot`; `ace hardware #12 oakland ca` gives `ace hardware`; `home depot, san jose, ca` gives `home depot`; `home depot 0623 palo alto ca` gives
+      `home depot`; a three-word city after a store number. A state code outside the fixed list (`zz`) is never dropped. Property: for any merchant name of one to four words from a word list that includes `depot`, `hardware`,
+      `supply`, `lumber`, `co`, `in`, `or`, with no comma and no digit, the key equals the lowercased name plus the direction; and the same name with `#<digits> <city> <ST>` appended gives that same key.
     - _Requirements: 5.1 to 5.5_
   - [ ] 2.3 Required property test B2: code-layer items never leave (part 1)
     - **Property B2** (tag `// Feature: business-data, Property B2`), here for the pure part: for any description with planted items, `clean` and `key` outputs contain none of them and no run of nine digits or `@`.
@@ -108,11 +131,20 @@ If Question 1 is answered with a new token label, add about 1.5h to task 8. If Q
   - [ ] 2.4 Required property test B4: third parties lose their name
     - **Property B4** (tag `// Feature: business-data, Property B4`) for the pure part (`clean` output). Completed at 4.7 with the payload.
     - _Requirements: 5.1, 5.2_
+  - [ ] 2.5 Row_Key (reviewer error 2)
+    - `transactions/rowKey.ts`: `rowKey({date, direction, originalCents, cleaned, ordinal})` as in the design (SHA-256 hex through `crypto.subtle`), and `assignRowKeys(rows)`, which computes the ordinals over **all** parsed rows of the
+      file and sets `rowKey` on each `TxnRow` (so `buildOutbound` stays synchronous). The share, the percentage, the label and the column are not inputs.
+    - Tests: shared vectors (`tests/shared/row-key-vectors.json`, 12 invented rows with the expected hex, also read by the base's tests in 8.1); two identical rows get ordinals 0 and 1 and different keys; the same bank row after a
+      percentage change, a label change or a move has the same key; any change of date, direction, original cents, cleaned text or ordinal changes the key; keys are 64 lowercase hex. Property (fast-check): the key is
+      independent of everything but its five inputs.
+    - _Requirements: 11.2, 12.4_
 
-- [ ] 3. On-device classification (~6h)
-  - [ ] 3.1 Real-model check section (the owner runs it; work continues meanwhile)
-    - Add a transactions section to `check/` (Requirement 2): three fictional cases (English, Spanish, a person name) through `responseConstraint` with the object schema and with the four-value enum; the four values
-      reachable; latency of 20 rows in a row (fresh call each); a network watch during the run; "Copy results" with no text. Add the owner's steps to `check/README.md`.
+- [ ] 3. On-device classification (~6h; 3.1 ~1.5h of it, done first) — **contest core**
+  - [x] 3.1 Real-model check section (**moved first, 22 Nov**; built 22 Nov: `check/transactions.ts`, section H of `check/`, `check/README.md`, `tests/check-transactions.test.ts`; **the owner's run is pending**; work continues meanwhile)
+    - Add a transactions section to `check/` (Requirement 2): **20 invented bank descriptions** (English and Spanish; business, personal and mixed-looking ones such as a phone bill or fuel; two person-to-person payments
+      already reduced to "customer payment" and "payment to a person") through `responseConstraint`, **the object schema first** (`{verdict, reason, category}`), then the **four-value enum fallback**; the four verdicts
+      reachable; latency of each call and of the 20 in a row (fresh call each); a network watch during the run; "Copy results" with no text. Add the owner's steps to `check/README.md` (how to open it in desktop Chrome on
+      this Linux computer on port 5192, what to look for, how to copy the results). Tests with the fakes.
     - _Requirements: 2.1, 2.2, 6.2_
   - [ ] 3.2 Prompt, schema, strict verdict
     - `prompt.ts` (instruction, `TX_CONSTRAINT`, categories, per-call delimiter, direction), `verdict.ts` (`parseTxVerdict`: exactly `verdict`, `reason`, `category`; reason 1 to 140 characters; unknown category to `other`;
@@ -122,25 +154,31 @@ If Question 1 is answered with a new token label, add about 1.5h to task 8. If Q
     - _Requirements: 6.3, 6.4, 6.8, 10.1_
   - [ ] 3.3 Device port and factory wiring
     - `src/firebase/transactionDevice.ts` (`createFirebaseTransactionDevice`: `deviceOnlyModel` with `TX_CONSTRAINT`, rejects any `inferenceSource` other than `on_device`, 20 s timeout, same Device_State detection),
-      `TransactionModelPort` in `ports.ts`. Update `tests/guards.test.ts` on purpose where needed (the classification files must not mention `hybridModel` or any cloud factory), with comments.
+      `TransactionModelPort` in `ports.ts`. Update `tests/guards.test.ts` on purpose where needed (the classification files must not mention `hybridModel` or any cloud factory; `models.ts` exports stay exactly
+      `deviceOnlyModel` and `hybridModel`, because this spec adds no cloud factory), with comments.
     - Tests with the fake `firebase/ai`: the factory is called with `ONLY_ON_DEVICE`; a cloud answer is refused; no Firebase request when the page opens.
     - _Requirements: 1.1, 6.1, 6.2_
   - [ ] 3.4 Basic rules and the router
-    - `basicRules.ts` (generic EN and ES rules, examples in comments; they never see amount or date), `router.ts` (group by key, rules first, then model, then basic rules, one call at a time, progress, Cancel, 20 s timeout,
-      model failure to `unsure`, never to `business`). Fakes in `tests/fakes/`: `FakeTransactionModel` (scripted answers, failures, hangs, delays, a call log), reuse `SpyNetwork` and `MemoryStorage`.
-    - Tests: each Device_State; a ruled merchant makes no model call; a failure leaves `unsure`; Cancel keeps what is done; `downloadable` and `downloading` use basic mode; no call for a key already answered.
+    - `basicRules.ts` (generic EN and ES rules, examples in comments; they never see amount or date), `router.ts` (group by key; **the Decision_Order**: merchant rule, then model, then basic rules, then `unsure`; one call at
+      a time, progress, Cancel, 20 s timeout). A model failure (time-out, error, unparsable answer) **decides nothing**: the merchant goes on to the basic rules, and is `unsure` when they do not decide; it is never turned into
+      `business` by itself. Cancel sends the keys not yet reached through rules, basic rules and `unsure` only. Fakes in `tests/fakes/`: `FakeTransactionModel` (scripted answers, failures, hangs, delays, a call log), reuse
+      `SpyNetwork` and `MemoryStorage`.
+    - Tests: each Device_State; a ruled merchant makes no model call; **a failing model plus a description no basic rule matches gives `unsure`; a failing model plus a description a basic rule calls `business` gives
+      `business` with source `basic-rules`; a failing model plus a `personal` basic rule gives `personal`**; Cancel keeps what is done and decides the rest without the model; `downloadable` and `downloading` use basic mode; no
+      call for a key already answered; the same table of cases for the same Decision_Order is used in the requirements, the diagram and this test.
     - _Requirements: 6.5, 6.6, 6.7, 7.1, 7.2, 7.4, 8.1_
   - [ ] 3.5 Required property tests B7 and B8a
     - **Property B7: Only the device classifies** and **Property B8a: No request during classification** (extend `no-network.property.test.ts` to the transactions path). Tags `Property B7`, `Property B8`.
     - _Requirements: 6.1, 6.2, 7.4_
   - [ ] 3.6 Required property test B3: unsure is never sent (the pure part)
-    - **Property B3** on `columnOf` and the router output: `unsure` and `mixed` without a percentage are in the Stays_Column whatever the model returns. Completed at 4.7 with the payload.
+    - **Property B3** on `columnOf` and the router output: `unsure` and `mixed` without a percentage are in the Stays_Column whatever the model returns, and for any failure schedule a failed merchant's label is the basic rules' or `unsure`,
+      never a label the failure carried (the Decision_Order as a table, written in the test). Completed at 4.7 with the payload.
     - _Requirements: 8.1, 8.2_
 
-- [ ] 4. Two columns, corrections and rules (~7h)
+- [ ] 4. Two columns, corrections and rules (~7h) — **contest core**
   - [ ] 4.1 Columns and moves (pure)
     - `columns.ts` (`columnOf`, `move` with scope `merchant` or `row`, counts), `rules.ts` (`MerchantRule` store on `StoragePort` under `pc.tx.rules`, validated on read, list, change, delete, delete all),
-      `payload.ts` (`buildOutbound` with the fixed four fields, 120-character truncation at a word boundary, `batches`).
+      `payload.ts` (`buildOutbound` with the fixed five fields: date, amount, category, description and the Row_Key set at intake; 120-character truncation at a word boundary, `batches`).
     - Tests: moves apply to every row of a key and to a later upload; "Only this row" saves no rule; a damaged stored rule set is dropped; a moved person-to-person row still has the generic text; the payload
       builder is fed rows with poisoned reason, key, raw text and rule data and none appears in the output.
     - _Requirements: 9.3 to 9.6, 11.2_
@@ -168,7 +206,7 @@ If Question 1 is answered with a new token label, add about 1.5h to task 8. If Q
       written from the column rule, not from the implementation.
     - _Requirements: 4.1 to 4.5, 5.2, 8.1, 8.2, 9.6, 11.2_
 
-- [ ] 5. CHECKPOINT: the two-column screen works with the real model in the owner's Chrome (~1h; owner 30 to 45 min)
+- [ ] 5. CHECKPOINT: the two-column screen works with the real model in the owner's Chrome (~1h; owner 30 to 45 min) — **contest core**
   - [ ] 5.1 Run everything automated
     - `npm test` and `npm run typecheck` in the module (the existing H1 to H8 still pass; B1 to B4, B6 to B8 pass at 100 or more runs); the base suite and the app suite, one after the other.
   - [ ] 5.2 Hand over
@@ -180,13 +218,14 @@ If Question 1 is answered with a new token label, add about 1.5h to task 8. If Q
          invented card number shows "1 number removed" and the number is nowhere on screen.
       3. Move one merchant to the other column, reload, load the example again: the rule is applied with no model call (the merchant's label source says "your rule").
       4. The Network panel shows no request while it classifies.
-      5. With the model unavailable (another browser, or `LanguageModel` removed), the basic helper asks per merchant and the page says "Checked by simple rules on this computer".
+      5. With the model unavailable (another browser, or `LanguageModel` removed), the basic helper asks per merchant and the page says "Checked by simple rules on this computer". Also, with a model that fails
+         (the check page's failure option, or a time-out), the merchants it failed on are decided by the simple rules or stay `unsure`, never `business` without a matching rule.
       6. Both languages read well (a quick look).
     - When the owner reports: record the findings in `docs/kiro-log.md` (object schema or enum fallback, latency, how many merchants were wrong, any request), fix Requirement 2.3's decision in `design.md`, and **stop again if any
       request carried a description**.
     - _Requirements: 2, 6, 7, 9_
 
-- [ ] 6. Mixed transactions and the owner's percentage (~2h)
+- [ ] 6. Mixed transactions and the owner's percentage (~2h) — **contest core** (the first thing cut if the core is late: `mixed` rows then stay on the device)
   - [ ] 6.1 Percentage in the router and the screen
     - The percentage dialog (a labelled number input 1 to 99, confirm, cancel), the rule with a percentage, the row showing the percentage and the share, the per-merchant totals, a change that updates unsent rows. The router
       treats a `mixed` answer with no percentage as Stays_Column.
@@ -217,77 +256,77 @@ If Question 1 is answered with a new token label, add about 1.5h to task 8. If Q
     - **Property** over the Evaluation_Set: for any permutation and any scripted model answer for each row, the payload holds no personal row (by label) and no planted item. Tag `// Feature: business-data, Property B1/B2`.
     - _Requirements: 15.4_
 
-- [ ] 8. Send and the base route (~7h)
+- [ ] 8. Send and the base route, replace-not-add (~8h)
   - [ ] 8.1 Migration, model, repository
-    - `agentbu/backend/alembic/versions/0008_transactions.py` (`down_revision = "0007"`, upgrade and downgrade), `Transaction` in `models.py` and `__all__`, repository methods (`insert_transactions` with `ON CONFLICT DO NOTHING`
-      and a count of stored rows, `list_transactions`), the category list constant, `agentbu/privacy.py` (the Python code layer check).
-    - Tests (pytest, real test Postgres): up and down on a copy; the unique constraint; the check constraint on category; cascade on business delete; a `float(` scan on new money code.
-    - _Requirements: 12.1, 12.9_
+    - `agentbu/backend/alembic/versions/0009_transactions.py` (`revision = "0009"`, `down_revision = "0008"`, upgrade and downgrade; the table of the design with `row_key`, `created_at`, `updated_at`), `Transaction` in
+      `agentbu/models.py` and `__all__`, `transactions` added to `SKELETON_TABLES` in `agentbu/backend/tests/test_lean_guards.py` with the comment "revision 0009", repository methods (`upsert_transactions`: one
+      `INSERT ... ON CONFLICT (business_id, row_key) DO UPDATE ... WHERE amount or category differs RETURNING (xmax = 0)`, counts `stored`, `replaced`, `unchanged`; `list_transactions`), the category list constant, and
+      `agentbu/privacy.py` (the Python code-layer check). Decide and record in the log whether the counts come from `xmax` or from a `SELECT` of the existing keys in the same transaction.
+    - Tests (pytest, real test Postgres): up and down on a copy, `alembic heads` is one head `0009`, `alembic check` clean; the unique constraint; the check constraint on category; cascade on business delete; **a row with the
+      same Row_Key and a new amount replaces it (count stays 1, `replaced = 1`)**; same amount and category is `unchanged`; the shared Row_Key vectors from task 2.5 are valid keys; a `float(` scan on new money code.
+    - _Requirements: 12.1, 12.4, 12.9_
   - [ ] 8.2 Router and schemas
-    - `agentbu/api/transactions.py` (`POST /api/transactions`), schemas (`extra="forbid"`, string amounts, limits of Requirement 12.3), the privacy validator with the stable code `private_data_in_description`, the idempotency key,
-      one database transaction, the `capture` rate dependency; included by `create_app`; new shared auth instances in `auth/deps.py`; no logging of descriptions or amounts.
-    - Tests: 401 (no token, malformed, revoked, wrong secret) with zero rows stored; 403 for a `pwa` or `mcp` token; a valid batch stores N; the same batch twice stores N then 0 with duplicates N; identical rows in one batch keep
-      their ordinals; a batch with one card number is 422 with nothing stored and no echo; floats in JSON are 422; 501 rows is 422; unknown fields are 422; rate limit shared with captures.
-    - Add the route to `apps/contentbu/backend/tests/route_registry.py` (`TOKEN_SCOPED`, label `extension`) and the base's own auth tests; run K9, app-name and import scans.
+    - `agentbu/api/money.py` (`POST /api/transactions`), schemas (`extra="forbid"`, string amounts, `row_key` of 64 lowercase hex, limits of Requirement 12.3, a repeated Row_Key in one request is 422 `duplicate_row_key`), the privacy
+      validator with the stable code `private_data_in_description`, one database transaction, `EXTENSION_AUTH` and `EXTENSION_CAPTURE_LIMIT` (they exist in `agentbu/auth/deps.py`); included by `create_app`; no logging of
+      descriptions or amounts.
+    - Tests: 401 (no token, malformed, revoked, wrong secret) with zero rows stored; 403 for a `pwa` or `mcp` token; a valid batch answers `stored = N`; **the same batch twice answers `unchanged = N` the second time; the same
+      Row_Keys with new amounts (a changed percentage) answer `replaced = k` and the stored total equals the new total, not the sum of both**; a batch with one card number is 422 with nothing stored and no echo; floats in JSON are
+      422; 501 rows is 422; unknown fields are 422; a bad Row_Key is 422; rate limit shared with captures; a log capture of a request holds neither the description nor the amount.
+    - Add the route to `apps/contentbu/backend/tests/route_registry.py` (`TOKEN_SCOPED`, label `extension`) and the base's own auth tests (only the base); run K9, app-name and import scans and `test_lean_guards.py`.
     - _Requirements: 12.2 to 12.8, 1.2_
   - [ ] 8.3 Send client, preview and receipt
-    - `send.ts` (pattern of `send/client.ts`), `receipt.ts`, the Send panel (preview total, "Send N business rows", disabled while sending, result "N stored, M already there"), the receipt list and Clear.
+    - `send.ts` (pattern of `send/client.ts`; maps `rowKey` to `row_key`), `receipt.ts`, the Send panel (preview total, "Send N business rows", disabled while sending, result "N new rows stored, M updated, K already there"), the
+      receipt list and Clear, and the note that rows moved to "Stays on this device" after a send remain stored.
     - Tests: every status in the mapping; a network failure keeps the rows; a second click makes no second request; the token is not in a URL, a log line or an error text; the receipt keeps 20 entries and holds only
-      what was sent.
+      what was sent; the three counts are summed over batches.
     - _Requirements: 11.1, 11.3 to 11.7_
-  - [ ] 8.4 Required property test B10b: storage is idempotent and refuses private data
-    - **Property B10b** (Hypothesis, tag `# Feature: business-data, Property B10`): the same batch twice stores it once; any batch holding a planted Code_Layer_Item is refused with nothing stored; amounts round-trip as strings.
-      Plus the drift tests: the module's code-layer examples and the base's (same file content), and the category lists.
+  - [ ] 8.4 Required property test B10: storage replaces, never adds, and refuses private data
+    - **Property B10** (Hypothesis, tag `# Feature: business-data, Property B10`): the same batch twice stores it once; the same Row_Keys with changed amounts leave the count unchanged and the total equal to the last batch; any
+      batch holding a planted Code_Layer_Item is refused with nothing stored; amounts round-trip as strings. Plus the module's fast-check part (the Row_Key does not depend on percentage, label, column or move) and the drift
+      tests: the module's code-layer examples and the base's (same file content), the category lists, and the Row_Key vectors.
     - _Requirements: 4.7, 4.8, 12.4, 12.5_
   - [ ] 8.5 Live check on 8101
-    - A backend on **8101** (started by this work, test database, fictional business), an `extension` token from the CLI, the page on **5192**, send the example business's cloud column: rows stored; send again: all duplicates.
-      Stop only the processes this work started.
+    - A backend on **8101** (started by this work, test database, fictional business), an `extension` token from the CLI, the page on **5192**, send the example business's cloud column: rows stored; send again: all unchanged;
+      **change a mixed percentage, send again: the rows are replaced and the total changes by the difference, not by the whole share**. Stop only the processes this work started.
     - _Requirements: 11.4, 12.4_
 
-- [ ] 9. Facts and visibility (~4h)
-  - [ ] 9.1 Facts computation
-    - `agentbu/facts.py` (`Visibility`, `Fact`, `compute_facts`, `facts_for`), constants `STRONG`, `SLOW`, `MIN_MONTHS = 12`.
+- [ ] 9. Money facts and their table (~5.5h)
+  - [ ] 9.1 Money facts computation
+    - `agentbu/money_facts.py` (`Visibility`, `MoneyFact`, `compute_money_facts`, `money_facts_for`, `money_private_values`), constants `STRONG`, `SLOW`, `MIN_MONTHS = 12`. No import of `claims`, `RetainedClaim` or the checks.
     - Tests: a year with a visible slow season gives the expected strongest and slowest months and the seasonal flags; 7 months gives `enough_history = false` and no ranking, with the sentence; a gap month is listed with zeros;
-      ties; a single month; empty business.
-    - _Requirements: 13.1 to 13.4, 13.8_
-  - [ ] 9.2 Facts route and text form
-    - `GET /api/facts` (`extension` or `pwa`), JSON with string money, the canonical text form (`$12,400.00`), registry entries, auth tests (no private fact on an open route: the registry's open-route test still passes).
+      ties; a single month; empty business; `money_private_values` gives the written forms, skips values under four characters and uses field names `money.<kind>`.
+    - _Requirements: 13.1 to 13.4, 13.7, 13.8_
+  - [ ] 9.2 Money facts route
+    - `GET /api/money-facts` (`extension` or `pwa`, a new shared `MONEY_READ_AUTH` in `agentbu/auth/deps.py`) in `agentbu/api/money.py`, JSON with string money, registry entries in ContentBu's `route_registry.py`, the base's own auth
+      tests (no private money fact on an open route: the registry's open-route test and `public_router` tests still pass).
     - _Requirements: 13.5, 13.6, 13.8_
   - [ ] 9.3 Required property tests B9 and B8b
-    - **Property B9: Money is exact and facts are computed once** (Hypothesis). **Property B8b: Facts are not claims**: for any facts and any public text holding a private value with no verified claim, `NumberCoverageCheck`
-      refuses it; a structural test fails if `facts.py` imports `claims` or the check modules, or if a base function returns a `Claim` from a `Fact`.
+    - **Property B9: Money is exact and money facts are computed once** (Hypothesis). **Property B8b: Money facts are not claims**: for any money facts and any public text holding a private value with no verified claim,
+      `NumberCoverageCheck` refuses it, and with `money_private_values(facts)` in the context `NoPrivateFactsCheck` refuses it and names `money.<kind>`; a structural test fails if `money_facts.py` imports `claims`, `RetainedClaim`
+      or the check modules, or if a base function returns a claim from a `MoneyFact`.
     - _Requirements: 13.5, 13.7, 13.8_
+  - [ ] 9.4 The money facts table in the page
+    - `src/transactions/moneyFacts.ts` (the GET client with the send client's pattern and status sentences, the table rows) and the "Show my numbers" panel in `page/transactions.ts` (empty "Nothing sent yet", loading, errors, the
+      "only N months" sentence, the flags, "Private: only you see this", text only, memory only), strings in English and Spanish. No model, no Firebase.
+    - Tests: the 12-month and the 7-month shapes; money strings shown through `formatCents`; a 401, 403, 429, 5xx and a network failure each give their sentence; nothing is stored or logged; the strings parity test passes.
+    - _Requirements: 14.1 to 14.4_
 
-- [ ] 10. The cloud explains the facts (~4h; owner 15 min)
-  - [ ] 10.1 `cloudOnlyModel`, the port and the guards
-    - `cloudOnlyModel` in `models.ts` (mode `ONLY_IN_CLOUD`), `src/firebase/explainer.ts` through `getCloudFirebase` (App Check first, no call before a token), the second consent key `pc.tx.cloudFacts`, `cloudAllowed` reused.
-      Update the guard tests on purpose: exports of `models.ts`, callers of `cloudOnlyModel` (only `explainer.ts`), the classification files free of it.
-    - _Requirements: 14.2 to 14.4_
-  - [ ] 10.2 Facts client, canonical text, explanation check
-    - `facts.ts` (GET and the canonical text), `explain.ts` (prompt: literal, owner's language, months only; the number check with the module's extractor against the canonical text; retry once; fallback to the table), the screen
-      (consent panel, progress with Cancel, "Explained in the cloud (Google Gemini)", "Private: only you see this", plain failures).
-    - Tests: a text with an added number fails and is retried; a second failure shows the table; a number in a different written form (`1.200` vs `1,200`) fails; month names pass; consent absent means no call.
-    - _Requirements: 14.1, 14.3, 14.5 to 14.7_
-  - [ ] 10.3 Required property test B10a: the explanation holds no new number
-    - **Property B10a** (tag `// Feature: business-data, Property B10`): for any facts and any model text, the text shown has every number as written in the facts text, or it is not shown; at most two cloud calls; none without
-      consent, region and a token; the request holds no description, key, label or token.
-    - _Requirements: 14.2, 14.5_
-  - [ ] 10.4 One real run
-    - **Owner step:** with the base on 8101 holding the example year, click "Explain my numbers" in Chrome with the debug App Check provider; record the model id, the latency and whether the text passed. Write it to `docs/kiro-log.md`.
-    - _Requirements: 14.1, 14.7_
+- [ ] 10. (cut by the owner) The cloud explanation
+  - Not built. Question 7 was answered "cut": no cloud explanation, no `cloudOnlyModel`, no second consent key, no explanation check, no property B10a, and none of the guard changes only it needed. The money facts are a table (9.4).
 
 - [ ] 11. Example business and hand-over (~4h; owner 30 min)
   - [ ] 11.1 Demo Home Repairs year and the seed
-    - `agentbu/industries/construction/businesses/demo-home-repairs/transactions.csv` (one invented year of business rows, slow season, cleaned), `agentbu.seed` reads it (same validators, idempotent, refuses a Code_Layer_Item).
-      Tests: seed twice stores once; a bad file is refused; the facts of the file show the slow season. Do **not** run it against production.
+    - `agentbu/industries/construction/businesses/demo-home-repairs/transactions.csv` (header `date,amount,category,description,row_key`; one invented year of business rows, slow season, cleaned, with the Row_Key the module computes),
+      `agentbu.seed` reads it (same validators and replace-not-add statement, idempotent, refuses a Code_Layer_Item).
+      Tests: seed twice stores once; a bad file or a bad key is refused; the money facts of the file show the slow season. Do **not** run it against production.
     - _Requirements: 16.1_
   - [ ] 11.2 The module's example
     - `src/transactions/example/` (the same year with personal and mixed rows and a few planted invented items, mapping confirmed), replacing the task 1.4 placeholder; a test in `apps/contentbu/backend/tests/` that the business
-      rows equal the base's file.
+      rows equal the base's file, Row_Keys included, and a second test pinning the Row_Key formula with the shared vectors.
     - _Requirements: 3.7, 16.2_
   - [ ] 11.3 README, manual check, log, links
-    - The README section of Requirement 17.1 (with a diagram), `docs/manual-check-transactions.md`, the entry in `docs/kiro-log.md`, a link from the repository README, and the production steps (migration `0008`, the seed of the demo year
-      through `deploy/release.sh`, every cloud command with `--project contentbu-73210`) written for the owner to run.
+    - The README section of Requirement 17.1 (with a diagram, and what the base can and cannot know: Question 19), `docs/manual-check-transactions.md`, the entry in `docs/kiro-log.md`, a link from the repository README, and the production
+      steps (migration `0009`, the seed of the demo year through `deploy/release.sh`, every cloud command with `--project contentbu-73210`) written for the owner to run.
     - _Requirements: 17.1 to 17.4_
   - [ ] 11.4 Hook
     - With `createHook`, check that the existing PostFileSave hook for the module matches `src/transactions/`; add one for `agentbu/backend/agentbu/` running the base tests for the new files.
@@ -295,12 +334,14 @@ If Question 1 is answered with a new token label, add about 1.5h to task 8. If Q
 
 - [ ] 12. Final checkpoint (~1.5h; owner 15 min)
   - [ ] 12.1 Run everything
-    - Module tests and typecheck, the base suite, the app suite (one after the other), the K9 and name scans, the strings parity test, the evaluation with the fake model (and the real report present), B1 to B10 at 100 or more runs,
-      the secrets scan, and no process this work started still running; nothing on 8001, 5174, 5175 or 5191 was touched.
+    - Module tests and typecheck, the base suite, the app suite, SupportBu's suite (one after the other, the base last changed), the K9 and name scans, `test_lean_guards.py`, the strings parity test, the evaluation with the fake model
+      (and the real report present, if task 7.3 was done), B1 to B10 at 100 or more runs, the secrets scan, `alembic upgrade head` and `alembic check` with one head `0009`, and no process this work started still running; nothing on
+      8001, 5174, 5175 or 5191 was touched.
   - [ ] 12.2 Hand over
-    - Tell the owner what was done, the evaluation figures (and which model produced them), what is pending (the production migration and seed through `deploy/release.sh`, the answers to the open Questions), and ask whether to do task 13.
+    - Tell the owner what was done, the evaluation figures (and which model produced them), what is pending (the production migration `0009` and seed through `deploy/release.sh`, the answer to Question 19), and ask whether to do task 13.
 
-- [ ] 13. Optional: retract what was sent (~3h; only if there is time after task 12)
+
+- [ ] 13. Optional: retract what was sent (~3h; only if there is time after task 12; Question 9 was answered "out of scope", so this stays optional)
   - [ ] 13.1 `DELETE /api/transactions`
     - Rows of one send (by the receipt's keys) or all of the business's transactions, authenticated with the `extension` token; the CORS middleware allows `DELETE`; tests; a "Delete what I sent" button with a confirmation.
     - _Requirements: Question 9_

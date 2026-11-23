@@ -3,6 +3,10 @@
 import { initializeApp } from "firebase/app";
 import { initializeAppCheck, ReCaptchaV3Provider } from "firebase/app-check";
 import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode } from "firebase/ai";
+import { deviceOnlyModel } from "../src/firebase/models";
+import {
+  carriesTestText, constraintFor, instructionFor, runVariant, summarizeNet, TX_CASES, type Variant,
+} from "./transactions";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Json = Record<string, any>;
@@ -26,12 +30,14 @@ const show = (id: string, value: unknown) => {
 // ---- network watch: installed at load, records every request this page makes ----
 interface NetEntry { kind: string; method: string; where: string; markerInUrl: boolean; markerInBody: boolean }
 const net: NetEntry[] = [];
+// "The test text" is the marker of sections A to F or any of the 20 invented descriptions of section H.
+const hasTestText = (s: string) => s.includes(MARKER) || carriesTestText(s);
 function bodyHasMarker(body: unknown): boolean {
   try {
-    if (typeof body === "string") return body.includes(MARKER);
-    if (body instanceof URLSearchParams) return body.toString().includes(MARKER);
+    if (typeof body === "string") return hasTestText(body);
+    if (body instanceof URLSearchParams) return hasTestText(body.toString());
     if (body && typeof body === "object" && !(body instanceof Blob) && !(body instanceof ArrayBuffer)) {
-      return JSON.stringify(body).includes(MARKER);
+      return hasTestText(JSON.stringify(body));
     }
   } catch { /* ignore */ }
   return false; // Blob and binary bodies cannot be searched synchronously; the Network panel covers them
@@ -46,7 +52,7 @@ window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
     kind: "fetch",
     method: init?.method ?? (input instanceof Request ? input.method : "GET"),
     where: place(url),
-    markerInUrl: url.includes(MARKER),
+    markerInUrl: hasTestText(url),
     markerInBody: bodyHasMarker(init?.body),
   });
   return origFetch(input as any, init);
@@ -59,13 +65,13 @@ XMLHttpRequest.prototype.open = function (this: any, method: string, url: string
 };
 XMLHttpRequest.prototype.send = function (this: any, body?: any) {
   const m = this.__pc ?? { method: "?", url: "?" };
-  net.push({ kind: "xhr", method: m.method, where: place(m.url), markerInUrl: m.url.includes(MARKER), markerInBody: bodyHasMarker(body) });
+  net.push({ kind: "xhr", method: m.method, where: place(m.url), markerInUrl: hasTestText(m.url), markerInBody: bodyHasMarker(body) });
   return origSend.call(this, body);
 };
 const origBeacon = navigator.sendBeacon?.bind(navigator);
 if (origBeacon) {
   navigator.sendBeacon = (url: string | URL, data?: any) => {
-    net.push({ kind: "beacon", method: "POST", where: place(String(url)), markerInUrl: String(url).includes(MARKER), markerInBody: bodyHasMarker(data) });
+    net.push({ kind: "beacon", method: "POST", where: place(String(url)), markerInUrl: hasTestText(String(url)), markerInBody: bodyHasMarker(data) });
     return origBeacon(url, data);
   };
 }
@@ -282,6 +288,43 @@ $("btn-f").onclick = async () => {
   };
   show("out-f", results.F);
 };
+
+// ---- H: bank transactions (business-data, task 3.1) ----
+// 20 invented descriptions, one fresh on-device call each, first through the JSON object schema, then through the four-value enum.
+// The results hold ids, verdicts, categories, lengths and timings, never a description and never the model's reason.
+let hCancel = false;
+async function runH(variant: Variant, outId: string) {
+  hCancel = false;
+  try {
+    if (typeof LM() === "undefined") throw new Error("This browser has no LanguageModel. Use desktop Chrome with the on-device model (section A).");
+    const availability = await LM().availability(TEXT_OPTS);
+    // Never start a download from here (a call with no click may start one): the model must already be available.
+    if (availability !== "available") throw new Error(`The on-device model is "${availability}", not "available". Run section A and download it first.`);
+    const m = deviceOnlyModel(needAi(), { systemInstruction: instructionFor(variant), responseConstraint: constraintFor(variant) });
+    const before = net.length;
+    const result = await runVariant(variant, {
+      ask: async (turn) => {
+        const res = await m.generateContent(turn);
+        return { text: res.response.text(), source: (res.response as any).inferenceSource ?? null };
+      },
+      now: () => performance.now(),
+      cancelled: () => hCancel,
+      onProgress: (done, total) => show(outId, `Running ${variant}: ${done} of ${total}... (Cancel keeps what is done)`),
+    });
+    const network = summarizeNet(net.slice(before));
+    results[`H_${variant}`] = { chrome: navigator.userAgent, ...result.summary, network, calls: result.calls };
+    const lines = result.calls.map((c) =>
+      `${c.id} ${c.language} ${String(c.ms).padStart(5)} ms  ${c.parsed ? `${c.verdict}${c.category ? "/" + c.category : ""}` : `FAILED ${c.why ?? c.error}`}${c.expected === false ? "  (not what I expected)" : ""}`);
+    show(outId, `${JSON.stringify({ ...result.summary, network }, null, 2)}\n\n${lines.join("\n")}`);
+  } catch (e) {
+    results[`H_${variant}`] = { ok: false, error: describeError(e) };
+    show(outId, results[`H_${variant}`]);
+  }
+}
+$("btn-h-object").onclick = () => runH("object", "out-h");
+$("btn-h-enum").onclick = () => runH("enum", "out-h");
+$("btn-h-cancel").onclick = () => { hCancel = true; };
+$("h-count").textContent = String(TX_CASES.length);
 
 // ---- G ----
 $("btn-g").onclick = async () => {
