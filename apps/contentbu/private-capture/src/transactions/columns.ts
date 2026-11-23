@@ -5,6 +5,7 @@
  * A move never touches a description: a person-to-person row moved to the cloud still says "customer payment".
  */
 import { shareCents } from "./money";
+import { isUniversalReason } from "./basicRules";
 import type { Decision, ReasonId } from "./router";
 import type { Category, Cents, Label, LabelSource, MerchantRule, TxnRow } from "./types";
 
@@ -30,8 +31,10 @@ export function applyDecisions(rows: readonly TxnRow[], decisions: ReadonlyMap<s
 }
 
 export function columnOf(row: Pick<LabeledRow, "label" | "percent"> & Partial<Pick<LabeledRow, "source" | "suggested">>): Column {
-  // Defence in depth: a verdict of the device model never sends by itself, whatever its label says.
-  if (row.suggested || row.source === "device-model") return row.label === "mixed" && row.percent !== undefined ? "cloud" : "stays";
+  // Defence in depth: only the owner sends. A verdict of the device model or of a Basic_Rule (a universal rule included), or a row marked
+  // as suggested, never sends by itself, whatever its label says. Only `merchant-rule` and `owner` (and a row with no source, a bare
+  // label in a test) are the owner's.
+  if (row.suggested || row.source === "device-model" || row.source === "basic-rules") return row.label === "mixed" && row.percent !== undefined ? "cloud" : "stays";
   if (row.label === "business") return "cloud";
   if (row.label === "mixed" && row.percent !== undefined) return "cloud";
   return "stays";
@@ -95,11 +98,18 @@ export function move(
 }
 
 /**
- * "Confirm suggestions": ONE owner action that saves an owner rule `business` for every merchant the DEVICE MODEL suggested as business
- * and that the owner has not changed, and moves the rows still marked as suggested. A merchant the owner already changed (Personal or
- * Mixed, by the helper or by a move) lost its suggestion and keeps the owner's choice; a row the owner moved alone ("Only this row")
- * keeps that choice while the merchant's other rows are confirmed. A merchant that already has a rule is never touched. Suggestions that
- * came from an "other" basic rule (invoice, card payout) are not the model's and are left to be confirmed one by one.
+ * A suggestion that "Confirm suggestions" takes: the device model's, or a universal rule's (rent, utilities, insurance, bank fees, payroll,
+ * tax agency). A suggestion from an "other" rule (invoice, card payout) is confirmed one by one.
+ */
+export const isConfirmable = (r: Pick<LabeledRow, "suggested" | "source" | "reason">): boolean =>
+  r.suggested === true && (r.source === "device-model" || (r.source === "basic-rules" && isUniversalReason(r.reason)));
+
+/**
+ * "Confirm suggestions": ONE owner action that saves an owner rule `business` for every merchant the DEVICE MODEL or a UNIVERSAL RULE
+ * suggested as business and that the owner has not changed, and moves the rows still marked as suggested. A merchant the owner changed
+ * (Personal or Mixed, by the helper or by a move) lost its suggestion and keeps the owner's choice; a row the owner moved alone keeps that
+ * choice while the merchant's other rows are confirmed. A merchant that already has a rule is never touched. Suggestions that came from an
+ * "other" basic rule (invoice, card payout) are left to be confirmed one by one.
  */
 export function confirmSuggestions(
   rows: readonly LabeledRow[],
@@ -107,10 +117,10 @@ export function confirmSuggestions(
   now: string,
 ): { rows: LabeledRow[]; rules: Record<string, MerchantRule>; merchants: number; rowsMoved: number } {
   const targets = new Set<string>();
-  for (const r of rows) if (r.suggested && r.source === "device-model" && !rules[r.merchantKey]) targets.add(r.merchantKey);
+  for (const r of rows) if (isConfirmable(r) && !rules[r.merchantKey]) targets.add(r.merchantKey);
   let rowsMoved = 0;
   const next = rows.map((r) => {
-    if (!(r.suggested && r.source === "device-model" && targets.has(r.merchantKey))) return r;
+    if (!(isConfirmable(r) && targets.has(r.merchantKey))) return r;
     rowsMoved += 1;
     const { percent: _dropped, suggested: _suggested, ...rest } = r;
     return { ...rest, label: "business" as const, source: "owner" as LabelSource, reason: "owner-rule" as ReasonId };

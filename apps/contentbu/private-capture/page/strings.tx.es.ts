@@ -150,6 +150,7 @@ export const es: TxStrings = {
   showMore: "Ver más filas",
   helperTitle: "Por confirmar",
   confirmSuggestions: "Confirmar las sugerencias",
+  suggestedByRule: (rule) => `Sugerido por la regla: ${rule}. Se queda aquí hasta que lo confirmes.`,
   confirmSuggestionsHint: "Mira primero la lista. Puedes cambiar cualquier comercio antes de confirmar.",
   suggestionsConfirmed: (m, r) => `${m} ${m === 1 ? "comercio confirmado" : "comercios confirmados"} como negocio: ${r} ${r === 1 ? "fila movida" : "filas movidas"}. Se guardaron tus reglas.`,
   helperHelp: "Nada va a la nube hasta que lo confirmes. Primero van los comercios que el modelo o una regla sugiere como negocio, con Negocio seleccionado: un clic lo confirma. Elige una vez por comercio. Vale para todas sus filas y para tus próximos archivos.",

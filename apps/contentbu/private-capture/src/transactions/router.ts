@@ -3,13 +3,13 @@
  *
  *   1. the owner's Merchant_Rule;
  *   2. code decides and the model never sees the row: a person-to-person row is `unsure`, health and medical money out is `personal`,
- *      a universal rule is `business`;
+ *      a universal rule only SUGGESTS `business` (`unsure` + suggested);
  *   3. the device model (tuned enum), when it is available and the owner started it: a valid answer decides;
  *   4. the other basic rules;
  *   5. `unsure`, when none of the four decides.
  *
- * ASYMMETRIC SAFETY RULE: only a universal rule (step 2) or the owner's rule (step 1) can give `business` on its own. A `business` from the
- * model or from an "other" rule is turned into `unsure` with `suggested: true`: the row stays on the device until the owner confirms.
+ * ASYMMETRIC SAFETY RULE: only the owner's rule (step 1) gives `business` on its own. A `business` from the model, from a universal rule or
+ * from an "other" rule is turned into `unsure` with `suggested: true`: the row stays on the device until the owner confirms.
  * A model failure (a time-out, an error, an answer that is not one of the four words) decides nothing: the merchant goes on to step 4,
  * exactly as if there were no model. A failure is never turned into `business` by itself; a `business` after a failure exists only
  * because a basic rule matched the description. Cancel stops the model; the merchants not yet reached go through steps 1, 2, 4 and 5.
@@ -130,10 +130,15 @@ export async function classifyRows(
       // so that a health row never goes out by another rule: wrongly keeping a row is safe, wrongly sending one is not).
       const health = matchHealth(cleaned, direction);
       const universal = health ? null : matchUniversal(cleaned, direction);
-      const byCode = health ?? universal;
-      if (byCode) {
-        decision = { label: byCode.label, source: "basic-rules", reason: `rule:${byCode.name}` };
+      if (health) {
+        decision = { label: health.label, source: "basic-rules", reason: `rule:${health.name}` };
         stats.decidedBy.code += 1;
+      } else if (universal) {
+        // A Universal_Rule only SUGGESTS `business` (a second-opinion review, 22 Nov): the row stays on the device, the model is not asked,
+        // and the merchant waits in "To confirm" with the rule's name as the reason. Only the owner sends.
+        decision = { label: "unsure", source: "basic-rules", reason: `rule:${universal.name}`, suggested: true };
+        stats.decidedBy.code += 1;
+        stats.toConfirm += 1;
       }
     }
 

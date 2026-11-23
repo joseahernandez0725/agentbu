@@ -363,6 +363,7 @@ describe("Property B11: the cloud summary sees only the business column, and not
   const description = fc.constantFrom(
     "SAFEWAY #1042 SAN JOSE CA", "TARGET #2210", "MYSTERY MERCHANT", "THE HOME DEPOT #0623", "NETFLIX.COM", "VERIZON WIRELESS PAYMENT", "WHOLESALE SUPPLY INVOICE 2002",
     "Zelle payment from Pat Lee fence memo", "MONTHLY RENT STUDIO LEASE PAYMENT", "GENERAL LIABILITY INSURANCE PREMIUM", "KAISER PERMANENTE COPAY",
+    "ACME CORP PAYROLL DIRECT DEP", "IRS TREAS 310 TAX REF", "PG&E ELECTRIC HOME", "PAGO SEGURO TIENDA ONLINE",
     "PAYMENT 4000 1234 5678 9010 COFFEE SHOP", "ORDER jane.doe@example.test LUMBER", "CALL (555) 555-0142 PAINT STORE", "acct 55555123 PLUMBING PARTS", "ACH DEBIT BRIGHTLINE SUPPLY CO PPD ID 1234",
   );
   const script = fc.oneof(
@@ -394,7 +395,7 @@ describe("Property B11: the cloud summary sees only the business column, and not
             else { const t = rows[a.at % rows.length]; const r = move(rows, { merchantKey: t.merchantKey, rowKey: t.rowKey }, a.to, a.scope, current, NOW); if (r.ok) { rows = r.rows; current = r.rules; } }
           }
           // The oracle of B1, written from the column rule and not from `columnOf`.
-          const inCloud = (r: LabeledRow) => (r.label === "business" && !r.suggested && r.source !== "device-model") || (r.label === "mixed" && r.percent !== undefined);
+          const inCloud = (r: LabeledRow) => (r.label === "business" && !r.suggested && (r.source === "merchant-rule" || r.source === "owner")) || (r.label === "mixed" && r.percent !== undefined);
           const expected = rows.filter(inCloud).map((r) => ({ date: r.date, description: truncateDescription(r.cleaned).replace(/\s+/g, " ").trim(), cents: r.label === "mixed" ? shareCents(r.cents, r.percent!) : r.cents }));
           const payload = buildSummaryPayload(rows);
           const key = (r: { date: string; description: string; cents: number }) => `${r.date}|${r.description}|${r.cents}`;

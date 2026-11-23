@@ -19,15 +19,23 @@ export interface BasicRule {
   pattern: RegExp;
   /** An invented description that the rule matches (a test checks every example). */
   example: string;
+  /** When set, the rule matches only money in that direction (payroll services and tax agencies: money out only). */
+  direction?: Direction;
 }
 
+/**
+ * The Universal_Rules SUGGEST `business` for any business; they never send by themselves (a second-opinion review, 22 Nov: payroll and
+ * tax rows coming in, a home's electric bill, an auto insurance premium and a Spanish "pago seguro" all matched). The router turns a
+ * match into a Suggestion (`unsure` + suggested); only the owner makes a row go to the cloud. Spanish `seguro`, `seguros` and
+ * `impuesto(s)` alone are not enough ("PAGO SEGURO" is a secure payment, "IMPUESTO INCLUIDO" is a purchase with tax); phrases are.
+ */
 export const UNIVERSAL_RULES: readonly BasicRule[] = [
   { name: "rent", label: "business", pattern: /\b(?:rent|lease|property management|prop mgmt|alquiler|renta|arrendamiento)\b(?![- ]a\b)/i, example: "PROPERTY MANAGEMENT RENT PAYMENT" },
   { name: "utilities", label: "business", pattern: /\b(?:electric|electricity|utility|utilities|water and power|water & power|sewer|internet service|electricidad|servicios p[uú]blicos|luz y agua|agua y luz|pago de luz)\b/i, example: "CITY WATER AND POWER UTILITY BILL" },
-  { name: "insurance", label: "business", pattern: /\b(?:insurance|seguro|seguros|p[oó]liza)\b/i, example: "GENERAL LIABILITY INSURANCE PREMIUM" },
+  { name: "insurance", label: "business", pattern: /\b(?:insurance|prima de seguros?|p[oó]liza|seguros? (?:de|del) (?:negocio|empresa|local|responsabilidad|veh[ií]culo|autom[oó]vil|auto|camioneta|flotilla|equipo|propiedad))\b/i, example: "GENERAL LIABILITY INSURANCE PREMIUM" },
   { name: "bank fees", label: "business", pattern: /\b(?:service fee|monthly fee|maintenance fee|wire fee|overdraft|nsf fee|bank fee|comisi[oó]n bancaria|cuota de mantenimiento)\b/i, example: "MONTHLY SERVICE FEE" },
-  { name: "payroll", label: "business", pattern: /\b(?:payroll|paychex|n[oó]mina)\b/i, example: "ACME PAYROLL SVCS" },
-  { name: "tax agency", label: "business", pattern: /\b(?:irs|eftps|franchise tax|sales tax|state tax|dept of revenue|department of revenue|hacienda|impuestos?)\b/i, example: "EFTPS TAX PAYMENT" },
+  { name: "payroll", label: "business", pattern: /\b(?:payroll|paychex|n[oó]mina)\b/i, example: "ACME PAYROLL SVCS", direction: "out" },
+  { name: "tax agency", label: "business", pattern: /\b(?:irs|eftps|franchise tax|sales tax|state tax|dept of revenue|department of revenue|hacienda|pago de impuestos?|declaraci[oó]n de impuestos|impuestos? (?:federal(?:es)?|estatal(?:es)?|de ventas|sobre la renta))\b/i, example: "EFTPS TAX PAYMENT", direction: "out" },
 ];
 
 /**
@@ -71,9 +79,17 @@ function firstMatch(rules: readonly BasicRule[], cleaned: string): RuleMatch | n
   return null;
 }
 
-/** Step 2 of the Decision_Order: a universal rule says `business`. The direction is not used today; it is in the signature so a rule can use it. */
-export function matchUniversal(cleaned: Cleaned, _direction: Direction): RuleMatch | null {
-  return firstMatch(UNIVERSAL_RULES, cleaned);
+/** The names of the Universal_Rules. A Suggestion whose Reason is `rule:<one of these>` can be confirmed with "Confirm suggestions". */
+export const UNIVERSAL_RULE_NAMES: readonly string[] = UNIVERSAL_RULES.map((r) => r.name);
+export const isUniversalReason = (reason: string): boolean => reason.startsWith("rule:") && UNIVERSAL_RULE_NAMES.includes(reason.slice(5));
+
+/**
+ * Step 2 of the Decision_Order: a universal rule matched, so `business` is SUGGESTED (the router makes it `unsure` + suggested). Payroll
+ * services and tax agencies match money out only: a payroll deposit or a tax refund coming in is the owner's own money.
+ */
+export function matchUniversal(cleaned: Cleaned, direction: Direction): RuleMatch | null {
+  for (const r of UNIVERSAL_RULES) if ((r.direction === undefined || r.direction === direction) && r.pattern.test(cleaned)) return { name: r.name, label: r.label };
+  return null;
 }
 
 /** Step 2 of the Decision_Order, after the person-to-person rule: health and medical money OUT is `personal` for any business (see `HEALTH_RULES`). */

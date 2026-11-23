@@ -126,6 +126,7 @@ export interface TxStrings {
   showMore: string;
   helperTitle: string;
   confirmSuggestions: string;
+  suggestedByRule: (rule: string) => string;
   confirmSuggestionsHint: string;
   suggestionsConfirmed: (merchants: number, rows: number) => string;
   helperHelp: string;
@@ -291,6 +292,7 @@ export const en: TxStrings = {
   showMore: "Show more rows",
   helperTitle: "To confirm",
   confirmSuggestions: "Confirm suggestions",
+  suggestedByRule: (rule) => `Suggested by the rule: ${rule}. It stays here until you confirm it.`,
   confirmSuggestionsHint: "Look at the list first. You can change any merchant before confirming.",
   suggestionsConfirmed: (m, r) => `${m} ${m === 1 ? "merchant" : "merchants"} confirmed as business: ${r} ${r === 1 ? "row" : "rows"} moved. Your rules were saved.`,
   helperHelp: "Nothing goes to the cloud until you confirm it. Merchants the model or a rule suggests as business come first, with Business selected: one click confirms. Choose once for a merchant. It applies to all its rows and to your next files.",

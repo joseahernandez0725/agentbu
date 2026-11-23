@@ -7,7 +7,7 @@ import { readSummaryConsent, summarizeBusinessColumn, writeSummaryConsent } from
 import type { SummaryTotals } from "../src/transactions/summaryPayload";
 import type { DeviceState } from "../src/types";
 import { readBusinessLine, saveBusinessLine, BUSINESS_LINE_MAX, clearBusinessLine } from "../src/transactions/businessLine";
-import { applyDecisions, businessAmount, columnOf, confirmSuggestions, counts, decideMerchant, mixedMerchants, move, setPercent, unsureMerchants, validPercent, type Column, type LabeledRow } from "../src/transactions/columns";
+import { applyDecisions, businessAmount, columnOf, confirmSuggestions, counts, isConfirmable, decideMerchant, mixedMerchants, move, setPercent, unsureMerchants, validPercent, type Column, type LabeledRow } from "../src/transactions/columns";
 import { DATE_FORMATS, type DateFormat } from "../src/transactions/csv/dates";
 import type { Mapping } from "../src/transactions/csv/mapping";
 import { DELIMITERS, type Delimiter } from "../src/transactions/csv/parse";
@@ -367,6 +367,13 @@ export function mountTransactions(root: HTMLElement, deps: TransactionsDeps) {
     return s.reasons[reason as keyof TxStrings["reasons"]] ?? "";
   }
 
+  /** Who suggested it: the model on this device, or the named rule. */
+  function suggestionText(reason: ReasonId): string {
+    const s = t();
+    if (reason.startsWith("rule:")) { const name = reason.slice(5); return s.suggestedByRule(s.ruleNames[name] ?? name); }
+    return reasonText(reason);
+  }
+
   function modeLine(): string {
     const s = t();
     if (!stats) return "";
@@ -588,7 +595,7 @@ export function mountTransactions(root: HTMLElement, deps: TransactionsDeps) {
       for (const m of unsure.slice(0, 50)) {
         const name = merchantName(m.merchantKey);
         const li = el("li", { class: m.suggested ? "tx-suggested" : "" }, el("strong", {}, m.sample), " ", el("span", { class: "tx-note" }, `(${directionText(m.merchantKey)}, ${s.helperRows(m.count)})`));
-        if (m.suggested) li.append(el("div", { class: "tx-note tx-suggestion" }, reasonText(unsureReason.get(m.merchantKey) ?? "model")));
+        if (m.suggested) li.append(el("div", { class: "tx-note tx-suggestion" }, suggestionText(unsureReason.get(m.merchantKey) ?? "model")));
         const buttons = el("div", { class: "tx-actions" });
         for (const label of ["business", "personal", "mixed"] as const) {
           // The suggestion is shown as already selected: one click on "Business" confirms it and saves the owner's rule.
@@ -612,7 +619,7 @@ export function mountTransactions(root: HTMLElement, deps: TransactionsDeps) {
       const section = el("section", { class: "tx-helper", id: "tx-helper" }, el("h3", {}, s.helperTitle), el("p", { class: "tx-note" }, s.helperHelp));
       // One button for every merchant the model suggested as business (a real button: Tab, Enter and Space work). It is one owner action
       // that saves owner rules, so the rows it moves say "your rule".
-      if (rows.some((r) => r.suggested && r.source === "device-model" && !rules[r.merchantKey])) {
+      if (rows.some((r) => isConfirmable(r) && !rules[r.merchantKey])) {
         const confirmAll = el("button", { type: "button", id: "tx-confirm-suggestions", class: "tx-confirm-all" }, s.confirmSuggestions);
         confirmAll.setAttribute("aria-describedby", "tx-confirm-hint");
         confirmAll.addEventListener("click", () => {

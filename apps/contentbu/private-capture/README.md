@@ -100,9 +100,10 @@ The full manual checklist is [`docs/manual-check.md`](docs/manual-check.md).
 
 Your bank's CSV is read on this computer. Code removes private numbers and person-to-person names, health spending is personal by
 code, the model on this computer only **suggests** which merchants are business, and you see two columns: "Stays on this device" and
-"Goes to the cloud". Only a rule (rent, utilities, insurance, bank fees, payroll, tax agencies) or **your own rule** puts a row in
-"Goes to the cloud". What the model suggests waits in **To confirm** (first in the list, Business pre-selected): one click confirms a
-merchant, or **Confirm suggestions** confirms all of them at once, and either way it becomes your rule. A mixed bill (a phone, fuel)
+"Goes to the cloud". **Only your own rule puts a row in "Goes to the cloud"**: nothing else does, not the model and not the built-in
+rules (rent, utilities, insurance, bank fees, payroll and tax payments). What the model or one of those rules suggests waits in
+**To confirm** (first in the list, Business pre-selected, with who suggested it): one click confirms a merchant, or **Confirm
+suggestions** confirms the model's and the built-in rules' suggestions at once, and either way it becomes your rule. A mixed bill (a phone, fuel)
 asks for the business percentage once (1 to 99); only that share can leave, never the percentage. Nothing is sent to the base yet
 (sending comes in a later task). The only cloud step is optional: **Summarize my business column** (below).
 

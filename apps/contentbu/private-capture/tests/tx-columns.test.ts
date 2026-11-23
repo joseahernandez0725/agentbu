@@ -35,7 +35,10 @@ describe("columnOf and the counts", () => {
     expect(columnOf({ label: "business", source: "device-model" })).toBe("stays");
     expect(columnOf({ label: "business", suggested: true })).toBe("stays");
     expect(columnOf({ label: "unsure", source: "device-model", suggested: true })).toBe("stays");
-    for (const source of ["basic-rules", "merchant-rule", "owner"] as const) expect(columnOf({ label: "business", source })).toBe("cloud");
+    // Only the owner's own sources send: a Basic_Rule's `business` (a universal rule included) never does, whatever its label says.
+    for (const source of ["merchant-rule", "owner"] as const) expect(columnOf({ label: "business", source })).toBe("cloud");
+    expect(columnOf({ label: "business", source: "basic-rules" })).toBe("stays");
+    expect(columnOf({ label: "mixed", percent: 40, source: "owner" })).toBe("cloud");
   });
   it("counts rows per column and per label", () => {
     const rows = labeled([["A", -1], ["A", -2], ["B", -3], ["C", -4], ["D", -5]], (k) => dec(k.startsWith("a") ? "business" : k.startsWith("b") ? "personal" : k.startsWith("c") ? "mixed" : "unsure"));

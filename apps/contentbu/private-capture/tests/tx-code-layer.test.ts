@@ -2,7 +2,7 @@
 // Feature: business-data, Property B2
 import fc from "fast-check";
 import { readdirSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { clean, MARKER, MAX_DESCRIPTION_CHARS } from "../src/transactions/codeLayer";
 import type { Raw } from "../src/transactions/types";
@@ -185,7 +185,7 @@ describe("raw descriptions stay out of the pipeline", () => {
   walk(dir);
   walk(resolve(__dirname, "../page"));
   it("only the type file, the intake and the Code_Layer name the `Raw` type", () => {
-    const naming = files.filter((f) => /\bRaw\b/.test(readFileSync(f, "utf8"))).map((f) => f.split("/").pop());
+    const naming = files.filter((f) => /\bRaw\b/.test(readFileSync(f, "utf8"))).map((f) => basename(f));
     expect(naming.sort()).toEqual(["codeLayer.ts", "intake.ts", "types.ts"]);
   });
   it("no later step takes a raw description: a plain string does not compile where a `Cleaned` is asked (checked by tsc)", async () => {

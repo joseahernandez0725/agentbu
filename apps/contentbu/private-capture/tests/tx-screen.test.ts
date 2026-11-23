@@ -39,6 +39,8 @@ let net: SpyNetwork;
 beforeEach(() => { document.body.innerHTML = '<main id="app"></main>'; root = document.getElementById("app")!; store = new MemoryStorage(); net = new SpyNetwork(); net.install(); });
 afterEach(() => { net.uninstall(); vi.restoreAllMocks(); });
 
+// Universal rules only suggest (decision 31): a test that needs a row in "Goes to the cloud" starts from the owner's own rule.
+const seedInsurance = () => store.set(RULES_KEY, JSON.stringify({ "general liability insurance premium|out": { label: "business", at: "t" } }));
 const click = (sel: string) => (root.querySelector(sel) as HTMLElement).click();
 const text = () => root.textContent ?? "";
 async function open(model: FakeTransactionModel | null, opts: { csv?: string; strings?: typeof en; cloud?: FakeCloudSummary | null; remote?: FakeRemote | null } = {}) {
@@ -97,7 +99,7 @@ describe("the business line and the model state (before the check)", () => {
 });
 
 describe("the check with the model", () => {
-  it("saves the line on the device only, shows the columns, the mode line and the counts; only the rule's business row is in the cloud column", async () => {
+  it("saves the line on the device only, shows the columns, the mode line and the counts; nothing is in the cloud column until the owner decides", async () => {
     const model = new FakeTransactionModel("available", script);
     const app = await open(model);
     (root.querySelector("#tx-line") as HTMLInputElement).value = "I repair homes. Card 4000 1234 5678 9010";
@@ -106,14 +108,14 @@ describe("the check with the model", () => {
     expect(model.turns[0]).toContain("I repair homes. Card [removed]");
     expect(root.querySelector("#tx-mode")!.textContent).toContain(en.modeModel);
     expect(root.querySelector("#tx-mode")!.textContent).toContain(en.answeredOnDevice);
-    expect(root.querySelector("#tx-counts")!.textContent).toBe(en.countsLine(8, 1, 1));
-    expect(root.querySelector("#tx-counts")!.textContent).toBe("8 stay on this device. 1 go to the cloud. 1 merchant to confirm.");
-    // The model said `business` for the hardware store: it is only a suggestion, so it is NOT in the cloud column.
+    // Nothing goes to the cloud without the owner: the model's `business` (the hardware store) and the universal rule's (the insurance) are
+    // both only suggestions, so both wait in "To confirm".
+    expect(root.querySelector("#tx-counts")!.textContent).toBe(en.countsLine(9, 0, 2));
+    expect(root.querySelector("#tx-counts")!.textContent).toBe("9 stay on this device. 0 go to the cloud. 2 merchants to confirm.");
     const cloud = root.querySelector("#tx-list-cloud")!;
-    expect(cloud.querySelectorAll("li")).toHaveLength(1);
-    expect(cloud.textContent).toContain("GENERAL LIABILITY INSURANCE PREMIUM");
-    expect(cloud.textContent).not.toContain("HOME DEPOT");
+    expect(cloud.querySelectorAll("li.tx-row")).toHaveLength(0);
     expect(root.querySelector("#tx-list-stays")!.textContent).toContain("THE HOME DEPOT #0623 SAN JOSE CA");
+    expect(root.querySelector("#tx-list-stays")!.textContent).toContain("GENERAL LIABILITY INSURANCE PREMIUM");
   });
   it("a model `business` goes first in the \"To confirm\" list, with Business pre-selected and the model's suggestion named; its rows stay until one click confirms", async () => {
     const app = await open(new FakeTransactionModel("available", script));
@@ -135,7 +137,7 @@ describe("the check with the model", () => {
     business.click();
     expect(JSON.parse(store.get(RULES_KEY)!)["the home depot|out"]).toMatchObject({ label: "business" });
     expect(root.querySelector("#tx-list-cloud")!.textContent).toContain("HOME DEPOT");
-    expect(root.querySelector("#tx-counts")!.textContent).toBe(en.countsLine(6, 3, 0));
+    expect(root.querySelector("#tx-counts")!.textContent).toBe(en.countsLine(7, 2, 1)); // the insurance is still a suggestion
   });
   it("suggested merchants are listed before the unsure ones, even when the unsure ones have more rows", async () => {
     const csv = ["Date,Description,Amount", "2026-01-05,MYSTERY A,-1.00", "2026-01-06,MYSTERY A,-2.00", "2026-01-07,MYSTERY A,-3.00", "2026-01-08,THE HOME DEPOT #1,-4.00"].join("\n");
@@ -150,8 +152,8 @@ describe("the check with the model", () => {
     model.script = { kind: "by-turn", answer: (turn) => { if (/INSURANCE|Zelle|customer payment/i.test(turn)) throw new Error("TEST: must not reach the model"); return answerByWord(turn); } };
     await check(await open(model));
     expect(model.turns.some((t) => /INSURANCE|customer payment|Pat Lee/i.test(t))).toBe(false);
-    const stays = root.querySelector("#tx-list-cloud")!;
-    expect(stays.textContent).toContain("GENERAL LIABILITY INSURANCE PREMIUM");
+    expect(root.querySelector("#tx-list-cloud")!.textContent).not.toContain("INSURANCE");
+    expect(root.querySelector("#tx-list-stays")!.textContent).toContain("GENERAL LIABILITY INSURANCE PREMIUM");
   });
   it("a row shows its date, amount, cleaned description, label, source and a reason made by code", async () => {
     await check(await open(new FakeTransactionModel("available", script)));
@@ -161,7 +163,8 @@ describe("the check with the model", () => {
     expect(li.textContent).toContain(en.toConfirmLabel);
     expect(li.textContent).toContain(en.sources["device-model"]);
     expect(li.textContent).toContain(en.reasons.model);
-    const insurance = [...root.querySelectorAll("#tx-list-cloud li")].find((x) => x.textContent!.includes("INSURANCE"))!;
+    const insurance = [...root.querySelectorAll("#tx-list-stays li.tx-row")].find((x) => x.textContent!.includes("INSURANCE"))!;
+    expect(insurance.textContent).toContain(en.toConfirmLabel);
     expect(insurance.textContent).toContain(en.ruleReason(en.ruleNames.insurance));
     expect(insurance.textContent).toContain(en.sources["basic-rules"]);
   });
@@ -241,30 +244,35 @@ describe("Confirm suggestions: one owner action for the merchants the model sugg
     click("#tx-lang-es");
     expect(root.querySelector("#tx-confirm-suggestions")!.textContent).toBe("Confirmar las sugerencias");
     expect(root.querySelector("#tx-confirm-hint")!.textContent).toBe("Mira primero la lista. Puedes cambiar cualquier comercio antes de confirmar.");
-    // No model: no suggestion from a model, so no button.
+    // No model: the insurance rule's suggestion can still be confirmed with the button; with nothing suggested there is no button.
     document.body.innerHTML = '<main id="app"></main>'; root = document.getElementById("app")!;
     store = new MemoryStorage();
     await check(await open(null, { csv: CSV3 }));
+    expect(root.querySelector("#tx-confirm-suggestions")).not.toBeNull();
+    document.body.innerHTML = '<main id="app"></main>'; root = document.getElementById("app")!;
+    store = new MemoryStorage();
+    await check(await open(null, { csv: "Date,Description,Amount\n2026-01-05,NETFLIX.COM,-12.99\n2026-01-06,KAISER PERMANENTE COPAY,-30.00" }));
     expect(root.querySelector("#tx-confirm-suggestions")).toBeNull();
   });
   it("one click saves an owner rule business for every suggested merchant, moves their rows to the cloud as 'your rule', and sends nothing else", async () => {
     await check(await open(new FakeTransactionModel("available", suggestAll), { csv: CSV3 }));
-    expect(root.querySelector("#tx-counts")!.textContent).toBe(en.countsLine(6, 1, 3));
+    expect(root.querySelector("#tx-counts")!.textContent).toBe(en.countsLine(7, 0, 4));
     expect(store.get(RULES_KEY)).toBeNull();
     click("#tx-confirm-suggestions");
     const saved = JSON.parse(store.get(RULES_KEY)!) as Record<string, { label: string }>;
-    expect(Object.keys(saved).sort()).toEqual(["lumber yard of san jose|out", "target|out", "the home depot|out"]);
+    expect(Object.keys(saved).sort()).toEqual(["general liability insurance premium|out", "lumber yard of san jose|out", "target|out", "the home depot|out"]);
     expect(Object.values(saved).every((r) => r.label === "business")).toBe(true);
-    expect(text()).toContain(en.suggestionsConfirmed(3, 4));
+    expect(text()).toContain(en.suggestionsConfirmed(4, 5)); // the model's three and the insurance rule's one
     const cloud = root.querySelector("#tx-list-cloud")!;
     for (const name of ["HOME DEPOT", "LUMBER YARD", "TARGET", "INSURANCE"]) expect(cloud.textContent, name).toContain(name);
     expect(cloud.textContent).not.toContain("MYSTERY");
     expect(cloud.textContent).not.toContain("KAISER");
-    // The confirmed rows are the owner's decision ("you", "Your rule for this merchant."); the insurance row is still the universal rule's.
+    // The confirmed rows are the owner's decision ("you", "Your rule for this merchant."), the universal rule's suggestion included.
     for (const li of cloud.querySelectorAll("li.tx-row")) {
-      if (li.textContent!.includes("INSURANCE")) expect(li.textContent).toContain(en.ruleReason(en.ruleNames.insurance));
-      else { expect(li.textContent).toContain(en.reasons["owner-rule"]); expect(li.textContent).toContain(en.sources.owner); }
+      expect(li.textContent).toContain(en.reasons["owner-rule"]);
+      expect(li.textContent).toContain(en.sources.owner);
     }
+    expect(Object.keys(JSON.parse(store.get(RULES_KEY)!)).sort()).toEqual(["general liability insurance premium|out", "lumber yard of san jose|out", "target|out", "the home depot|out"]);
     expect(root.querySelector("#tx-counts")!.textContent).toBe(en.countsLine(2, 5, 0));
     expect(root.querySelector("#tx-confirm-suggestions")).toBeNull();
   });
@@ -279,13 +287,13 @@ describe("Confirm suggestions: one owner action for the merchants the model sugg
     expect(saved["the home depot|out"].label).toBe("business");
     expect(root.querySelector("#tx-list-cloud")!.textContent).not.toContain("TARGET");
     expect(root.querySelector("#tx-list-cloud")!.textContent).not.toContain("LUMBER");
-    expect(text()).toContain(en.suggestionsConfirmed(1, 2));
+    expect(text()).toContain(en.suggestionsConfirmed(2, 3)); // the hardware store and the insurance
   });
   it("a click on Business of one merchant, then Confirm suggestions, confirms the others without touching it twice", async () => {
     await check(await open(new FakeTransactionModel("available", suggestAll), { csv: CSV3 }));
     click(key("target"));
     click("#tx-confirm-suggestions");
-    expect(text()).toContain(en.suggestionsConfirmed(2, 3));
+    expect(text()).toContain(en.suggestionsConfirmed(3, 4));
   });
   it("is reachable with the keyboard: a button in the page order that Enter or Space activates (a click event)", async () => {
     await check(await open(new FakeTransactionModel("available", suggestAll), { csv: CSV3 }));
@@ -301,8 +309,37 @@ describe("Confirm suggestions: one owner action for the merchants the model sugg
     click("#tx-lang-es");
     await check(app);
     click("#tx-confirm-suggestions");
-    expect(text()).toContain(es.suggestionsConfirmed(3, 4));
+    expect(text()).toContain(es.suggestionsConfirmed(4, 5));
     expect(root.querySelector("#tx-counts")!.textContent).toBe(es.countsLine(2, 5, 0));
+  });
+  it("universal rules only suggest: the screen says which rule suggested each merchant, and Confirm suggestions takes them but not the other rules' suggestions", async () => {
+    const csv = [
+      "Date,Description,Amount",
+      "2026-04-01,APARTMENTS PROPERTY MANAGEMENT RENT,-1500.00", "2026-04-02,PG&E ELECTRIC HOME,-95.00", "2026-04-03,ACME CORP PAYROLL DIRECT DEP,2000.00",
+      "2026-04-04,IRS TREAS 310 TAX REF,300.00", "2026-04-05,PAGO SEGURO TIENDA ONLINE,-25.00", "2026-04-06,WHOLESALE SUPPLY INVOICE 2002,-120.00",
+    ].join("\n");
+    await check(await open(null, { csv }));
+    // Nothing is in the cloud column: not the rent, not the electric bill, not the money in.
+    expect(root.querySelector("#tx-list-cloud")!.querySelectorAll("li.tx-row")).toHaveLength(0);
+    const helper = root.querySelector("#tx-helper")!.textContent!;
+    expect(helper).toContain(en.suggestedByRule(en.ruleNames.rent));
+    expect(helper).toContain(en.suggestedByRule(en.ruleNames.utilities));
+    expect(helper).toContain(en.suggestedByRule(en.ruleNames.invoice));
+    // Money in for payroll and tax, and the Spanish secure payment, are not matched by a universal rule.
+    expect(helper).not.toContain(en.suggestedByRule(en.ruleNames.payroll));
+    expect(helper).not.toContain(en.suggestedByRule(en.ruleNames["tax agency"]));
+    expect(helper).not.toContain(en.suggestedByRule(en.ruleNames.insurance));
+    expect(root.querySelector("#tx-counts")!.textContent).toBe(en.countsLine(6, 0, 2 + 0 + 1));
+    click("#tx-confirm-suggestions");
+    const cloud = root.querySelector("#tx-list-cloud")!.textContent!;
+    expect(cloud).toContain("PROPERTY MANAGEMENT RENT");
+    expect(cloud).toContain("ELECTRIC HOME");
+    for (const stays of ["PAYROLL DIRECT DEP", "TAX REF", "PAGO SEGURO", "SUPPLY INVOICE"]) expect(cloud, stays).not.toContain(stays);
+    // The invoice rule's suggestion is still waiting for the owner, one by one.
+    expect(root.querySelector("#tx-helper")!.textContent).toContain("SUPPLY INVOICE");
+    expect(root.querySelector("#tx-counts")!.textContent).toBe(en.countsLine(4, 2, 1));
+    click("#tx-lang-es");
+    expect(root.querySelector("#tx-helper")!.textContent).toContain(es.suggestedByRule(es.ruleNames.invoice));
   });
   it("health is personal by code: never asked to the model, in Stays with its reason, and the Confirm button never moves it", async () => {
     const model = new FakeTransactionModel("available", suggestAll);
@@ -434,6 +471,8 @@ describe("the cloud summary of the business column", () => {
     const remote = over.remote !== undefined ? over.remote : new FakeRemote({ regionAllowed: true });
     const app = await open(null, { csv: SUM_CSV, cloud, remote });
     await check(app);
+    // The rent, the insurance and the payroll fee are suggestions of universal rules: the owner confirms them (this is what puts them in the cloud column).
+    click("#tx-confirm-suggestions");
     return { cloud, remote, app };
   }
   const answered = () => vi.waitFor(() => expect(root.querySelector("#tx-summary-answer, #tx-summary-problem")).not.toBeNull());
@@ -581,7 +620,7 @@ describe("every row, in either column, lets the owner choose Business, Personal 
 
   it("a row the model called Personal offers Business, Personal and Mixed, as buttons with accessible names, in both columns", async () => {
     await check(await open(personalModel(), { csv: ROW_CSV }));
-    for (const [list, text] of [["tx-list-stays", "VERIZON"], ["tx-list-stays", "NETFLIX"], ["tx-list-cloud", "RENT"]] as const) {
+    for (const [list, text] of [["tx-list-stays", "VERIZON"], ["tx-list-stays", "NETFLIX"], ["tx-list-stays", "RENT"]] as const) {
       const row = rowOf(list, text);
       const buttons = [...row.querySelectorAll(".tx-row-decide")] as HTMLButtonElement[];
       expect(buttons.map((b) => b.textContent), `${list} ${text}`).toEqual([en.labels.business, en.labels.personal, en.labels.mixed]);
@@ -618,6 +657,8 @@ describe("every row, in either column, lets the owner choose Business, Personal 
     choose(rowOf("tx-list-cloud", "NETFLIX"), "personal");
     expect(root.querySelector("#tx-list-cloud")!.textContent).not.toContain("NETFLIX");
     expect(JSON.parse(store.get(RULES_KEY)!)["netflix.com|out"].label).toBe("personal");
+    choose(rowOf("tx-list-stays", "RENT"), "business"); // the rent was only suggested by a rule: Business is the owner's decision
+    expect(rowOf("tx-list-cloud", "RENT")).toBeDefined();
     choose(rowOf("tx-list-cloud", "RENT"), "personal");
     expect(root.querySelector("#tx-list-cloud")!.textContent).not.toContain("RENT");
   });
@@ -639,7 +680,7 @@ describe("every row, in either column, lets the owner choose Business, Personal 
     (root.querySelector("#tx-percent-input") as HTMLInputElement).value = "50";
     click("#tx-percent-save");
     expect(store.get(RULES_KEY)).toBeNull();
-    expect(root.querySelector("#tx-list-cloud")!.querySelectorAll("li.tx-row")).toHaveLength(2); // the rent and the one Verizon row
+    expect(root.querySelector("#tx-list-cloud")!.querySelectorAll("li.tx-row")).toHaveLength(1); // only the one Verizon row (the rent is a suggestion)
     expect(root.querySelector("#tx-list-stays")!.textContent).toContain("VERIZON"); // the other Verizon row stays
     // The move of one row still works too.
     (rowOf("tx-list-stays", "NETFLIX").querySelector(".tx-move-one") as HTMLButtonElement).click();
@@ -662,6 +703,7 @@ describe("every row, in either column, lets the owner choose Business, Personal 
     const remote = new FakeRemote({ regionAllowed: true });
     store.set(SUMMARY_CONSENT_KEY, "on");
     await check(await open(personalModel(), { csv: ROW_CSV, cloud, remote }));
+    choose(rowOf("tx-list-stays", "RENT"), "business");
     choose(rowOf("tx-list-stays", "VERIZON"), "mixed");
     (root.querySelector("#tx-percent-input") as HTMLInputElement).value = "60";
     click("#tx-percent-save");
@@ -687,9 +729,12 @@ describe("without the model: simple rules and the owner decide", () => {
     expect(root.querySelector("#tx-mode")!.textContent).toContain(en.modeRules);
     const helper = root.querySelector("#tx-helper")!;
     expect(helper.querySelectorAll("li").length).toBeGreaterThan(0);
-    expect(helper.querySelector("li")!.textContent).toContain("HOME DEPOT"); // two rows, so first
+    // The insurance rule's suggestion comes first; the hardware store (two rows) is the first of the unsure merchants.
+    expect(helper.querySelector("li")!.textContent).toContain("INSURANCE");
+    expect([...helper.querySelectorAll("li")][1].textContent).toContain("HOME DEPOT");
+    expect(helper.querySelector("li")!.textContent).toContain(en.suggestedByRule(en.ruleNames.insurance));
     for (const label of ["business", "personal", "mixed"]) expect(helper.querySelectorAll(`.tx-decide[id^="tx-decide-${label}-"]`).length).toBeGreaterThan(0);
-    expect(root.querySelector("#tx-counts")!.textContent).toBe(en.countsLine(8, 1, 0));
+    expect(root.querySelector("#tx-counts")!.textContent).toBe(en.countsLine(9, 0, 1));
   });
   it("a merchant answer applies to all its rows, saves a rule, and the next file uses the rule", async () => {
     const app = await open(null);
@@ -720,6 +765,7 @@ describe("corrections: moves, undo and the rules list", () => {
     expect(JSON.parse(store.get(RULES_KEY)!)["the home depot|out"].label).toBe("business");
   });
   it("moving a rule's merchant to the device saves a personal rule", async () => {
+    seedInsurance();
     await check(await open(new FakeTransactionModel("available", script)));
     const move = [...root.querySelectorAll("#tx-list-cloud .tx-move")].find((b) => b.textContent!.includes("insurance"))! as HTMLButtonElement;
     move.click();
@@ -727,10 +773,12 @@ describe("corrections: moves, undo and the rules list", () => {
     expect(Object.values(JSON.parse(store.get(RULES_KEY)!))).toEqual([expect.objectContaining({ label: "personal" })]);
   });
   it('"Only this row" moves one row and saves no rule', async () => {
+    seedInsurance();
+    const before = store.get(RULES_KEY);
     await check(await open(new FakeTransactionModel("available", script)));
     (root.querySelector("#tx-list-cloud .tx-move-one") as HTMLButtonElement).click();
     expect(text()).toContain(en.movedN(1));
-    expect(store.get(RULES_KEY)).toBeNull();
+    expect(store.get(RULES_KEY)).toBe(before); // the owner's seeded rule is unchanged and none was added
   });
   it("every move button has an accessible text that names the merchant", async () => {
     await check(await open(new FakeTransactionModel("available", script)));
@@ -754,6 +802,7 @@ describe("corrections: moves, undo and the rules list", () => {
     expect(root.querySelector("#tx-list-cloud")!.textContent).not.toContain("VERIZON");
   });
   it("lists the rules, deletes one, and deletes all of them and the business line", async () => {
+    seedInsurance();
     const app = await open(new FakeTransactionModel("available", script));
     (root.querySelector("#tx-line") as HTMLInputElement).value = "I repair homes.";
     await check(app);
@@ -780,6 +829,7 @@ describe("corrections: moves, undo and the rules list", () => {
 
 describe("the layout: tabs and two lists", () => {
   it("has two tabs with the counts, two labelled lists, and the tab switches the visible column", async () => {
+    seedInsurance();
     await check(await open(new FakeTransactionModel("available", script)));
     expect(root.querySelector("#tx-tab-stays")!.textContent).toBe(en.staysTab(8));
     expect(root.querySelector("#tx-tab-cloud")!.textContent).toBe(en.cloudTab(1));
@@ -806,6 +856,7 @@ describe("the layout: tabs and two lists", () => {
 
 describe("both languages", () => {
   it("switches to Spanish, remembers the choice, and the whole screen is in Spanish", async () => {
+    seedInsurance();
     const app = await open(new FakeTransactionModel("available", script));
     click("#tx-lang-es");
     expect(store.get(LANG_KEY)).toBe("es");

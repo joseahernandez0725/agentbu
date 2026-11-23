@@ -33,13 +33,42 @@ describe("the basic rules", () => {
     expect(UNIVERSAL_RULES.every((r) => r.label === "business")).toBe(true);
     expect(UNIVERSAL_RULES.map((r) => r.name)).toEqual(["rent", "utilities", "insurance", "bank fees", "payroll", "tax agency"]);
   });
-  it("universal: rent, utilities, insurance, bank fees, payroll services and tax agencies, in English and Spanish, are business", () => {
+  it("universal: rent, utilities, insurance, bank fees, payroll services and tax agencies, in English and Spanish, are matched (and only suggested)", () => {
     const business = [
       "PROPERTY MANAGEMENT RENT PAYMENT", "Pago de alquiler del local", "LEASE PAYMENT OFFICE", "CITY WATER AND POWER UTILITY BILL", "Pago de luz y agua del local", "ELECTRICITY BILL",
       "GENERAL LIABILITY INSURANCE PREMIUM", "Seguro del negocio", "Póliza de seguro", "MONTHLY SERVICE FEE", "WIRE FEE", "Comisión bancaria", "ACME PAYROLL SVCS", "PAYCHEX", "Nómina quincenal",
       "PAYROLL TAX DEPOSIT EFTPS", "IRS USATAXPYMT", "FRANCHISE TAX BOARD", "STATE TAX PAYMENT", "Pago de impuestos",
     ];
     for (const d of business) expect(matchUniversal(cl(d), "out")?.label, d).toBe("business");
+  });
+  it("second-opinion review (22 Nov): the invented examples that used to go to the cloud, one by one", async () => {
+    // Money coming in is not payroll or tax spending: no universal rule matches, so the model or the other rules decide (and a `business` is only a suggestion).
+    for (const [d, direction] of [["ACME CORP PAYROLL DIRECT DEP", "in"], ["IRS TREAS 310 TAX REF", "in"]] as const) expect(matchUniversal(cl(d), direction), d).toBeNull();
+    // The same words on money out still match: a payroll service or a tax payment.
+    for (const d of ["ACME CORP PAYROLL DIRECT DEP", "IRS TREAS 310 TAX REF"]) expect(matchUniversal(cl(d), "out")?.name, d).toMatch(/^(payroll|tax agency)$/);
+    // A Spanish secure payment and a purchase with tax included are not insurance and not a tax agency.
+    for (const d of ["PAGO SEGURO TIENDA ONLINE", "COMPRA EN LINEA IMPUESTO INCLUIDO", "Impuesto incluido en tu compra", "Compra segura seguros de envio"]) expect(matchUniversal(cl(d), "out"), d).toBeNull();
+    // Phrases are kept.
+    for (const d of ["Prima de seguro del local", "Pago de impuestos estatales", "Declaración de impuestos", "Póliza de seguro de auto", "Seguro de responsabilidad civil"]) expect(matchUniversal(cl(d), "out"), d).not.toBeNull();
+    // The rows a rule can match are suggestions: they never go to the cloud by themselves, with any model answer.
+    for (const [d, direction] of [
+      ["APARTMENTS PROPERTY MANAGEMENT RENT", "out"], ["PG&E ELECTRIC HOME", "out"], ["GEICO AUTO INSURANCE", "out"], ["BLUE SHIELD INSURANCE PREMIUM", "out"], ["ACME CORP PAYROLL DIRECT DEP", "out"], ["IRS TREAS 310 TAX REF", "out"],
+    ] as const) {
+      const model = new FakeTransactionModel("available", { kind: "answer", text: "business" });
+      model.failIfCalled = true;
+      const out = await label(d, deps(model), direction === "out" ? -1000 : 1000);
+      expect(out, d).toMatchObject({ label: "unsure", source: "basic-rules", suggested: true });
+      expect(out.reason, d).toMatch(/^rule:/);
+      const rows = rowsOf([[d, -1000]]);
+      const labeled = applyDecisions(rows, new Map([[rows[0].merchantKey, out]]));
+      expect(columnOf(labeled[0]), d).toBe("stays");
+      expect(buildOutbound(labeled), d).toEqual([]);
+    }
+    // Money in that the universal rules skip goes to the model, and its `business` is a suggestion too.
+    const model = new FakeTransactionModel("available", { kind: "answer", text: "business" });
+    expect(await label("ACME CORP PAYROLL DIRECT DEP", deps(model), 150000)).toEqual({ label: "unsure", source: "device-model", reason: "model", suggested: true });
+    expect(await label("PAGO SEGURO TIENDA ONLINE", deps(model), -2500)).toEqual({ label: "unsure", source: "device-model", reason: "model", suggested: true });
+    expect(model.attempts).toBe(2);
   });
   it("universal rules do not match the other rows of the check, nor rent to a person", () => {
     for (const c of TUNED_CASES) expect(matchUniversal(cl(c.description), c.direction), c.id).toBeNull();
@@ -48,7 +77,7 @@ describe("the basic rules", () => {
   it("the check's four universal rows are universal, and the two person-to-person rows are not (code handles them earlier)", () => {
     const decided = TX_CASES.filter((c) => c.decidedByCode);
     expect(decided.map((c) => c.id)).toEqual(["c09", "c10", "c11", "c12", "c19", "c20"]);
-    for (const c of decided.filter((x) => x.why.startsWith("universal"))) expect(matchUniversal(cl(c.description), c.direction)?.label, c.id).toBe("business");
+    for (const c of decided.filter((x) => x.why.startsWith("universal"))) expect(matchUniversal(cl(c.description), c.direction)?.label, c.id).toBe("business"); // the rule's label; the router makes it a suggestion
   });
   it("other rules: consumer rows are personal, phone and fuel are mixed, invoices and payouts are business; the rest is left alone", () => {
     const table: [string, Label][] = [
@@ -151,13 +180,15 @@ describe("the Decision_Order", () => {
     }
     expect(model.attempts).toBe(0);
   });
-  it("2b. the four universal rows of the check (insurance, rent, utilities, payroll tax) never reach the model, in every Device_State", async () => {
+  it("2b. the four universal rows of the check (insurance, rent, utilities, payroll tax) never reach the model, in every Device_State, and are only suggested", async () => {
     for (const state of ["available", "downloadable", "downloading", "unavailable"] as const) {
       const model = new FakeTransactionModel(state, { kind: "answer", text: "personal" });
       model.failIfCalled = true;
       for (const c of TX_CASES.filter((x) => x.decidedByCode && x.why.startsWith("universal"))) {
         const out = await label(c.description, deps(model), c.direction === "in" ? 1000 : -1000);
-        expect(out.label, `${c.id} ${state}`).toBe("business");
+        // A universal rule only suggests: `unsure` + suggested, with the rule's name; the row stays on the device.
+        expect(out.label, `${c.id} ${state}`).toBe("unsure");
+        expect(out.suggested).toBe(true);
         expect(out.reason).toMatch(/^rule:/);
         expect(out.source).toBe("basic-rules");
       }
@@ -366,6 +397,8 @@ describe("Property B12: only a rule puts a row in the cloud without the owner", 
     "NETFLIX.COM", "VERIZON WIRELESS PAYMENT", "WHOLESALE SUPPLY INVOICE 2002", "SQUARE INC PAYOUT", "Zelle payment from Pat Lee", "MONTHLY RENT STUDIO LEASE PAYMENT", "PG&E ELECTRIC BILL",
     "GENERAL LIABILITY INSURANCE PREMIUM", "MONTHLY SERVICE FEE", "ADP PAYROLL FEES", "IRS USATAXPYMT",
     "KAISER PERMANENTE COPAY", "Clínica San José", "MEDICAL PLAN INSURANCE PREMIUM", "MEDICAL SUPPLY WHOLESALE",
+    "ACME CORP PAYROLL DIRECT DEP", "IRS TREAS 310 TAX REF", "APARTMENTS PROPERTY MANAGEMENT RENT", "PG&E ELECTRIC HOME", "GEICO AUTO INSURANCE", "BLUE SHIELD INSURANCE PREMIUM",
+    "PAGO SEGURO TIENDA ONLINE", "COMPRA EN LINEA IMPUESTO INCLUIDO",
   );
   const script = fc.oneof(
     fc.constantFrom(...VERDICTS).map((t): TxScript => ({ kind: "answer", text: t })),
@@ -380,7 +413,7 @@ describe("Property B12: only a rule puts a row in the cloud without the owner", 
     ),
     { nil: undefined },
   );
-  it("whatever the device model returns for any merchant, no row reaches the payload unless a universal rule or an owner rule says business (or an owner percentage)", async () => {
+  it("whatever the device model returns for any merchant, no row reaches the payload unless an owner rule says business (or an owner percentage); universal rules are no exception", async () => {
     await fc.assert(
       fc.asyncProperty(
         fc.array(fc.tuple(description, fc.integer({ min: -99999, max: 99999 }).filter((n) => n !== 0), ruleArb), { minLength: 1, maxLength: 10 }),
@@ -394,9 +427,7 @@ describe("Property B12: only a rule puts a row in the cloud without the owner", 
           const sent = new Set(buildOutbound(labeled).map((o) => o.rowKey));
           for (const row of labeled) {
             const rule = rules[row.merchantKey];
-            const allowed = rule
-              ? rule.label === "business" || (rule.label === "mixed" && rule.percent !== undefined)
-              : !row.thirdParty && matchHealth(row.cleaned, row.direction) === null && matchUniversal(row.cleaned, row.direction) !== null;
+            const allowed = rule ? rule.label === "business" || (rule.label === "mixed" && rule.percent !== undefined) : false;
             if (!allowed) expect(sent.has(row.rowKey), `${row.cleaned} ${JSON.stringify(s)}`).toBe(false);
             if (row.suggested) expect(columnOf(row)).toBe("stays");
           }
@@ -407,11 +438,12 @@ describe("Property B12: only a rule puts a row in the cloud without the owner", 
 });
 
 // Feature: business-data, Property B13
-describe("Property B13: rows reach the payload only through a universal rule, an owner rule (a click or Confirm suggestions) or an owner percentage", () => {
+describe("Property B13: rows reach the payload only through an owner rule (a click, a move or Confirm suggestions) or an owner percentage", () => {
   const description = fc.constantFrom(
     "SAFEWAY #1042 SAN JOSE CA", "TARGET #2210", "COSTCO WHOLESALE #0482", "MYSTERY MERCHANT", "AUTO PARTS DEPOT #55", "THE HOME DEPOT #0623", "FERGUSON PLUMBING SUPPLY #118",
     "HENRY SCHEIN DENTAL SUPPLY", "NETFLIX.COM", "VERIZON WIRELESS PAYMENT", "WHOLESALE SUPPLY INVOICE 2002", "SQUARE INC PAYOUT", "Zelle payment from Pat Lee",
     "MONTHLY RENT STUDIO LEASE PAYMENT", "GENERAL LIABILITY INSURANCE PREMIUM", "KAISER PERMANENTE COPAY", "MEDICAL SUPPLY WHOLESALE",
+    "ACME CORP PAYROLL DIRECT DEP", "IRS TREAS 310 TAX REF", "PG&E ELECTRIC HOME", "PAGO SEGURO TIENDA ONLINE",
   );
   const action = fc.oneof(
     fc.record({ kind: fc.constant("decide" as const), label: fc.constantFrom("business" as const, "personal" as const, "mixed" as const), at: fc.nat(20) }),
@@ -437,7 +469,9 @@ describe("Property B13: rows reach the payload only through a universal rule, an
           const ownerRows = new Set<string>(); // rows the owner moved alone to the cloud
           for (const a of actions) {
             if (a.kind === "confirm") {
-              const eligible = new Set(labeled.filter((x) => x.suggested === true && x.source === "device-model" && !rules[x.merchantKey]).map((x) => x.merchantKey));
+              // Eligible, by the test's own definition: suggested by the device model, or by a universal rule (not by an "other" rule).
+              const universalReasons = ["rent", "utilities", "insurance", "bank fees", "payroll", "tax agency"].map((n) => `rule:${n}`);
+              const eligible = new Set(labeled.filter((x) => x.suggested === true && (x.source === "device-model" || (x.source === "basic-rules" && universalReasons.includes(x.reason))) && !rules[x.merchantKey]).map((x) => x.merchantKey));
               const before = rules;
               const out = confirmSuggestions(labeled, rules, "2026-11-22");
               expect(Object.keys(out.rules).filter((k) => !(k in before)).sort()).toEqual([...eligible].sort());
@@ -461,9 +495,8 @@ describe("Property B13: rows reach the payload only through a universal rule, an
           for (const [key, rule] of Object.entries(rules)) if (rule.label === "business") expect(ownerKeys.has(key), key).toBe(true);
           const sent = new Set(buildOutbound(labeled).map((o) => o.rowKey));
           for (const row of labeled.filter((x) => sent.has(x.rowKey))) {
-            const universal = !row.thirdParty && !rules[row.merchantKey] && matchHealth(row.cleaned, row.direction) === null && matchUniversal(row.cleaned, row.direction) !== null;
             const byOwner = rules[row.merchantKey]?.label === "business" || ownerRows.has(row.rowKey) || ownerKeys.has(row.merchantKey);
-            expect(universal || byOwner, `${row.cleaned} was sent without a rule or an owner action`).toBe(true);
+            expect(byOwner, `${row.cleaned} was sent without an owner rule or an owner action`).toBe(true);
           }
         }),
       { numRuns: 300 },
