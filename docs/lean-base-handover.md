@@ -26,6 +26,7 @@ as agreed. This note says what the release will need. It grows as the plan advan
 | `PUBLIC_APP_CHECK` | no | `required` (default) or `off` (refused at start unless the database is local) |
 | **`FIREBASE_PROJECT_NUMBER`** | no | The Firebase project number whose App Check tokens are accepted (`iss`, `aud`). Empty: public routes closed |
 | `PUBLIC_PER_IP_PER_HOUR`, `PUBLIC_PER_BUSINESS_PER_HOUR` | no | `30`, `300` |
+| `PUBLIC_TRUSTED_PROXY_HOPS` | no | `1`. Which hop of `X-Forwarded-For` is the visitor, counted from the end (section 3b) |
 | `NEBIUS_PUBLIC_DAILY_COST_CAP_USD` | no | `0.25`; calls for strangers are capped apart from the owner's own use |
 | **`JUDGES_CODE_HASHES`** | **yes, Secret Manager** | Comma-separated SHA-256 hashes (hex) of the judges' codes. **Only the hash**; the code goes in the Devpost form and is never in the repository. Empty: every request is demo |
 | `NEBIUS_JUDGES_DAILY_COST_CAP_USD`, `JUDGES_GUESSES_PER_HOUR` | no | `0.5`, `10` |
@@ -45,6 +46,26 @@ is deployed, because it only needs `PUBLIC_DEMO_BUSINESS_IDS`, which already exi
 - `agentbu/tools/app_check.py` fetches the keys from `https://firebaseappcheck.googleapis.com/v1/jwks` (outbound HTTPS from Cloud Run),
   caches them for at most 6 hours (Firebase's limit), refetches on an unknown `kid` at most once a minute, and accepts only RS256 with
   type JWT. Keys that cannot be fetched close the route for that request (503); a bad token is a 401.
+
+## 3b. The client address behind Firebase Hosting (`PUBLIC_TRUSTED_PROXY_HOPS`)
+
+The per-address limits and the judges' guess limit key on `client_ip` (`agentbu/tools/public.py`). Until now it was the **last** hop
+of `X-Forwarded-For`, which is right for Cloud Run alone. Cloud Run's request logs show that requests that come through
+`contentbu.web.app` arrive from a Google address, and Firebase Hosting adds hops to the header, so the last hop is probably Hosting's
+own server: every visitor would then share one per-address limit. This has not been measured on the real service.
+
+- **Setting:** `PUBLIC_TRUSTED_PROXY_HOPS` (int, at least 1, default **1**, today's behaviour). The client is the hop that many places
+  from the end of `X-Forwarded-For`; with fewer hops than that, the first hop; with no header, the socket address.
+- **Trade-off:** with a value above 1, a request sent straight to the `run.app` address can put any address in the hops before the last
+  one, so it chooses the key of its own per-address limit. App Check is still required on every public route, and a valid token is
+  what such a sender cannot make, but the per-address limit is then no stronger than that gate on that path. With the default of 1 the
+  last hop is always the platform's own and cannot be forged.
+- **How to choose the value:** the first public call of each process writes one log event, logger `agentbu.public`:
+  `public.proxy_shape forwarded_hops=<n> headers_present=<names>`. It holds the number of hops and the names (never the values) of
+  those of `fastly-client-ip`, `x-fah-client-ip`, `x-appengine-user-ip` and `x-forwarded-for` that arrived. After the first release,
+  read it in Cloud Logging from a call made through `contentbu.web.app` and from one made straight to `run.app`, then set the value
+  (probably 2 if the Hosting call shows one more hop than the direct call). Until then the default stays.
+- It applies to every public route and to SupportBu's handoff limits, which use the same function.
 
 ## 4. The move of the first app's code (tasks 11 to 16): what changes for the release
 

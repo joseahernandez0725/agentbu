@@ -12,5 +12,5 @@
     "types": ["vite/client"],
     "paths": { "@agentbu/kit/*": ["../../../agentbu/web-kit/*"] }
   },
-  "include": ["src", "vite.config.ts"]
+  "include": ["src", "vite.config.ts", "build-config"]
 }

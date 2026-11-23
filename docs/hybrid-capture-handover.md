@@ -34,7 +34,7 @@ task text says "reCAPTCHA v3"; that text is older than the decision.
 6. **CORS.** Not needed for `contentbu.web.app/private-capture/`: the page and `/api/**` share the origin. Only a page on another
    origin (a standalone copy) needs that origin in the backend's `CORS_ALLOWED_ORIGINS`.
 7. **Token.** Issue an `extension` token for the demo business
-   (`python -m contentbu.token issue --business <id> --label extension`) and paste it in the page's Settings. Not in a committed file.
+   (`python -m agentbu.token issue --business <id> --label extension`; the command lives in the base, there is no `contentbu.token`) and paste it in the page's Settings. Not in a committed file.
 8. **Report the URL** (expected `https://contentbu.web.app/private-capture/`) so Kiro can run task 10.5 (basic mode on the public
    URL in headless Chrome, no local port).
 

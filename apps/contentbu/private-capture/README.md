@@ -14,8 +14,8 @@ quote next to a doctor's appointment. ContentBu turns that research into posts, 
 never see the rest. Asking the owner to sort every paste by hand does not work, and sending every paste to a server to be
 sorted means the personal text has already left.
 
-This module puts the sorting on the owner's computer. It is for the owner of a small business (in the demo: Jose of ContaBu on a
-laptop, and Andrés of Master of the Fixes on an iPhone, where the basic mode runs) and for any developer who wants the same
+This module puts the sorting on the owner's computer. It is for the owner of a small business (on a laptop with Chrome, the
+on-device model runs; on an iPhone the basic mode runs) and for any developer who wants the same
 "filter before it leaves" step in another app: the folder works on its own.
 
 ## What happens to a paste

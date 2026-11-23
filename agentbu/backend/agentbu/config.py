@@ -44,6 +44,10 @@ PUBLIC_APP_CHECK                  no  ``required`` (default: no App Check gate c
                                       (refused at startup unless the database is local).
 FIREBASE_PROJECT_NUMBER           no  The Firebase project number whose App Check tokens public routes accept (``iss`` and
                                       ``aud`` are checked against it). Empty: no App Check gate, so public routes are closed.
+PUBLIC_TRUSTED_PROXY_HOPS         no  ``1``. The client address is the hop of ``X-Forwarded-For`` this many places from the end
+                                      (1: the last hop; behind Firebase Hosting, whose own server is the last hop, 2); with fewer
+                                      hops the first one, with none the socket address. A value above 1 lets a request sent
+                                      straight to the run.app address forge the earlier hops (App Check is still required).
 PUBLIC_PER_IP_PER_HOUR            no  ``30``. Calls to public routes per address per sliding hour.
 PUBLIC_PER_BUSINESS_PER_HOUR      no  ``300``. Calls to public routes per business per sliding hour.
 NEBIUS_PUBLIC_DAILY_COST_CAP_USD  no  ``0.25``. Daily cap on calls whose purpose starts with ``public_`` (UTC day).
@@ -192,6 +196,8 @@ class Settings(DatabaseTestSettings):
     PUBLIC_APP_CHECK: Literal["required", "off"] = "required"
     # The Firebase project whose App Check tokens public routes accept (its number, not its id). Empty: no gate, routes closed.
     FIREBASE_PROJECT_NUMBER: str = Field(default="", pattern=r"^\d*$")
+    # How many hops of X-Forwarded-For the platform's front ends add: the client is the hop that many places from the end.
+    PUBLIC_TRUSTED_PROXY_HOPS: int = Field(default=1, ge=1)
     PUBLIC_PER_IP_PER_HOUR: int = Field(default=30, ge=1)
     PUBLIC_PER_BUSINESS_PER_HOUR: int = Field(default=300, ge=1)
     # Cap on the Nebius cost of calls whose purpose starts with ``public_`` (UTC day), on top of NEBIUS_DAILY_COST_CAP_USD.

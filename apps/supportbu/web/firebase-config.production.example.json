@@ -1,0 +1,11 @@
+{
+  "firebase": {
+    "apiKey": "PLACEHOLDER-web-api-key",
+    "appId": "PLACEHOLDER-web-app-id",
+    "projectId": "PLACEHOLDER-project-id"
+  },
+  "appCheck": {
+    "provider": "recaptcha-enterprise",
+    "siteKey": "PLACEHOLDER-recaptcha-enterprise-site-key"
+  }
+}

@@ -8,6 +8,8 @@ refuses the photo route.
 """
 from __future__ import annotations
 
+import re
+
 import httpx
 import pytest
 from capture_support import FakeComponents, bearer, issue_token
@@ -99,7 +101,8 @@ async def test_k1_privacy_boundary_for_photos(session_factory, ops):
                 body = result.model_dump_json()
                 for secret in (op["note"].strip(), op["description"].strip()):
                     if len(secret) >= 3:
-                        assert secret not in body
+                        # Whole text, not a piece of a longer word: a generated "audie" is inside the field name "audience".
+                        assert not re.search(rf"(?<!\w){re.escape(secret)}(?!\w)", body), "a private text is in the response"
                 assert "/photo" not in body and "captures" not in body
             else:
                 expected_kept += 1

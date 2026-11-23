@@ -1,0 +1,4 @@
+# The production App Check values (public, but kept out of git until the deployment decides). See firebase-config.production.example.json.
+firebase-config.production.json
+# Written and removed by src/buildConfig.test.ts (fictional values).
+firebase-config.build-test*.json

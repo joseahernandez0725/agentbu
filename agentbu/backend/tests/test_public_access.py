@@ -255,6 +255,69 @@ def test_the_address_is_the_last_forwarded_hop():
     assert client_ip(SimpleNamespace(headers={}, client=None)) == "unknown"
 
 
+def _forwarded(value: str | None, host: str | None = "127.0.0.1", hops: int | None = None):
+    headers = {} if value is None else {"x-forwarded-for": value}
+    limits = SimpleNamespace() if hops is None else SimpleNamespace(public_trusted_proxy_hops=hops)
+    return SimpleNamespace(headers=headers, client=SimpleNamespace(host=host) if host else None, app=SimpleNamespace(state=SimpleNamespace(limits=limits)))
+def test_the_client_is_the_hop_that_many_places_from_the_end():
+    header = "1.1.1.1, 2.2.2.2, 3.3.3.3"
+    assert client_ip(_forwarded(header)) == "3.3.3.3"  # the default is the last hop, as before
+    assert client_ip(_forwarded(header, hops=1)) == "3.3.3.3"
+    assert client_ip(_forwarded(header, hops=2)) == "2.2.2.2"
+    assert client_ip(_forwarded(header, hops=3)) == "1.1.1.1"
+    assert client_ip(_forwarded(header), trusted_hops=2) == "2.2.2.2"  # an explicit number wins over the setting
+def test_with_fewer_hops_than_trusted_the_first_hop_is_the_client():
+    assert client_ip(_forwarded("1.1.1.1, 2.2.2.2", hops=5)) == "1.1.1.1"
+    assert client_ip(_forwarded("1.1.1.1", hops=2)) == "1.1.1.1"
+def test_with_no_hops_the_socket_address_is_the_client_whatever_the_setting():
+    assert client_ip(_forwarded(None, hops=2)) == "127.0.0.1"
+    assert client_ip(_forwarded("", hops=2)) == "127.0.0.1"
+    assert client_ip(_forwarded(None, host=None, hops=2)) == "unknown"
+def test_empty_entries_do_not_count_as_hops():
+    assert client_ip(_forwarded("1.1.1.1, , 2.2.2.2,", hops=2)) == "1.1.1.1"
+def test_the_trusted_hops_setting_defaults_to_one_and_reaches_the_limits(monkeypatch):
+    from agentbu.config import Settings
+    from agentbu.limits import AppLimits as Limits
+    assert AppLimits().public_trusted_proxy_hops == 1
+    assert Settings.model_fields["PUBLIC_TRUSTED_PROXY_HOPS"].default == 1
+    base = dict(DATABASE_URL="postgresql+asyncpg://u:p@localhost/db", NEBIUS_API_KEY="k")
+    assert Limits.from_settings(Settings(_env_file=None, **base)).public_trusted_proxy_hops == 1
+    assert Limits.from_settings(Settings(_env_file=None, PUBLIC_TRUSTED_PROXY_HOPS=2, **base)).public_trusted_proxy_hops == 2
+    with pytest.raises(ValueError):
+        Settings(_env_file=None, PUBLIC_TRUSTED_PROXY_HOPS=0, **base)
+async def test_behind_two_hops_each_visitor_has_their_own_limit(session_factory):
+    # Firebase Hosting's own server is the last hop (9.9.9.9): with the default every visitor shares one limit, with 2 they do not.
+    shared = make_app(session_factory, public_per_ip_per_hour=1)
+    async with client(shared) as c:
+        assert (await c.get(url(), headers={**GOOD, "X-Forwarded-For": "5.5.5.5, 9.9.9.9"})).status_code == 200
+        assert (await c.get(url(), headers={**GOOD, "X-Forwarded-For": "6.6.6.6, 9.9.9.9"})).status_code == 429
+    async with session_factory() as session:
+        await session.execute(delete(PublicRateEvent))
+        await session.commit()
+    own = make_app(session_factory, public_per_ip_per_hour=1, public_trusted_proxy_hops=2)
+    async with client(own) as c:
+        assert (await c.get(url(), headers={**GOOD, "X-Forwarded-For": "5.5.5.5, 9.9.9.9"})).status_code == 200
+        assert (await c.get(url(), headers={**GOOD, "X-Forwarded-For": "6.6.6.6, 9.9.9.9"})).status_code == 200
+        assert (await c.get(url(), headers={**GOOD, "X-Forwarded-For": "5.5.5.5, 9.9.9.9"})).status_code == 429
+async def test_the_proxy_shape_is_logged_once_with_names_only(session_factory, caplog):
+    from agentbu.tools.public import reset_proxy_shape_event
+    reset_proxy_shape_event()
+    headers = {**GOOD, "X-Forwarded-For": "5.5.5.5, 9.9.9.9", "Fastly-Client-IP": "7.7.7.7", "X-Fah-Client-Ip": "8.8.8.8"}
+    with caplog.at_level(logging.INFO, logger="agentbu.public"):
+        async with client(make_app(session_factory)) as c:
+            await c.get(url(), headers=headers)
+            await c.get(url(), headers=headers)
+    events = [r.getMessage() for r in caplog.records if r.name == "agentbu.public"]
+    assert events == ["public.proxy_shape forwarded_hops=2 headers_present=fastly-client-ip,x-fah-client-ip,x-forwarded-for"]
+    for value in ("5.5.5.5", "9.9.9.9", "7.7.7.7", "8.8.8.8"):
+        assert value not in events[0]
+async def test_the_proxy_shape_with_no_proxy_headers(session_factory, caplog):
+    from agentbu.tools.public import reset_proxy_shape_event
+    reset_proxy_shape_event()
+    with caplog.at_level(logging.INFO, logger="agentbu.public"):
+        async with client(make_app(session_factory)) as c:
+            await c.get(url(), headers=GOOD)
+    assert [r.getMessage() for r in caplog.records if r.name == "agentbu.public"] == ["public.proxy_shape forwarded_hops=0 headers_present=none"]
 def test_app_check_off_is_refused_unless_the_database_is_local():
     local = SimpleNamespace(PUBLIC_APP_CHECK="off", DATABASE_URL="postgresql+asyncpg://u:p@localhost/db")
     remote = SimpleNamespace(PUBLIC_APP_CHECK="off", DATABASE_URL="postgresql+asyncpg://u:p@db.example.com/db")

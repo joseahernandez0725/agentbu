@@ -24,6 +24,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import hmac
+import logging
 import math
 from collections.abc import AsyncIterator
 from typing import Annotated, Literal, Protocol, runtime_checkable
@@ -63,14 +64,59 @@ def keyed_hash(key: str, value: str) -> str:
     return hmac.new(key.encode("utf-8"), value.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
-def client_ip(request: Request) -> str:
-    """The caller's address: the **last** hop of ``X-Forwarded-For`` (the one the platform's front end added; the first hops can
-    be forged by the client), else the socket's address, else a fixed word."""
+def forwarded_hops(request: Request) -> list[str]:
+    """The hops of ``X-Forwarded-For``, in order (the first is the oldest), empty entries dropped."""
     forwarded = request.headers.get("x-forwarded-for", "")
-    hops = [h.strip() for h in forwarded.split(",") if h.strip()]
+    return [h.strip() for h in forwarded.split(",") if h.strip()]
+
+
+def _trusted_hops(request: Request) -> int:
+    limits = getattr(getattr(getattr(request, "app", None), "state", None), "limits", None)
+    return max(1, int(getattr(limits, "public_trusted_proxy_hops", 1)))
+
+
+def client_ip(request: Request, trusted_hops: int | None = None) -> str:
+    """The caller's address, from ``X-Forwarded-For`` and the number of hops the platform adds in front of the service.
+
+    ``trusted_hops`` (default: the setting ``PUBLIC_TRUSTED_PROXY_HOPS``, 1) counts from the **end** of the header, because the
+    platform's front ends append to it and a client can forge only what comes before them:
+
+    * 1 (the default) is the last hop: what a single front end, such as Cloud Run alone, added.
+    * 2 or more is the hop that many places from the end: behind Firebase Hosting, whose own server is the last hop.
+    * With fewer hops than that, the first hop. With no header, the socket's address, else a fixed word.
+
+    Trade-off: with a value above 1, a request sent straight to the service's own address (``run.app``) can put any address in
+    the hops before the last, so it can choose the key of its own limit. App Check is still required on public routes, and a
+    token is what a stranger cannot make, but the per-address limit is no stronger than that gate on that path.
+    """
+    hops = forwarded_hops(request)
+    n = max(1, trusted_hops if trusted_hops is not None else _trusted_hops(request))
     if hops:
-        return hops[-1]
+        return hops[-n] if len(hops) >= n else hops[0]
     return request.client.host if request.client else "unknown"
+
+
+# Names only, never values: which headers a front end adds is what the owner needs to pick PUBLIC_TRUSTED_PROXY_HOPS.
+PROXY_HEADERS = ("fastly-client-ip", "x-fah-client-ip", "x-appengine-user-ip", "x-forwarded-for")
+_log = logging.getLogger("agentbu.public")
+_hops_event_logged = False
+
+
+def log_proxy_shape_once(request: Request) -> None:
+    """Log one event per process, the first time a public route is called: how many ``X-Forwarded-For`` hops arrived and
+    which of the headers in :data:`PROXY_HEADERS` were present. No address or other value is ever logged."""
+    global _hops_event_logged
+    if _hops_event_logged:
+        return
+    _hops_event_logged = True
+    present = [name for name in PROXY_HEADERS if name in request.headers]
+    _log.info("public.proxy_shape forwarded_hops=%d headers_present=%s", len(forwarded_hops(request)), ",".join(present) or "none")
+
+
+def reset_proxy_shape_event() -> None:
+    """For tests: let the next public call log the event again."""
+    global _hops_event_logged
+    _hops_event_logged = False
 
 
 class PublicLimiter:
@@ -201,6 +247,7 @@ async def public_gate(
     A dependency with ``yield`` so the budget group is set for the request and reset when it ends.
     """
     limits = request.app.state.limits
+    log_proxy_shape_once(request)
     try:
         business = UUID(business_id)
     except ValueError:
@@ -242,6 +289,9 @@ __all__ = [
     "check_public_settings",
     "client_ip",
     "code_matches",
+    "forwarded_hops",
+    "log_proxy_shape_once",
+    "reset_proxy_shape_event",
     "judges_mode",
     "keyed_hash",
     "public_gate",

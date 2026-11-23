@@ -26,4 +26,5 @@ apps/contentbu/web
 apps/contentbu/private-capture
 apps/contentbu/scripts
 apps/contentbu/backend/scripts
-apps/supportbu
+apps/supportbu/web
+apps/supportbu/scripts

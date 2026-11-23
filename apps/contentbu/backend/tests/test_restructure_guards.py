@@ -120,7 +120,8 @@ def test_the_dev_server_ports_are_unchanged():
 
 def test_the_contentbu_plugin_is_found_through_the_entry_point_group():
     assert ENTRY_POINT_GROUP == "agentbu.apps"
-    assert [p.name for p in discover_plugins()] == ["contentbu"]
+    # Other apps may be installed in the same environment (the production image installs every app).
+    assert "contentbu" in [p.name for p in discover_plugins()]
 
 
 def test_the_middleware_order_is_the_one_before_the_move():

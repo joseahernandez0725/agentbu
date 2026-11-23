@@ -159,7 +159,7 @@ warm for more than about three weeks. Rates: [Cloud Run pricing](https://cloud.g
 |---|---|---|
 | `contentbu` | `https://contentbu.web.app` | the PWA, `/private-capture/`, and `/api/**` and `/mcp/**` forwarded to Cloud Run `contentbu-api` |
 | `agentbu` | `https://agentbu.web.app` | a one-page landing in English and Spanish |
-| `supportbu` | `https://supportbu.web.app` | a "coming soon" page |
+| `supportbu` | `https://supportbu.web.app` | the SupportBu page (customers at `/`, the owner at `/owner/`), and `/api/**` forwarded to the same Cloud Run service |
 
 A site id must be a valid host label, at most 30 characters, and unique across all of Firebase, so `agentbu` or `supportbu` may already be taken
 ([Firebase Hosting: multiple sites](https://firebase.google.com/docs/hosting/multisites)). Creating sites is part of task 7. The project keeps its
@@ -169,13 +169,18 @@ default site `contentbu-73210.web.app`, which cannot be deleted.
 `X-Forwarded-Host`. The MCP SDK checks `Host`, so `MCP_ALLOWED_HOSTS` must hold the service's `run.app` host name (task 9 reads it from the deployed
 service), not `contentbu.web.app`. The secret path still authenticates every call. Task 9 proves it with a real `/mcp/<secret>` call through Hosting.
 
-**Build.** `deploy/build_static.sh` builds both web apps and assembles `deploy/public/{contentbu,agentbu,supportbu}`. It needs the owner's
+**Build.** `deploy/build_static.sh` builds the three web pages (PWA, private-capture, SupportBu) and assembles `deploy/public/{contentbu,agentbu,supportbu}`. It needs the owner's
 `apps/contentbu/private-capture/firebase-config.local.json` (git-ignored) with the production Firebase web config and
 `"appCheck": {"provider": "recaptcha-enterprise", "siteKey": "<score-based reCAPTCHA Enterprise key>"}`. Google marks reCAPTCHA Classic (v3) as
 deprecated, so the web app is registered with Fraud Defense (reCAPTCHA Enterprise). The production builds read
 `apps/contentbu/private-capture/firebase-config.production.json` (git-ignored, public values only) where the source says `firebase-config.local.json`, which stays
 on the debug provider for localhost. The script stops if the production file is missing, and `check_static.py` fails when a bundle holds the debug provider
 or lacks the `recaptcha-enterprise` configuration. The PWA is built with `VITE_BUSINESS_ID` empty, so no id from a local `.env` is baked in.
+The SupportBu page is built from `apps/supportbu/web` and needs its own git-ignored file, `apps/supportbu/web/firebase-config.production.json` (copy
+`firebase-config.production.example.json`, fill in the public values: `firebase.apiKey`, `appId`, `projectId` and `appCheck.siteKey`, with provider
+`recaptcha-enterprise`). The build bundles only those four values, and stops without the file or with another provider. `deploy/sites/supportbu` stays
+in the repository (a web test reads it) but is not copied any more. `check_static.py` also requires `owner/index.html`, the provider and a site key in the
+customer bundle, and no Firebase SDK reachable from the owner page.
 
 ## Seeding the real businesses (task 9, the owner runs it)
 

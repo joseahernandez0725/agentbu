@@ -25,7 +25,9 @@ from agentbu.tools.guard import guard_answer
 from agentbu.tools.normalize import normalize
 from agentbu.tools.prices import FIXED_SENTENCES
 
-word = st.text(alphabet=string.ascii_letters, min_size=5, max_size=12)
+# Every generated word starts with a prefix that no normal text contains. Without it a generated secret such as "audie" is
+# found inside "audience" (a label or a field name in the context), and the test fails for a reason that is not a leak.
+word = st.text(alphabet=string.ascii_letters, min_size=5, max_size=12).map(lambda w: "zqx" + w)
 phrase = st.lists(word, min_size=1, max_size=3).map(" ".join)
 phrases = st.lists(phrase, max_size=3)
 LABELS = normalize("Business Phone Website Email Services Hours Areas served Negocio Telefono Sitio web Correo Servicios Horario Zonas de servicio")

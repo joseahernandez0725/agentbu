@@ -39,6 +39,8 @@ class AppLimits:
     public_per_business_per_hour: int = 300
     public_ip_hash_key: str = field(default="", repr=False)  # a secret: never in a repr or a log
     public_app_check: str = "required"
+    # Hops of X-Forwarded-For that front ends add: the client is the hop this many places from the end (agentbu.tools.public.client_ip).
+    public_trusted_proxy_hops: int = 1
     # Judges' codes: SHA-256 hashes only (agentbu.tools.public.resolve_mode).
     judges_code_hashes: tuple[str, ...] = field(default=(), repr=False)
     judges_guesses_per_hour: int = 10
@@ -69,6 +71,7 @@ class AppLimits:
             "public_per_business_per_hour": settings.PUBLIC_PER_BUSINESS_PER_HOUR,
             "public_ip_hash_key": settings.PUBLIC_IP_HASH_KEY.get_secret_value(),
             "public_app_check": settings.PUBLIC_APP_CHECK,
+            "public_trusted_proxy_hops": settings.PUBLIC_TRUSTED_PROXY_HOPS,
             "judges_code_hashes": tuple(h.lower() for h in split_csv(settings.JUDGES_CODE_HASHES.get_secret_value())),
             "judges_guesses_per_hour": settings.JUDGES_GUESSES_PER_HOUR,
         }

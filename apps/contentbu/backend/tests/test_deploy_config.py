@@ -12,6 +12,8 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from repo_paths import DEPLOY, REPO, load_deploy_module
 
+# The other app of the repository, read from apps/ and never written here: an app's backend names no other app.
+OTHER_APP = sorted({p.name for p in (REPO / "apps").iterdir() if p.is_dir() and not p.name.startswith(".")} - {"contentbu"})[0]
 check_config = load_deploy_module("check_config")
 scan_secrets = load_deploy_module("scan_secrets")
 
@@ -288,6 +290,8 @@ MUST_STAY_OUT = [
     "agentbu/industries/professional-services/businesses/contabu/profile.json",
     "apps/contentbu/backend/.local/industries/construction/businesses/x/profile.json",
     "agentbu/backend/agentbu/__pycache__/x.cpython-314.pyc",
+    f"apps/{OTHER_APP}/web/package.json", f"apps/{OTHER_APP}/web/src/main.tsx", f"apps/{OTHER_APP}/scripts/support_check.py",
+    f"apps/{OTHER_APP}/backend/tests/test_owner.py", f"apps/{OTHER_APP}/backend/.venv/bin/python",
 ]
 MUST_GO_IN = [
     "agentbu/backend/pyproject.toml", "agentbu/backend/agentbu/api/app.py", "agentbu/backend/alembic.ini",
@@ -295,6 +299,8 @@ MUST_GO_IN = [
     "agentbu/industries/construction/industry.py", "agentbu/industries/professional-services/industry.py",
     "apps/contentbu/industries/construction/pack.py", "apps/contentbu/industries/construction/prompts/post.j2",
     ".env.example",
+    f"apps/{OTHER_APP}/backend/pyproject.toml", f"apps/{OTHER_APP}/backend/{OTHER_APP}/plugin.py",
+    f"apps/{OTHER_APP}/backend/{OTHER_APP}/api/public.py",
 ]
 
 
@@ -323,7 +329,7 @@ def _dockerfile_lines():
 
 
 def test_d4_the_dockerfile_copies_only_named_safe_paths_that_exist():
-    forbidden = (".env", ".kiro", ".local", "apps/contentbu/web", "private-capture", "tests", ".git", "docs", "businesses")
+    forbidden = (".env", ".kiro", ".local", "apps/contentbu/web", f"apps/{OTHER_APP}/web", f"apps/{OTHER_APP}/scripts", "private-capture", "tests", ".git", "docs", "businesses")
     copies = [line for line in _dockerfile_lines() if line.startswith("COPY ") and "--from=" not in line]
     assert copies
     for line in copies:
@@ -334,20 +340,24 @@ def test_d4_the_dockerfile_copies_only_named_safe_paths_that_exist():
             assert source not in {".", "./", "*"}
 
 
-def test_d4_the_dockerfile_installs_both_packages_without_dev_extra_and_runs_as_non_root():
+def test_d4_the_dockerfile_installs_all_three_packages_without_dev_extra_and_runs_as_non_root():
     lines = _dockerfile_lines()
     installs = [line for line in lines if "pip install" in line]
-    assert any("./agentbu/backend" in line for line in installs) and any("./apps/contentbu/backend" in line for line in installs)
+    paths = ("./agentbu/backend", "./apps/contentbu/backend", f"./apps/{OTHER_APP}/backend")
+    for path in paths:
+        assert any(path in line for line in installs), path
     assert not any("[dev]" in line or "-e " in line for line in installs)
-    base = next(i for i, line in enumerate(installs) if "./agentbu/backend" in line)
-    app = next(i for i, line in enumerate(installs) if "./apps/contentbu/backend" in line)
-    assert base <= app  # the base first (one RUN may hold both; the base is then listed first)
+    # The base first (one RUN may hold all three; the base is then listed first, then the apps).
+    install = next(line for line in installs if "./agentbu/backend" in line)
+    assert install.index(paths[0]) < install.index(paths[1]) and install.index(paths[0]) < install.index(paths[2])
+    # The other app's package and its project file are copied before the install, like ContentBu's.
+    copies = [line for line in lines if line.startswith("COPY ")]
+    assert any(f"apps/{OTHER_APP}/backend/pyproject.toml" in line for line in copies)
+    assert any(f"apps/{OTHER_APP}/backend/{OTHER_APP} " in line + " " for line in copies)
     users = [line for line in lines if line.startswith("USER ")]
     assert users and users[-1].split()[1] not in {"root", "0"}
     assert lines[-1].startswith("CMD") and "agentbu.api.app:create_default_app" in lines[-1]
     assert "--factory" in lines[-1] and "--no-access-log" in lines[-1] and "PORT" in lines[-1]
-
-
 def test_d4_the_image_names_both_industry_folders_and_the_migrations_folder():
     text = (DEPLOY / "backend.Dockerfile").read_text("utf-8")
     assert "AGENTBU_INDUSTRIES_DIR=/srv/agentbu/industries" in text
@@ -429,6 +439,9 @@ def test_a_private_folder_with_a_copied_industry_file_and_a_filled_profile_seeds
 import fnmatch  # noqa: E402
 
 check_static = load_deploy_module("check_static")
+# The checks that belong to the other app, found by name (an app's backend names no other app, not even in an identifier).
+OTHER_REQUIRED = getattr(check_static, f"{OTHER_APP.upper()}_REQUIRED")
+OTHER_CHECK = getattr(check_static, f"check_{OTHER_APP}")
 FIREBASE = json.loads((REPO / "firebase.json").read_text("utf-8"))
 SITES_BY_ID = {entry["site"]: entry for entry in FIREBASE["hosting"]}
 APP_NAMES = {p.name for p in (REPO / "apps").iterdir() if p.is_dir() and not p.name.startswith(".")}
@@ -459,12 +472,45 @@ def test_d5_the_contentbu_site_forwards_api_and_mcp_to_the_service_and_falls_bac
     assert sources.index("/api/**") < sources.index("**") and sources.index("/mcp/**") < sources.index("**")
 
 
-def test_d5_only_the_contentbu_site_reaches_the_backend():
+def test_d5_only_the_contentbu_and_other_app_sites_reach_the_backend_and_through_the_same_service():
     assert len(OTHER_SITES) == 2
-    for site in OTHER_SITES:
-        assert "rewrites" not in SITES_BY_ID[site]
-
-
+    assert "rewrites" not in SITES_BY_ID["agentbu"]
+    contentbu_api = next(r for r in SITES_BY_ID["contentbu"]["rewrites"] if r["source"] == "/api/**")
+    rewrites = SITES_BY_ID[OTHER_APP]["rewrites"]
+    # The page calls the API on its own origin (the base's CORS does not allow the App Check and judges' headers), through the one
+    # backend process: the same service and region as ContentBu's /api/** rewrite (copied, not guessed).
+    assert [r["source"] for r in rewrites] == ["/api/**", "/owner/**", "**"]
+    assert rewrites[0] == contentbu_api
+    assert {r["source"]: r["run"] for r in rewrites if "run" in r} == {"/api/**": contentbu_api["run"]}
+    assert rewrites[1]["destination"] == "/owner/index.html" and rewrites[2]["destination"] == "/index.html"
+def test_d5_every_site_puts_the_no_cache_rule_first_and_hashed_assets_immutable():
+    for site, entry in SITES_BY_ID.items():
+        first = entry["headers"][0]
+        assert first["source"] == "**" and first["headers"] == [{"key": "Cache-Control", "value": "no-cache"}], site
+    other = {h["source"]: h["headers"][0]["value"] for h in SITES_BY_ID[OTHER_APP]["headers"]}
+    assert other["/index.html"] == "no-cache" and other["/owner/index.html"] == "no-cache"
+    assert other["/assets/**"] == "public, max-age=31536000, immutable"
+def test_d5_the_private_capture_page_has_its_security_headers_and_no_cache_rule_changed():
+    rules = [r for r in SITES_BY_ID["contentbu"]["headers"] if r["source"] == "/private-capture/**"]
+    assert len(rules) == 1
+    headers = {h["key"]: h["value"] for h in rules[0]["headers"]}
+    assert set(headers) == {"Content-Security-Policy", "Referrer-Policy", "X-Content-Type-Options"}  # no Cache-Control in this block
+    assert headers["Referrer-Policy"] == "no-referrer" and headers["X-Content-Type-Options"] == "nosniff"
+    csp = headers["Content-Security-Policy"]
+    for directive in ("default-src 'self'", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'", "worker-src 'none'"):
+        assert directive in csp
+    # The same block the handover note proposed (the only copy of the policy outside the module's own firebase.json).
+    assert csp in (REPO / "docs/hybrid-capture-handover.md").read_text("utf-8")
+    assert check_static.check_firebase_headers(FIREBASE) == []
+def test_d5_the_header_check_finds_a_missing_security_header_and_a_missing_other_app_rule():
+    broken = json.loads(json.dumps(FIREBASE))
+    contentbu = next(e for e in broken["hosting"] if e["site"] == "contentbu")
+    contentbu["headers"] = [r for r in contentbu["headers"] if r["source"] != "/private-capture/**"]
+    other = next(e for e in broken["hosting"] if e["site"] == OTHER_APP)
+    other["headers"] = [r for r in other["headers"] if r["source"] != "/assets/**"]
+    problems = check_static.check_firebase_headers(broken)
+    assert any("content-security-policy" in p for p in problems)
+    assert any(f"[{OTHER_APP}]" in p and "/assets/" in p for p in problems)
 def test_d5_every_site_refuses_to_serve_config_files_source_maps_and_dotfiles():
     for entry in FIREBASE["hosting"]:
         ignore = entry["ignore"]
@@ -484,6 +530,23 @@ def test_d5_the_cache_rules_name_files_the_builds_really_produce():
     assert not any("webmanifest" in source for source in headers)
 
 
+def test_d5_the_other_app_site_is_built_from_the_web_app_not_copied_from_the_placeholder():
+    script = (DEPLOY / "build_static.sh").read_text("utf-8")
+    assert f'cd "$ROOT/apps/{OTHER_APP}/web" && npm run build' in script
+    assert f'cp -R "$ROOT/apps/{OTHER_APP}/web/dist/." "$OUT/{OTHER_APP}/"' in script
+    assert f"deploy/sites/{OTHER_APP}" not in script.replace("# ", "#").split("set -euo")[1]  # no longer copied (the folder stays for a web test)
+    assert f"apps/{OTHER_APP}/web/firebase-config.production.json" in script  # refuses to run without it, like private-capture's file
+    ignored = (REPO / f"apps/{OTHER_APP}/web/.gitignore").read_text("utf-8").splitlines()
+    assert "firebase-config.production.json" in ignored
+    example = json.loads((REPO / f"apps/{OTHER_APP}/web/firebase-config.production.example.json").read_text("utf-8"))
+    assert example["appCheck"]["provider"] == "recaptcha-enterprise"
+    assert all(str(v).startswith("PLACEHOLDER") for v in [*example["firebase"].values(), example["appCheck"]["siteKey"]])
+def test_d6_the_other_app_build_reads_the_production_file_and_refuses_to_run_without_it():
+    plugin = (REPO / f"apps/{OTHER_APP}/web/build-config/publicConfig.ts").read_text("utf-8")
+    assert 'apply: "build"' in plugin and "existsSync" in plugin and "throw new Error" in plugin  # dev and tests are untouched
+    assert 'PRODUCTION_PROVIDER = "recaptcha-enterprise"' in plugin and "pickPublicConfig(JSON.parse" in plugin
+    config = (REPO / f"apps/{OTHER_APP}/web/vite.config.ts").read_text("utf-8")
+    assert 'productionAppCheckConfig(fileURLToPath(new URL("./firebase-config.production.json"' in config
 def test_d5_the_build_script_makes_the_three_folders_and_runs_the_check():
     script = (DEPLOY / "build_static.sh").read_text("utf-8")
     for site in SITES_BY_ID:
@@ -562,12 +625,64 @@ def test_d6_the_contentbu_site_must_carry_the_production_provider_in_both_bundle
     assert any("the PWA has no recaptcha-enterprise" in p for p in none)
 
 
+SUPPORT_CLEAN = {
+    "index.html": '<script type="module" src="/assets/customer-a1.js"></script><link rel="modulepreload" href="/assets/shared-b2.js">',
+    "owner/index.html": '<script type="module" src="/assets/owner-c3.js"></script><link rel="modulepreload" href="/assets/shared-b2.js">',
+    "assets/customer-a1.js": 'import{a}from"./shared-b2.js";const e={VITE_RECAPTCHA_SITE_KEY:`site-key`};x="recaptcha-enterprise";import(`./firebase-d4.js`)',
+    "assets/owner-c3.js": 'import{a}from"./shared-b2.js";console.log(a)',
+    "assets/shared-b2.js": "export const a=1",
+    "assets/firebase-d4.js": 'const u="https://firebaseappcheck.googleapis.com";class ReCaptchaEnterpriseProvider{}',
+}
+def _support(tmp_path, files):
+    root = tmp_path / OTHER_APP
+    for rel, content in files.items():
+        target = root / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, "utf-8")
+    return root
+def _support_problems(tmp_path, files):
+    site = _support(tmp_path, files)
+    return check_static.check_site(site, required=OTHER_REQUIRED) + OTHER_CHECK(site)
+def test_d6_a_clean_other_app_site_passes(tmp_path):
+    assert _support_problems(tmp_path, SUPPORT_CLEAN) == []
+def test_d6_the_other_app_site_needs_the_owner_page_the_provider_and_the_site_key(tmp_path):
+    no_owner = {k: v for k, v in SUPPORT_CLEAN.items() if k != "owner/index.html"}
+    assert f"{OTHER_APP}: missing owner/index.html" in _support_problems(tmp_path / "a", no_owner)
+    no_provider = {**SUPPORT_CLEAN, "assets/customer-a1.js": "const e={VITE_RECAPTCHA_SITE_KEY:`k`}"}
+    assert any("no recaptcha-enterprise" in p for p in _support_problems(tmp_path / "b", no_provider))
+    no_key = {**SUPPORT_CLEAN, "assets/customer-a1.js": 'x="recaptcha-enterprise";const e={VITE_RECAPTCHA_SITE_KEY:``}'}
+    assert any("no reCAPTCHA site key" in p for p in _support_problems(tmp_path / "c", no_key))
+def test_d6_the_other_app_owner_bundle_must_not_reach_the_firebase_sdk(tmp_path):
+    by_import = {**SUPPORT_CLEAN, "assets/owner-c3.js": 'import{a}from"./shared-b2.js";import("./firebase-d4.js")'}
+    assert any("firebase-d4.js" in p and "must not load the Firebase SDK" in p for p in _support_problems(tmp_path / "a", by_import))
+    by_code = {**SUPPORT_CLEAN, "assets/shared-b2.js": 'export const a="https://firebaseappcheck.googleapis.com"'}
+    assert any("shared-b2.js" in p and "Firebase SDK code" in p for p in _support_problems(tmp_path / "b", by_code))
+def test_d6_the_other_app_site_gets_the_generic_checks_too(tmp_path):
+    assert any("source map" in p for p in _support_problems(tmp_path / "a", {**SUPPORT_CLEAN, "assets/x.js.map": "{}"}))
+    assert any("configuration file" in p for p in _support_problems(tmp_path / "b", {**SUPPORT_CLEAN, "firebase-config.production.json": "{}"}))
+    assert any("debug provider" in p for p in _support_problems(tmp_path / "c", {**SUPPORT_CLEAN, "assets/y.js": 'x={provider:"debug"}'}))
+def test_d6_check_public_runs_the_other_app_checks_on_the_other_app_folder(tmp_path):
+    for name in ("contentbu", "agentbu", OTHER_APP):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "index.html").write_text("<html></html>", "utf-8")
+    problems = check_static.check_public(tmp_path)
+    assert f"{OTHER_APP}: missing owner/index.html" in problems
+    assert any(p.startswith(f"{OTHER_APP}: the customer bundle has no") for p in problems)
 def test_d6_the_production_build_reads_the_production_file_and_refuses_to_run_without_it():
     script = (DEPLOY / "build_static.sh").read_text("utf-8")
     assert "firebase-config.production.json" in script and "exit 1" in script
-    for config in ("apps/contentbu/web/vite.config.ts", "apps/contentbu/private-capture/vite.page.config.ts"):
-        text = (REPO / config).read_text("utf-8")
-        assert 'apply: "build"' in text and "firebase-config.production.json" in text, config  # dev and tests keep the local file
+    # The PWA swaps the file name in its own build-only plugin.
+    pwa = (REPO / "apps/contentbu/web/vite.config.ts").read_text("utf-8")
+    assert 'apply: "build"' in pwa and "firebase-config.production.json" in pwa  # dev and tests keep the local file
+    # The private-capture page does it through build/publicConfig.ts: a build-only plugin that loads the production file
+    # (readFileSync, so a missing file stops the build), bundles only the public fields and refuses any other provider.
+    page = (REPO / "apps/contentbu/private-capture/vite.page.config.ts").read_text("utf-8")
+    assert 'publicFirebaseConfig("firebase-config.production.json")' in page
+    assert "firebase-config.local.json" not in page.replace("`firebase-config.local.json`", "")  # the page config never names the local file in code
+    plugin = (REPO / "apps/contentbu/private-capture/build/publicConfig.ts").read_text("utf-8")
+    assert 'apply: "build"' in plugin and "readFileSync" in plugin  # dev and tests keep the local file; a missing file throws
+    assert 'PRODUCTION_PROVIDER = "recaptcha-enterprise"' in plugin and "throw new Error" in plugin
+    assert "pickPublicConfig(raw)" in plugin  # only the public fields are bundled
 
 
 def test_the_production_firebase_file_is_git_ignored():
@@ -582,6 +697,7 @@ import threading  # noqa: E402
 from http.server import BaseHTTPRequestHandler, HTTPServer  # noqa: E402
 
 smoke_check = load_deploy_module("smoke_check")
+OTHER_HEALTH = getattr(smoke_check, f"run_{OTHER_APP}_checks")
 RELEASE = (DEPLOY / "release.sh").read_text("utf-8")
 
 
@@ -688,6 +804,72 @@ def test_smoke_check_names_each_failure():
     assert any("/private-capture/" in p for p in problems)
 
 
+class _Hosting(BaseHTTPRequestHandler):
+    """A stand-in for the two sites: pages with a hashed asset, headers, and the health answer."""
+    health = json.dumps({"app": OTHER_APP, "ok": True})
+    health_status = 200
+    csp = True
+    def log_message(self, *args):
+        pass
+    def _send(self, status, body="", headers=None, head=False):
+        raw = body.encode()
+        self.send_response(status)
+        for key, value in (headers or {}).items():
+            self.send_header(key, value)
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        if not head:
+            self.wfile.write(raw)
+    def _answer(self, head):
+        path = self.path
+        no_cache = {"Cache-Control": "no-cache"}
+        if path == "/":
+            self._send(200, '<script src="/assets/customer-a1.js"></script>', no_cache, head)
+        elif path == "/owner/":
+            self._send(200, '<script src="/assets/owner-c3.js"></script>', no_cache, head)
+        elif path in ("/index.html", "/owner/index.html"):
+            self._send(200, "<html></html>", no_cache, head)
+        elif path.startswith("/assets/"):
+            self._send(200, "x", {"Cache-Control": "public, max-age=31536000, immutable"}, head)
+        elif path == "/private-capture/":
+            headers = {**no_cache, "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff"}
+            if self.csp:
+                headers["Content-Security-Policy"] = "default-src 'self'"
+            self._send(200, "<html></html>", headers, head)
+        elif path == f"/api/{OTHER_APP}/health":
+            self._send(self.health_status, self.health, {"Content-Type": "application/json"}, head)
+        else:
+            self._send(404, "no", {}, head)
+    def do_GET(self):
+        self._answer(False)
+    def do_HEAD(self):
+        self._answer(True)
+def _hosting(**attrs):
+    server = HTTPServer(("127.0.0.1", 0), type("H", (_Hosting,), attrs))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, f"http://127.0.0.1:{server.server_port}"
+def test_smoke_check_other_app_headers_assets_and_health_pass_on_a_good_site():
+    server, url = _hosting()
+    try:
+        assert smoke_check.run_header_checks(OTHER_APP, url) == []
+        assert OTHER_HEALTH(url) == []
+    finally:
+        server.shutdown()
+    assert [path for path, _ in smoke_check.HEADER_CHECKS[OTHER_APP]] == ["/", "/index.html", "/owner/", "/owner/index.html"]
+def test_smoke_check_names_a_wrong_health_answer_and_a_missing_csp():
+    server, url = _hosting(health=json.dumps({"app": "contentbu", "ok": True}), csp=False)
+    try:
+        health = OTHER_HEALTH(url)
+        headers = smoke_check.run_header_checks("contentbu", url)
+    finally:
+        server.shutdown()
+    assert health and f"/api/{OTHER_APP}/health" in health[0]
+    assert any("content-security-policy header is missing" in p for p in headers)
+    down, url = _hosting(health_status=503, health="{}")
+    try:
+        assert OTHER_HEALTH(url)
+    finally:
+        down.shutdown()
 def test_smoke_check_finds_a_dead_site():
     server, _, url = _serve()
     server.shutdown()

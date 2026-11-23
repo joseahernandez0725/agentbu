@@ -9,7 +9,12 @@
 5. ``GET /private-capture/`` returns the page.
 6. Cache-Control (``HEAD``) of the addresses people use: every HTML address is ``no-cache``, ``/sw.js`` and ``/manifest.json`` too, hashed
    assets stay ``public, max-age=31536000, immutable``, ``/logo.svg`` of agentbu is ``max-age=300``. The agentbu and supportbu sites are
-   checked when ``--agentbu <url>`` and ``--supportbu <url>`` are given (``release.sh`` passes both).
+   checked when ``--agentbu <url>`` and ``--supportbu <url>`` are given (``release.sh`` passes both). On supportbu that covers ``/``,
+   ``/owner/`` and one hashed asset found in each page (immutable).
+7. ``/private-capture/`` answers the security headers of its firebase.json block (a Content-Security-Policy, ``Referrer-Policy: no-referrer``,
+   ``X-Content-Type-Options: nosniff``).
+8. ``GET /api/supportbu/health`` through the supportbu site answers ``{"app": "supportbu", "ok": true}``: the site's ``/api/**`` rewrite
+   reaches the same service, which has the SupportBu app installed.
 """
 from __future__ import annotations
 
@@ -86,21 +91,37 @@ HEADER_CHECKS: dict[str, list[tuple[str, str]]] = {
         ("/private-capture/", NO_CACHE), ("/private-capture/index.html", NO_CACHE), ("/sw.js", NO_CACHE), ("/manifest.json", NO_CACHE),
     ],
     "agentbu": [("/", NO_CACHE), ("/index.html", NO_CACHE), ("/es/", NO_CACHE), ("/es/index.html", NO_CACHE), ("/logo.svg", SHORT)],
-    "supportbu": [("/", NO_CACHE), ("/index.html", NO_CACHE)],
+    "supportbu": [("/", NO_CACHE), ("/index.html", NO_CACHE), ("/owner/", NO_CACHE), ("/owner/index.html", NO_CACHE)],
 }
+# Headers that must be present (by name, lower case) and, when a value is given, equal. Cache-Control is not here: it has its own list.
+SECURITY_CHECKS: dict[str, list[tuple[str, dict[str, str | None]]]] = {
+    "contentbu": [("/private-capture/", {"content-security-policy": None, "referrer-policy": "no-referrer", "x-content-type-options": "nosniff"})],
+}
+# The pages of a site that carry a hashed asset, and the folder of that asset: one asset of each page is checked (immutable).
+ASSET_PAGES: dict[str, list[tuple[str, str]]] = {
+    "contentbu": [("/", "/assets/"), ("/private-capture/", "/private-capture/assets/")],
+    "supportbu": [("/", "/assets/"), ("/owner/", "/assets/")],
+}
+SUPPORTBU_HEALTH = {"app": "supportbu", "ok": True}
 
 
 ASSET_LINK = re.compile(r"""["'](/(?:private-capture/)?assets/[^"'?#\s]+)""")
 
 
-def head(base: str, path: str) -> tuple[int, str]:
-    """Status and Cache-Control of ``HEAD <path>`` (an empty string when the header is missing)."""
+def head_headers(base: str, path: str) -> tuple[int, dict[str, str]]:
+    """Status and headers (names in lower case) of ``HEAD <path>``."""
     request = urllib.request.Request(base.rstrip("/") + path, method="HEAD")
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT_S) as response:
-            return response.status, response.headers.get("Cache-Control", "")
+            return response.status, {k.lower(): v for k, v in response.headers.items()}
     except urllib.error.HTTPError as error:
-        return error.code, error.headers.get("Cache-Control", "")
+        return error.code, {k.lower(): v for k, v in error.headers.items()}
+
+
+def head(base: str, path: str) -> tuple[int, str]:
+    """Status and Cache-Control of ``HEAD <path>`` (an empty string when the header is missing)."""
+    status, headers = head_headers(base, path)
+    return status, headers.get("cache-control", "")
 
 
 def check_header_value(path: str, status: int, seen: str, expected: str) -> str | None:
@@ -113,24 +134,45 @@ def check_header_value(path: str, status: int, seen: str, expected: str) -> str 
 
 
 def run_header_checks(site: str, base: str) -> list[str]:
-    """Cache-Control of the addresses of one site (``contentbu``, ``agentbu`` or ``supportbu``), and, for contentbu, of one hashed asset
-    of the PWA and one of the private-capture page (found in the pages themselves), which must stay immutable."""
+    """Cache-Control of the addresses of one site (``contentbu``, ``agentbu`` or ``supportbu``) and one hashed asset of each page that
+    has them (found in the pages themselves), which must stay immutable; then the security headers of ``SECURITY_CHECKS``."""
     problems: list[str] = []
     checks = list(HEADER_CHECKS[site])
-    if site == "contentbu":
-        for page, prefix in (("/", "/assets/"), ("/private-capture/", "/private-capture/assets/")):
-            status, text = fetch(base, page)
-            links = [m for m in ASSET_LINK.findall(text) if m.startswith(prefix)]
-            if status == 200 and links:
-                checks.append((links[0], IMMUTABLE))
-            else:
-                problems.append(f"GET {page} -> {status}: no hashed asset under {prefix} to check")
+    for page, prefix in ASSET_PAGES.get(site, []):
+        status, text = fetch(base, page)
+        links = [m for m in ASSET_LINK.findall(text) if m.startswith(prefix)]
+        if status == 200 and links:
+            checks.append((links[0], IMMUTABLE))
+        else:
+            problems.append(f"GET {page} -> {status}: no hashed asset under {prefix} to check")
     for path, expected in checks:
         status, seen = head(base, path)
         problem = check_header_value(path, status, seen, expected)
         if problem:
             problems.append(f"[{site}] {problem}")
+    for path, wanted in SECURITY_CHECKS.get(site, []):
+        status, headers = head_headers(base, path)
+        if status != 200:
+            problems.append(f"[{site}] HEAD {path} -> {status}, expected 200")
+            continue
+        for name, value in wanted.items():
+            if not headers.get(name):
+                problems.append(f"[{site}] HEAD {path}: the {name} header is missing")
+            elif value is not None and headers[name].strip().lower() != value:
+                problems.append(f"[{site}] HEAD {path}: {name} is {headers[name]!r}, expected {value!r}")
     return problems
+
+
+def run_supportbu_checks(base: str) -> list[str]:
+    """``GET /api/supportbu/health`` through the supportbu site answers the app's own name (no database, no token)."""
+    status, text = fetch(base, "/api/supportbu/health")
+    try:
+        body = json.loads(text)
+    except ValueError:
+        body = None
+    if status != 200 or body != SUPPORTBU_HEALTH:
+        return [f"[supportbu] GET /api/supportbu/health -> {status}: expected {json.dumps(SUPPORTBU_HEALTH)}"]
+    return []
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -150,6 +192,8 @@ def main(argv: list[str] | None = None) -> int:
     problems += run_header_checks("contentbu", urls[0])
     for site, url in others.items():
         problems += run_header_checks(site, url)
+        if site == "supportbu":
+            problems += run_supportbu_checks(url)
     for problem in problems:
         print(f"smoke_check: {problem}", file=sys.stderr)
     if not problems:

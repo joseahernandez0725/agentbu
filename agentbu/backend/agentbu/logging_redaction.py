@@ -99,14 +99,16 @@ def configure_logging(level: int = logging.INFO) -> None:
     """Production logging: redaction on, our access log on, uvicorn's access log off."""
     install_log_redaction()
     logging.getLogger("uvicorn.access").disabled = True
-    access = logging.getLogger(ACCESS_LOGGER)
-    access.setLevel(level)
-    if not access.handlers and not logging.getLogger().handlers:
-        handler = logging.StreamHandler()
-        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
-        handler.addFilter(RedactionFilter())
-        access.addHandler(handler)
-        access.propagate = False
+    # The access log and the one-time proxy event of the public routes (agentbu.tools.public) must reach the output at INFO.
+    for name in (ACCESS_LOGGER, "agentbu.public"):
+        target = logging.getLogger(name)
+        target.setLevel(level)
+        if not target.handlers and not logging.getLogger().handlers:
+            handler = logging.StreamHandler()
+            handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+            handler.addFilter(RedactionFilter())
+            target.addHandler(handler)
+            target.propagate = False
 
 
 class AccessLog:

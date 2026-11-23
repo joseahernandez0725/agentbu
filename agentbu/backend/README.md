@@ -63,6 +63,7 @@ Public access and the judges' code (`agentbu/tools/public.py`; all fail closed):
 | `PUBLIC_APP_CHECK` | `required` | `required`: no App Check gate configured means closed. `off` is refused at start unless the database is local |
 | `FIREBASE_PROJECT_NUMBER` | empty | The Firebase project number whose App Check tokens public routes accept (RS256, keys from `https://firebaseappcheck.googleapis.com/v1/jwks`, cached up to 6 h). Empty: no gate, closed |
 | `PUBLIC_PER_IP_PER_HOUR` / `PUBLIC_PER_BUSINESS_PER_HOUR` | `30` / `300` | Sliding-hour limits of public routes |
+| `PUBLIC_TRUSTED_PROXY_HOPS` | `1` | The client address is the hop of `X-Forwarded-For` this many places from the end (1: the last hop; 2 behind Firebase Hosting). Fewer hops: the first; none: the socket address |
 | `NEBIUS_PUBLIC_DAILY_COST_CAP_USD` | `0.25` | Daily cap on Nebius calls made for strangers, on top of `NEBIUS_DAILY_COST_CAP_USD` |
 | `JUDGES_CODE_HASHES` | empty | **Secret.** Comma-separated SHA-256 hashes (hex) of the judges' codes. Never the code; without a hash every request is demo |
 | `NEBIUS_JUDGES_DAILY_COST_CAP_USD` | `0.5` | Daily cap on live work done with a judges' code |
