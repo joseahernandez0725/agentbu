@@ -58,3 +58,39 @@ input[type="file"] { padding: 0.5rem; }
 .tx-note, .tx-source, .tx-count, .tx-empty { color: var(--muted); }
 .tx-check { display: flex; gap: 0.5rem; align-items: center; }
 .tx-check label { margin: 0; }
+
+/* Transactions: language, check, columns (390 px: tabs; 900 px and wider: side by side) */
+.tx-lang { display: flex; gap: 0.5rem; justify-content: flex-end; }
+.tx-lang button { min-height: 36px; padding: 0.25rem 0.75rem; }
+.tx-lang button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.tx-line-label { display: block; margin-top: 1rem; }
+.tx-line-count { color: var(--muted); font-size: 0.9rem; }
+.tx-status { background: var(--surface); border-left: 4px solid var(--amber); border-radius: 0.5rem; padding: 0.5rem 0.75rem; }
+.tx-mode, .tx-counts { margin: 0.25rem 0; }
+.tx-tabs { display: flex; gap: 0.5rem; margin: 1rem 0 0.5rem; }
+.tx-tabs button { flex: 1; }
+.tx-tabs button[aria-selected="true"] { border-color: var(--accent); color: var(--accent); }
+.tx-columns { display: block; }
+.tx-column { display: none; }
+.tx-column.tx-active { display: block; }
+.tx-column h3 { margin: 0.5rem 0; font-size: 1rem; }
+.tx-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.tx-row { background: var(--surface); border-radius: 0.5rem; padding: 0.6rem 0.75rem; border-left: 4px solid var(--line); }
+.tx-row.tx-business { border-left-color: var(--green); }
+.tx-row.tx-mixed { border-left-color: var(--amber); }
+.tx-row.tx-unsure { border-left-color: var(--muted); }
+.tx-row-top { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.9rem; }
+.tx-desc { overflow-wrap: anywhere; margin: 0.2rem 0; }
+.tx-meta { color: var(--muted); font-size: 0.85rem; }
+.tx-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem; }
+.tx-actions button { min-height: 40px; font-size: 0.9rem; }
+.tx-empty-item { color: var(--muted); padding: 0.5rem 0; }
+.tx-helper, .tx-rules { margin: 1.25rem 0; }
+.tx-helper-list { list-style: none; padding: 0; display: grid; gap: 0.6rem; }
+.tx-helper-list li { background: var(--surface); border-radius: 0.5rem; padding: 0.6rem 0.75rem; }
+@media (min-width: 900px) {
+  .app:has(.tx-columns) { max-width: 72rem; }
+  .tx-tabs { display: none; }
+  .tx-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .tx-column { display: block; }
+}

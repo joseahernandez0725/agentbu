@@ -703,3 +703,42 @@ describe("run 2: running H3 and H4 with fakes", () => {
     for (const word of ["H3", "H4", "businessNotAcceptable"]) expect(md).toContain(word);
   });
 });
+
+// ---- run 3: H5, the tuned enum plus the store rule ----
+import { STORE_RULE as STORE_RULE_H5, TX_INSTRUCTION_TUNED_ENUM_STORE as H5_INSTRUCTION } from "../check/transactions";
+
+describe("run 3: H5, one more generic rule", () => {
+  it("is the tuned enum plus exactly one rule, and nothing else changes", () => {
+    expect(H5_INSTRUCTION).toBe(TX_INSTRUCTION_TUNED_ENUM.replace(" Reply with exactly one word", ` ${STORE_RULE_H5} Reply with exactly one word`));
+    expect(H5_INSTRUCTION).toContain(TUNED_RULES);
+    expect(instructionFor("tunedEnumStore")).toBe(H5_INSTRUCTION);
+    expect(instructionFor("tunedEnum")).toBe(TX_INSTRUCTION_TUNED_ENUM);
+    expect(TX_INSTRUCTION_TUNED_ENUM).not.toContain(STORE_RULE_H5);
+    expect(constraintForV("tunedEnumStore")).toEqual(TX_ENUM_CONSTRAINT);
+    expect(isTuned("tunedEnumStore")).toBe(true);
+  });
+  it("the rule says a store of a different trade is mixed for this business, never business, and names no industry word", () => {
+    expect(STORE_RULE_H5).toMatch(/mainly sells the supplies of a different trade than the one in the owner's line/);
+    expect(STORE_RULE_H5).toMatch(/is mixed for this business \(repairs or upkeep of the place\), never business/);
+    expect(STORE_RULE_H5).not.toMatch(/construction|CSLB|Instagram|Facebook|contractor|dental|home|plumb|paint|hardware|lumber|store of/i);
+  });
+  it("the 14 cases and their acceptable answers are unchanged", () => {
+    expect(TUNED_CASES.map((c) => [c.id, [...c.acceptable].join("/")])).toEqual([
+      ["c01", "business/mixed"], ["c02", "personal/unsure"], ["c03", "business/mixed"], ["c04", "personal/unsure"], ["c05", "personal/unsure"], ["c06", "business"],
+      ["c07", "business/mixed"], ["c08", "personal/unsure"], ["c13", "personal"], ["c14", "personal"], ["c15", "personal"], ["c16", "mixed/unsure"], ["c17", "mixed/unsure"], ["c18", "mixed/unsure"],
+    ]);
+  });
+  it("runs the 14 cases with the line only and reports like H3 and H4", async () => {
+    const turns: string[] = [];
+    const deps: RunDeps = { now: clock([4000]), ask: async (turn) => { turns.push(turn); return { text: TUNED_CASES[turns.length - 1].acceptable[0], source: "on_device" }; } };
+    const r = await runVariant("tunedEnumStore", deps, "withLine", TUNED_CASES);
+    expect(turns).toHaveLength(14);
+    expect(tunedReport(r.summary)).toMatchObject({ variant: "tunedEnumStore", cases: 14, matches: 14, businessNotAcceptable: 0, parsed: 14 });
+  });
+  it("the page has the H5 button, runs it on the 14 cases, and the README says how to read it", () => {
+    expect(read("check/index.html")).toContain('id="btn-h-tuned-store"');
+    expect(read("check/check.ts")).toContain('runH("tunedEnumStore"');
+    const md = read("check/README.md");
+    for (const word of ["H5", "H_tunedEnumStore.report", "run 2", "tuned enum (H3)"]) expect(md.toLowerCase()).toContain(word.toLowerCase());
+  });
+});

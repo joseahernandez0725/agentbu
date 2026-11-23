@@ -14,6 +14,19 @@ export interface DeviceModelPort {
   download(onProgress: (fraction: number) => void): Promise<void>;
 }
 
+/**
+ * The on-device model that labels bank descriptions (business-data). The system instruction and the one-word constraint are fixed
+ * inside the port, like `DeviceModelPort`; the caller passes the whole user turn. Never the cloud.
+ */
+export interface TransactionModelPort {
+  /** Detection only. Makes no network call and sends no text. */
+  state(): Promise<DeviceState>;
+  /** One answer, as the raw text. Rejects on any failure and on an answer that did not come from the device. */
+  classify(userTurn: string): Promise<string>;
+  /** Starts the model download. Must be called from a click. `fraction` goes from 0 to 1. */
+  download(onProgress: (fraction: number) => void): Promise<void>;
+}
+
 /** What the core needs from the screen. */
 export interface UiPort {
   /** Empty the paste field (called when a text is dropped as personal). */

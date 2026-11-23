@@ -60,6 +60,11 @@ export function clean(raw: Raw): CleanResult {
   return { cleaned: text as Cleaned, removed };
 }
 
+/** Cleans a line the owner wrote (the business line): the same rules as a description. Returns the text only. */
+export function cleanFreeText(text: string): string {
+  return clean(text as Raw).cleaned;
+}
+
 /**
  * The two generic descriptions of a person-to-person payment (Requirement 5.1). They are made here, with `clean`'s brand, so that
  * `thirdParty.ts` needs no way to make a `Cleaned` of its own.

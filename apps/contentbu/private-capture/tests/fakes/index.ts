@@ -213,3 +213,43 @@ export class FakeSend implements SendPort {
     return typeof this.result === "function" ? this.result() : this.result;
   }
 }
+
+/** What the fake transaction model does for one call. A function decides by the user turn (it must not be stored: turns hold text). */
+export type TxScript =
+  | { kind: "answer"; text: string }
+  | { kind: "throw" }
+  | { kind: "hang" }
+  | { kind: "by-turn"; answer: (turn: string) => string };
+
+/**
+ * The on-device transaction model, faked. The call log keeps the turns (a test may look for text in them) but never leaves the test.
+ * `failIfCalled` makes any call a test failure: it proves a row never reaches the model.
+ */
+export class FakeTransactionModel {
+  turns: string[] = [];
+  downloads = 0;
+  /** Every call, including one made while `failIfCalled` is set. A test asserts it is 0 for a row that must never reach the model. */
+  attempts = 0;
+  failIfCalled = false;
+  constructor(public deviceState: DeviceState = "available", public script: TxScript = { kind: "answer", text: "business" }, public stateThrows = false) {}
+  async state(): Promise<DeviceState> {
+    if (this.stateThrows) throw new Error("availability failed");
+    return this.deviceState;
+  }
+  async classify(userTurn: string): Promise<string> {
+    this.attempts += 1;
+    if (this.failIfCalled) throw new Error("TEST FAILURE: the model was called");
+    this.turns.push(userTurn);
+    const s = this.script;
+    if (s.kind === "throw") throw new Error("model failed");
+    if (s.kind === "hang") return new Promise<string>(() => {});
+    if (s.kind === "by-turn") return s.answer(userTurn);
+    return s.text;
+  }
+  async download(onProgress: (fraction: number) => void): Promise<void> {
+    this.downloads += 1;
+    onProgress(0.5);
+    onProgress(1);
+    this.deviceState = "available";
+  }
+}

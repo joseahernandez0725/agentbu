@@ -14,8 +14,8 @@ export type Confidence = "high" | "medium" | "low";
  * object, enum: the first prompt (H1, H2). tunedEnum, tunedObject: the tuned prompt of run 2 (H3, H4), with the line only, on the
  * cases the model still sees (the universal rules and the person-to-person rows are decided by code and never reach it).
  */
-export type Variant = "object" | "enum" | "tunedEnum" | "tunedObject";
-export const isTuned = (v: Variant) => v === "tunedEnum" || v === "tunedObject";
+export type Variant = "object" | "enum" | "tunedEnum" | "tunedObject" | "tunedEnumStore";
+export const isTuned = (v: Variant) => v === "tunedEnum" || v === "tunedObject" || v === "tunedEnumStore";
 /** The per-call time-out of the router and of this check: the first call may be slow (run 1: two object calls hit 20 s). */
 export const DEFAULT_TIMEOUT_MS = 30_000;
 export type Condition = "withLine" | "withoutLine";
@@ -160,8 +160,21 @@ export const TX_TUNED_OBJECT_CONSTRAINT = {
   additionalProperties: false,
 } as const;
 
+/**
+ * Run 3 (H5): the tuned enum plus one more generic rule, for a store of one trade judged under the line of another. The H3 prompt
+ * is the product's until H5 has been measured once. No industry word.
+ */
+export const STORE_RULE =
+  "A store that mainly sells the supplies of a different trade than the one in the owner's line is mixed for this business (repairs or upkeep of the place), never business.";
+export const TX_INSTRUCTION_TUNED_ENUM_STORE = `${COMMON} ${TUNED_RULES} ${STORE_RULE} Reply with exactly one word: personal, business, mixed or unsure.`;
 export function instructionFor(v: Variant): string {
-  return v === "object" ? TX_INSTRUCTION_OBJECT : v === "enum" ? TX_INSTRUCTION_ENUM : v === "tunedEnum" ? TX_INSTRUCTION_TUNED_ENUM : TX_INSTRUCTION_TUNED_OBJECT;
+  switch (v) {
+    case "object": return TX_INSTRUCTION_OBJECT;
+    case "enum": return TX_INSTRUCTION_ENUM;
+    case "tunedEnum": return TX_INSTRUCTION_TUNED_ENUM;
+    case "tunedEnumStore": return TX_INSTRUCTION_TUNED_ENUM_STORE;
+    default: return TX_INSTRUCTION_TUNED_OBJECT;
+  }
 }
 export function constraintFor(v: Variant): object {
   return v === "object" ? TX_OBJECT_CONSTRAINT : v === "tunedObject" ? TX_TUNED_OBJECT_CONSTRAINT : TX_ENUM_CONSTRAINT;

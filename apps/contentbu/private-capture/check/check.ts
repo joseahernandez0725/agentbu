@@ -344,6 +344,7 @@ async function runH(variant: Variant, outId: string) {
 $("btn-h-object").onclick = () => runH("object", "out-h");
 $("btn-h-enum").onclick = () => runH("enum", "out-h");
 $("btn-h-tuned-enum").onclick = () => runH("tunedEnum", "out-h");
+$("btn-h-tuned-store").onclick = () => runH("tunedEnumStore", "out-h");
 $("btn-h-tuned-object").onclick = () => runH("tunedObject", "out-h");
 $("btn-h-cancel").onclick = () => { hCancel = true; };
 $("h-count").textContent = String(TX_CASES.length);

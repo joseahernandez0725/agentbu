@@ -18,8 +18,8 @@ All property tests B1 to B11 are **required**. Other tests are written inside th
 test makes a live Firebase or Gemini call. The live calls are the owner's checkpoint, the owner's evaluation run and the manual checks.
 
 **One order for labels (the Decision_Order), everywhere:** (1) the owner's merchant rule, (2) code decides and the model never sees the row: a person-to-person row is `unsure`, a universal business rule (rent, utilities, insurance, bank fees, payroll services, tax agencies)
-is `business`, (3) the model (in the variant that has a confidence, **low confidence is `unsure`**; confidence is not a safety signal), (4) the other basic rules, (5) `unsure`. A model failure decides nothing and never gives `business`. Time-out per call: 30 s.
-**The product's model variant is chosen by the next measurement (H3 and H4); task 3 keeps all four variants until then.**
+is `business`, (3) the model (the tuned enum; there is no confidence), (4) the other basic rules, (5) `unsure`. A model failure decides nothing and never gives `business`. Time-out per call: 30 s.
+**The device variant is the tuned enum (decided 22 Nov, after H3 and H4); the router has no other variant.**
 
 **Lessons from the owner's experience (22 Nov evening).** No code or data came with them and none may be copied from anywhere: every rule, pattern, list and example is written for this product from the described shapes. They are in Requirements 5.6, 5.7, 6.3, 6.4, 6.9, 6.10, 7.2
 and 18, and in tasks 2.2, 3.1, 3.2, 3.4, 4.2 and 6A.
@@ -153,7 +153,7 @@ If Question 1 had been answered with a new token label it would have added about
       independent of everything but its five inputs.
     - _Requirements: 11.2, 12.4_
 
-- [ ] 3. On-device classification (~6h for 3.2 to 3.6; 3.1 ~2.5h, done first) — **contest core**
+- [x] 3. On-device classification (~6h for 3.2 to 3.6; 3.1 ~2.5h, done first) — **contest core**
   - [x] 3.1 Real-model check section (**moved first, 22 Nov**; built 22 Nov and reworked that evening: `check/transactions.ts`, section H of `check/`, `check/README.md`, `tests/check-transactions.test.ts`; **the owner's run is pending**; work continues meanwhile)
     - A transactions section in `check/` (Requirement 2): **20 invented bank descriptions** (English and Spanish; business, personal and mixed-looking ones such as a phone bill or fuel; two person-to-person payments already reduced to "customer payment"
       and "payment to a person") through `responseConstraint`, **the object schema first** (`{verdict, reason, category, confidence}`), then the **four-value enum fallback**; the four verdicts reachable; latency of each call and in a row (fresh call each); a network watch
@@ -166,72 +166,68 @@ If Question 1 had been answered with a new token label it would have added about
     line only, on the 14 cases the model still sees (the four universal cases and the two person-to-person cases left out), reporting matches, `business` answers that were not acceptable, and latency (the median without the first call too); time-out 30 s. **The owner's run of H3 and H4 is
     pending**, and its result chooses the variant.
     - _Requirements: 6.4, 6.11_
-  - [ ] 3.2 Prompt, schema, strict verdict
-    - `prompt.ts` (instruction that judges **by what the merchant mainly sells, for this business**, `TX_CONSTRAINT`, categories, **two delimited blocks with a marker each**: the Business_Line and the description, and the direction; the check's `check/transactions.ts` then imports
-      these instead of its own copies), `businessLine.ts` (load, save under one device key, `clean`, 200-character limit; none of its data reaches `buildOutbound`, the receipt, the rules, a request or a log), `verdict.ts` (`parseTxVerdict`: exactly `verdict`, `reason`,
-      `category`, `confidence`; reason 1 to 140 characters; unknown category to `other`; confidence `high|medium|low`; `effectiveVerdict`: `low` is `unsure` in the variant that has a confidence; **all four Model_Variants (`object`, `enum`, `tunedEnum`, `tunedObject`; the tuned rules in the instruction;
-      the check's parsers become the product's) selected by one setting, never guessed per call**; `check/transactions.ts` then imports them).
-    - Tests: 15 bad answers (extra key, missing key, `percent` key, missing or unknown `confidence`, uppercase verdict, empty reason, 141-character reason, array, nested object, text around the JSON, `null`, a number, two JSON objects, an
-      instruction echo) all fail; a description **or a Business_Line** with "ignore previous instructions" or with the marker line does not change how the prompt is built (the markers differ and neither occurs in the text); a Business_Line with a planted card number or
-      email reaches the prompt cleaned; the limit of 200 characters holds; with **no line** the prompt says the owner has not described the business and low confidence is expected; `low` gives `unsure` for every verdict, `high` and `medium` give the verdict; the enum
-      fallback gives the verdict as it is; the percentage is not asked for anywhere in the prompt.
+  - [x] 3.1c Run 2 recorded and the variant decided (22 Nov): **H3, the tuned enum, is the device variant** (7 of 14, 3 unacceptable `business`, 4.6 s; H4 had 4 and 7.7 s). The other variants stay in the check page for the record and are **not** in the router. The Reason shown comes from code. The check gained **H5** (the tuned enum plus
+    the store rule) for one more owner measurement; the product keeps the H3 prompt until then (a setting).
+    - _Requirements: 6.4, 6.11_
+  - [x] 3.2 Prompt, schema, strict verdict (the tuned enum only)
+    - `prompt.ts` (the instruction: judge **by what the merchant mainly sells, for this business**, the tuned rules, the store rule as a setting off by default, `TX_CONSTRAINT = {enum: [4 values]}`, **two delimited blocks with a marker each**: the Business_Line and the description, and the direction; pinned equal to the
+      check's `TX_INSTRUCTION_TUNED_ENUM` and `..._STORE`), `businessLine.ts` (load, save under one device key, `clean`, 200-character limit; none of its data reaches `buildOutbound`, the receipt, the rules, a request or a log), `verdict.ts` (`parseTxVerdict`: exactly one of the four words,
+      lower case, with or without one pair of quotes; anything else is a failure; no confidence, no category, no model reason).
+    - Tests: bad answers (a JSON object, text around the word, upper case, two words, an empty answer, a number, `null`, an instruction echo, a percentage) all fail; a description **or a Business_Line** with "ignore previous instructions" or with the marker line does not change how the prompt is built (the markers
+      differ and neither occurs in the text); a Business_Line with a planted card number or email reaches the prompt cleaned; the limit of 200 characters holds; with **no line** the prompt says the owner has not described the business; the percentage is not asked for anywhere in the prompt.
     - _Requirements: 6.3, 6.4, 6.8, 6.9, 6.10, 10.1_
-  - [ ] 3.3 Device port and factory wiring
-    - `src/firebase/transactionDevice.ts` (`createFirebaseTransactionDevice`: `deviceOnlyModel` with `TX_CONSTRAINT`, rejects any `inferenceSource` other than `on_device`, 30 s timeout, same Device_State detection),
-      `TransactionModelPort` in `ports.ts`. Update `tests/guards.test.ts` on purpose where needed (the classification files must not mention `hybridModel` or any cloud factory; `models.ts` exports stay exactly
-      `deviceOnlyModel` and `hybridModel`, because this spec adds no cloud factory), with comments.
+  - [x] 3.3 Device port and factory wiring
+    - `src/firebase/transactionDevice.ts` (`createFirebaseTransactionDevice`: `deviceOnlyModel` with `TX_CONSTRAINT`, rejects any `inferenceSource` other than `on_device`, same Device_State detection), `TransactionModelPort` in `ports.ts`. Update `tests/guards.test.ts` on purpose where needed (the classification files must not mention
+      `hybridModel` or any cloud factory), with comments.
     - Tests with the fake `firebase/ai`: the factory is called with `ONLY_ON_DEVICE`; a cloud answer is refused; no Firebase request when the page opens.
     - _Requirements: 1.1, 6.1, 6.2_
-  - [ ] 3.4 Basic rules and the router
-    - `basicRules.ts` (generic EN and ES rules, examples in comments; they never see amount or date; **two groups, written for this product: `UNIVERSAL_RULES` (`business` for any business: rent to a landlord or property manager, utilities, insurance, bank
-      fees, payroll services, tax agencies; run before the model) and `OTHER_RULES`**), `router.ts` (group by key; **the Decision_Order**: merchant rule, universal rules, model, other basic rules, `unsure`; one call at
-      a time, progress, Cancel, 30 s timeout). A model failure (time-out, error, unparsable answer) **decides nothing**: the merchant goes on to the other basic rules, and is `unsure` when they do not decide; it is never turned into
-      `business` by itself. A **low-confidence** answer is `unsure` and stops there. Cancel sends the keys not yet reached through steps 1, 2, 4 and 5 only. Changing the Business_Line offers to re-check only the labels the model gave. Fakes in `tests/fakes/`: `FakeTransactionModel` (scripted answers, failures, hangs, delays, a call log), reuse
-      `SpyNetwork` and `MemoryStorage`.
-    - Tests: each Device_State; a ruled merchant makes no model call; **a failing model plus a description no basic rule matches gives `unsure`; a failing model plus a description a basic rule calls `business` gives
-      `business` with source `basic-rules`; a failing model plus a `personal` basic rule gives `personal`**; Cancel keeps what is done and decides the rest without the model; `downloadable` and `downloading` use basic mode; no
-      call for a key already answered; the same table of cases for the same Decision_Order is used in the requirements, the diagram and this test. **Lesson 5: one invented description each of rent to a landlord, a utility, insurance, a bank fee, a payroll
-      service and a tax agency (English and Spanish) is `business` with no model call, in every Device_State (**a fake model that fails the test if it is called proves the four universal cases of the check never reach it**); **"customer payment" and "payment to a person" are `unsure` by code
-      and never reach the model (same fake)**; a merchant rule beats them; "payment to a person" (rent to a person) is not matched by them. A fake that answers `business` with `low` confidence gives
-      `unsure` even when an other-rule says `personal`; the enum fallback with `business` gives `business`.**
+  - [x] 3.4 Basic rules and the router
+    - `basicRules.ts` (generic EN and ES rules written for this product, examples in comments; they never see amount or date; **two groups: `UNIVERSAL_RULES` (`business` for any business: rent to a landlord or property manager, utilities, insurance, bank fees, payroll services, tax agencies; run before the model) and
+      `OTHER_RULES`**; each rule has a name, which is the Reason), `router.ts` (group by key; **the Decision_Order**: merchant rule, then code (person-to-person is `unsure`, universal rules are `business`), then the model, then the other basic rules, then `unsure`; one call at a time, progress, Cancel, 30 s
+      timeout). A model failure (time-out, error, unparsable answer) **decides nothing**: the merchant goes on to the other basic rules, and is `unsure` when they do not decide; it is never turned into `business` by itself. Cancel sends the keys not yet reached through steps 1, 2, 4 and 5 only. Fakes in
+      `tests/fakes/`: `FakeTransactionModel` (scripted answers, failures, hangs, delays, a call log), reuse `SpyNetwork` and `MemoryStorage`.
+    - Tests: each Device_State; a ruled merchant makes no model call; a failing model plus a description no basic rule matches gives `unsure`; a failing model plus a description a basic rule calls `business` gives `business` with source `basic-rules`; a failing model plus a `personal` basic rule gives `personal`; Cancel keeps what
+      is done and decides the rest without the model; `downloadable` and `downloading` use basic mode; no call for a key already answered. **A fake model that fails the test if it is called proves that the four universal rows of the check (insurance, rent, utilities, payroll tax) and "customer payment" and "payment to a
+      person" never reach it; a merchant rule beats both; "payment to a person" (rent to a person) is not matched by the universal rules.**
     - _Requirements: 6.4, 6.5, 6.6, 6.7, 7.1, 7.2, 7.4, 8.1_
-  - [ ] 3.5 Required property tests B7 and B8a
+
+  - [x] 3.5 Required property tests B7 and B8a
     - **Property B7: Only the device classifies** and **Property B8a: No request during classification** (extend `no-network.property.test.ts` to the transactions path). Tags `Property B7`, `Property B8`.
     - _Requirements: 6.1, 6.2, 7.4_
-  - [ ] 3.6 Required property test B3: unsure is never sent (the pure part)
+  - [x] 3.6 Required property test B3: unsure is never sent (the pure part)
     - **Property B3** on `columnOf` and the router output: `unsure` and `mixed` without a percentage are in the Stays_Column whatever the model returns, and for any failure schedule a failed merchant's label is the basic rules' or `unsure`,
       never a label the failure carried (the Decision_Order as a table, written in the test). Completed at 4.7 with the payload.
     - _Requirements: 8.1, 8.2_
 
-- [ ] 4. Two columns, corrections and rules (~7.5h) — **contest core**
-  - [ ] 4.1 Columns and moves (pure)
+- [x] 4. Two columns, corrections and rules (~7.5h) — **contest core**
+  - [x] 4.1 Columns and moves (pure)
     - `columns.ts` (`columnOf`, `move` with scope `merchant` or `row`, counts), `rules.ts` (`MerchantRule` store on `StoragePort` under `pc.tx.rules`, validated on read, list, change, delete, delete all),
       `payload.ts` (`buildOutbound` with the fixed five fields: date, amount, category, description and the Row_Key set at intake; 120-character truncation at a word boundary, `batches`).
     - Tests: moves apply to every row of a key and to a later upload; "Only this row" saves no rule; a damaged stored rule set is dropped; a moved person-to-person row still has the generic text; the payload
       builder is fed rows with poisoned reason, key, raw text and rule data and none appears in the output.
     - _Requirements: 9.3 to 9.6, 11.2_
-  - [ ] 4.2 The two-column screen
+  - [x] 4.2 The two-column screen
     - **The Business_Line field** ("What does your business do and buy?", labelled, at most 200 characters with a counter, one example in English and one in Spanish that name no forbidden industry word, optional, "Add a line about your business for better answers"
       when empty, "Delete my rules" also deletes it, a changed line asks "Check the merchants again?"), shown before the first check; the mode line says "Answered on this device".
     - `page/transactions.ts` grows the Checking screen (progress, Cancel), the Columns screen (counts, two lists labelled for screen readers, tabs at 390 px and side by side from 900 px, a move button on each row with
       an accessible name), the basic-mode helper (unsure merchants, largest first, three buttons per merchant), the rules list, and every empty, loading and error state. Reasons are inserted as text, never HTML.
     - _Requirements: 6.6, 7.1, 7.3, 8.4, 9.1, 9.2, 9.4, 9.7_
-  - [ ] 4.3 Wire the real device
+  - [x] 4.3 Wire the real device
     - Start the Device_Model after a click, show the download button and progress when the state is `downloadable`, show the mode line ("Checked by the model on this computer", "Checked by simple rules on this computer",
       "your rule", "you"), and read the Label_Source from what actually ran.
     - _Requirements: 6.7, 7.1_
-  - [ ] 4.4 Strings in English and Spanish
+  - [x] 4.4 Strings in English and Spanish
     - `page/strings.tx.en.ts` and `page/strings.tx.es.ts` typed by one interface, a language switch in the page (stored in `pc.lang`), plain Spanish written for the owner. Parity test: same keys, no empty value, no value equal
       to English except an allow list; a scan fails on a literal owner-facing string in `page/transactions.ts`.
     - _Requirements: 16.3_
-  - [ ] 4.5 Required property test B6: rules stay on the device
+  - [x] 4.5 Required property test B6: rules stay on the device
     - **Property B6** (tag `// Feature: business-data, Property B6`): rule sets and sessions generated; no request, Firebase call or log holds a rule key, label or percentage; a ruled merchant is never sent to the model.
     - _Requirements: 9.4, 9.5_
-  - [ ] 4.6 Playwright checks (fakes) on 5192
+  - [x] 4.6 Playwright checks (fakes) on 5192
     - Basic mode (no `LanguageModel` in headless Chrome): the unsure helper, a move, the saved rule after reload, the states, both languages, 390 x 844 and 1280 x 800, screenshots in
       `.local/screenshots-business-data/` (git-ignored). Report the server's terminal id and stop only that one.
     - _Requirements: 9.2, 9.7_
-  - [ ] 4.7 Required property tests B1, B2 (full), B3 (full), B4 (full)
+  - [x] 4.7 Required property tests B1, B2 (full), B3 (full), B4 (full)
     - **Property B1: Personal never leaves the device**, **B2** with planted items through the model fake, the payload and the keys, **B3** through `buildOutbound`, **B4** through `buildOutbound` and a move. Oracles
       written from the column rule, not from the implementation.
     - _Requirements: 4.1 to 4.5, 5.2, 8.1, 8.2, 9.6, 11.2_

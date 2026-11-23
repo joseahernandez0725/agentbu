@@ -96,6 +96,23 @@ they cannot place the page asks you. The Note is your original text, and you can
 
 The full manual checklist is [`docs/manual-check.md`](docs/manual-check.md).
 
+## Try the transactions screen (business-data)
+
+Your bank's CSV is read on this computer. Code removes private numbers and person-to-person names, the model on this computer
+suggests which merchants are business, and you see two columns: "Stays on this device" and "Goes to the cloud". Nothing is sent yet
+(sending comes in a later task); this screen only decides.
+
+1. In this folder: `npx vite --port 5192 --strictPort` (5191 is the capture page's port; any free port works).
+2. Open `http://localhost:5192/page/transactions.html` in desktop Chrome, with the **Network** panel open.
+3. Choose a CSV, or click **Use the example business**, and confirm the columns.
+4. Write one line about your business ("What does your business do and buy?"). It stays on this computer.
+5. If the page says the model is not downloaded, click **Download the model**. Then click **Check what stays on this computer**.
+6. Move a merchant to the other column (all its rows, or **Only this row**). A move of all rows is saved as a rule and used next time.
+
+Without the model (another browser, or the model removed), the simple rules decide what they can and list the merchants they are not
+sure about, each with **Business**, **Personal** and **Mixed**. The page says "Checked by simple rules on this computer" when that is
+what ran. The language buttons switch between English and Spanish.
+
 ## Privacy promises, and their limits
 
 What the module promises, each backed by a property test (H1 to H8 in `tests/`):

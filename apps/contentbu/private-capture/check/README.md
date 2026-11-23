@@ -173,3 +173,33 @@ What to look for, in `H_tunedEnum.report` and `H_tunedObject.report`:
 | `medianMs`, `medianExcludingFirstMs`, `p90Ms`, `maxMs` | latency; the first call may be slow, so the median without it is shown too |
 | `failed`, `parsed` | time-outs (now 30 s) and answers that did not parse |
 | `network.anyCarriedTheText` | must be `false`; if `true`, stop and tell me |
+
+## Results of run 2 (22 Nov 2026, the owner's Chrome 157, Linux): H3 and H4
+
+Ids and counts only. The 14 cases are `c01` to `c08` and `c13` to `c18`, with the line only. **No request carried any text** in either run.
+
+| | H3 tuned enum | H4 tuned object (`verdict`, `reason` of at most 60 characters) |
+|---|---|---|
+| Matches | 7 of 14 | 7 of 14 |
+| `business` answers that were not acceptable | **3**: `c02`, `c04`, `c08` (the hardware stores and the paint store under the dental office line) | **4**: `c02`, `c04`, `c08`, `c16` (the phone bill) |
+| Failed | 0 | not reported as failed |
+| Median latency | 4.6 s | 7.7 s |
+
+In H3 the groceries, streaming, health care, phone and fuel rows never came out `business`: the tuned rules fixed the personal and mixed-looking rows. What is left is a store of one trade judged `business` under the line of another.
+
+**Decision (22 Nov):** the device variant of the product is the **tuned enum (H3)**. The other variants (`object`, `enum`, `tunedObject`) stay in this check page for the record and are not in the product's router. The reasons shown on the screen come from code (the rule that decided, or "suggested by the model on this device"), never from the model.
+
+## Run 3: H5, one more generic rule
+
+H5 is H3 plus one generic rule (no industry word): **a store that mainly sells the supplies of a different trade than the one in the owner's line is `mixed` for this business (repairs or upkeep of the place), never `business`.** It runs the same 14 cases, with the line only, and the acceptable answers of every case are unchanged. The product keeps the H3 prompt until you have measured H5 once.
+
+Steps: the same as above (port 5192, Start, **A. Detect**), then click **H5** (about a minute), **G. Copy results**, paste.
+
+Look at `H_tunedEnumStore.report`:
+
+| Field | Meaning |
+|---|---|
+| `businessNotAcceptable` and `businessNotAcceptableIds` | should be lower than H3's 3 (`c02`, `c04`, `c08`), ideally 0 |
+| `matches` | out of 14; H3 had 7. Note `c01`, `c03`, `c07` (the stores that are right for the home repair line) must not drop: they accept `business` or `mixed` |
+| `medianMs` | H3 had 4.6 s |
+| `network.anyCarriedTheText` | must be `false` |
