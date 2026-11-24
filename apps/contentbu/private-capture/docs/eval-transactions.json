@@ -24,13 +24,13 @@
  "businessLine": "I run a small home repair business. I buy lumber, paint, tile, tools and supplies for jobs, and I bill clients by invoice.",
  "router": {
   "deviceState": "available",
-  "modelCalls": 70,
+  "modelCalls": 69,
   "modelFailures": 0,
   "cancelled": false,
   "decidedByMerchants": {
    "merchant-rule": 0,
-   "code": 27,
-   "model": 70,
+   "code": 28,
+   "model": 69,
    "basic-rules": 0,
    "unsure": 0
   }
@@ -83,8 +83,8 @@
   }
  },
  "decidedBy": {
-  "code": 50,
-  "model": 155,
+  "code": 53,
+  "model": 152,
   "other-rules": 0,
   "nothing": 0
  },

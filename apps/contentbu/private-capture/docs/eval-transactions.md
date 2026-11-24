@@ -28,7 +28,7 @@ All rows suggested as business: **100** (by the model 77, by universal rules 23,
 
 Unsure rows: **9** (5 merchants): by code 9, by the model 0, by other rules 0, by nothing 0.
 
-All rows, by who decided them: code **50** (person-to-person, instruction-shaped, own transfers, money in, health, universal rules), the model **155**, other rules 0, nothing 0. Model calls: 70 (one per merchant), failures: 0. Device state: available.
+All rows, by who decided them: code **53** (person-to-person, instruction-shaped, own transfers, money in, health, the owner's home loan, universal rules), the model **152**, other rules 0, nothing 0. Model calls: 69 (one per merchant), failures: 0. Device state: available.
 
 ## 4. Owner clicks to reach the correct columns
 

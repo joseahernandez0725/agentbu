@@ -391,6 +391,7 @@ spending never leaves it.
     it. The owner's Merchant_Rule wins. A customer's direct deposit that the owner means as income is moved by the owner (a rule).
 14. THE evaluation of the real model (task 7.3, run 1) and what it found SHALL be recorded in `docs/eval-transactions-real.md` (numbers
     only, no description beyond the invented ones of the set) and a second real run SHALL follow the changes of 6.12, 6.13 and 7.2.
+15. **The owner's home loan** (24 Nov, the owner's check of the published page with the real model: the model suggested a home mortgage payment as business and, once confirmed, the cloud summary called it the business's largest expense). A description with a phrase that names the owner's home loan (`home loan`, `home mortgage`, `mortgage` with a home word, and the Spanish `hipoteca de la casa`, `préstamo de la casa`), money out, SHALL be `personal` by code with the Reason "home loan", and the model SHALL NOT see it. A plain `mortgage` with no home word SHALL still go to the model. The owner's Merchant_Rule wins.
 
 ### Requirement 7: Without the model
 

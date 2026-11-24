@@ -300,7 +300,7 @@ If Question 1 had been answered with a new token label it would have added about
     - **Property B5** (tag `// Feature: business-data, Property B5`): sign, bound, integer, monotone in the percent, equal to the payload amount, the original amount and the percentage absent from every request.
     - _Requirements: 10.4_
 
-- [ ] 6A. A small cloud summary of the business column (~4h; owner 10 min for one real run) — **contest core; takes the place of task 8 before the freeze; starts only after the owner confirms the checkpoint (task 5)**
+- [x] 6A. A small cloud summary of the business column (~4h; owner 10 min for one real run) — **contest core; takes the place of task 8 before the freeze; starts only after the owner confirms the checkpoint (task 5)**
   - [x] 6A.1 The pure payload and the cloud factory
     - `src/transactions/summaryPayload.ts` (`buildSummaryPayload(rows)`: exactly the Cloud_Column rows through `columnOf` and `businessAmount`, the 400 most recent, per row `date`, `cleaned`, the signed share as integer cents, `category`; and how many were left out;
       `summaryText(payload)`: one line per row, signed integer cents, and the totals of income and of expenses in cents computed by code). `cloudOnlyModel` in `src/firebase/models.ts` (mode `ONLY_IN_CLOUD`), `src/firebase/cloudSummary.ts` (the only caller, through
@@ -330,7 +330,7 @@ If Question 1 had been answered with a new token label it would have added about
       live run is never part of a test.
     - _Requirements: 18.8_
 
-- [ ] 7. The 200-case evaluation (~5h; owner 45 min to review labels, 15 min for the real run)
+- [x] 7. The 200-case evaluation (~5h; owner 45 min to review labels, 15 min for the real run)
   - [x] 7.1 The Evaluation_Set (built 23 Nov; labels reviewed and changed by the owner the same day)
     - `eval/set.csv` (about 200 invented rows: roughly 70 business, 70 personal, 30 mixed, 30 hard cases), `eval/set.labels.json` (the hand label of each row, its category and its group, and the invented business line), `eval/set.planted.json` (every planted invented
       Code_Layer_Item and the row it is in). **`eval/README.md` says at the top that every value is invented, that no real brand of a third party is used as a merchant and that no real account pattern is used** (the only real names are the payment networks
@@ -361,6 +361,9 @@ If Question 1 had been answered with a new token label it would have added about
     - **Fixes, spec first (requirements 6.12 to 6.14, 7.2, 9.8, 18.6; design decisions 32 to 36, B15, B16), then code and tests:** (1) instruction-shaped descriptions are `unsure` by code and never sent to the model; (2) payroll, direct deposits and tax refunds coming in are `personal` by code, transfers between the owner's accounts are `unsure` by code; (3) the insurance rule suggests only plainly business insurance; (4) the summary check accepts a day or a month only inside a date that is one of the payload's dates and refuses a `%` that is not in the payload, and choosing Mixed saves no rule until a percentage is saved. The fake-model report was run before and after.
     - **Owner step:** run the real evaluation again (`eval/README.md`) and paste the report; compare the personal rows suggested as business (14 of 67 in run 1).
     - _Requirements: 6.12, 6.13, 6.14, 7.2, 9.8, 15.3, 18.6_
+  - [x] 7.6 The owner's home loan is personal by code (24 Nov, from the owner's check of the published page with the real model)
+    - Requirement 6.15 and design decision 38; `HOME_RULES`/`matchHome` in `basicRules.ts` and one step in the router before the universal rules and the model; strings `home loan` in English and Spanish. Tests with the example's row and look-alikes (a plain `mortgage`, `home` words that are not a loan) that must not match.
+    - _Requirements: 6.15_
   - [x] 7.4 Required property test: the payload (B1 to B3 over the set; rewritten for the strict variant, built 23 Nov)
     - **Property** over the Evaluation_Set: for any permutation of its rows and any scripted model answer for each merchant (every verdict, garbage, a failure): (a) with no owner action the payload is empty, so it holds no personal row (by label) and no planted item; (b) after "Confirm suggestions" no planted item is in any outbound text, no row that code decided (a health row, a person-to-person row) is in the payload, and the payload is exactly the rows of the merchants that were suggested and confirmable. Tag `// Feature: business-data, Property B1/B2`.
     - _Requirements: 15.4_
@@ -395,33 +398,33 @@ If Question 1 had been answered with a new token label it would have added about
       batch holding a planted Code_Layer_Item is refused with nothing stored; amounts round-trip as strings. Plus the module's fast-check part (the Row_Key does not depend on percentage, label, column or move) and the drift
       tests: the module's code-layer examples and the base's (same file content), the category lists, and the Row_Key vectors.
     - _Requirements: 4.7, 4.8, 12.4, 12.5_
-  - [ ] 8.5 Live check on 8101
+  - [ ] 8.5 Live check on 8101 — **not done, left open on purpose** (24 Nov). The owner's check of the published page (his Chrome, the real model, production App Check) covered classification, Confirm suggestions and the cloud summary. It did not send rows to the base, replace a row after a new percentage, or read the Network body of `POST /api/transactions`. The route and the replace-not-add behaviour are covered by the base's tests (B10 and the route tests) and the module's send tests, not by a live run.
     - A backend on **8101** (started by this work, test database, fictional business), an `extension` token from the CLI, the page on **5192**, send the example business's cloud column: rows stored; send again: all unchanged;
       **change a mixed percentage, send again: the rows are replaced and the total changes by the difference, not by the whole share**. Stop only the processes this work started.
     - _Requirements: 11.4, 12.4_
 
-- [ ] 9. Money facts and their table (~5.5h)
-  - [ ] 9.1 Money facts computation
+- [ ] 9. (cut by the owner, not built) Money facts and their table (~5.5h). Nothing in this task was built: there is no money-facts route and no properties B9 and B8b. The slow-season check of task 11.1 uses the seed file's own monthly totals instead.
+  - [ ] 9.1 Money facts computation (cut)
     - `agentbu/money_facts.py` (`Visibility`, `MoneyFact`, `compute_money_facts`, `money_facts_for`, `money_private_values`), constants `STRONG`, `SLOW`, `MIN_MONTHS = 12`. No import of `claims`, `RetainedClaim` or the checks.
     - Tests: a year with a visible slow season gives the expected strongest and slowest months and the seasonal flags; 7 months gives `enough_history = false` and no ranking, with the sentence; a gap month is listed with zeros;
       ties; a single month; empty business; `money_private_values` gives the written forms, skips values under four characters and uses field names `money.<kind>`.
     - _Requirements: 13.1 to 13.4, 13.7, 13.8_
-  - [ ] 9.2 Money facts route
+  - [ ] 9.2 Money facts route (cut)
     - `GET /api/money-facts` (`extension` or `pwa`, a new shared `MONEY_READ_AUTH` in `agentbu/auth/deps.py`) in `agentbu/api/money.py`, JSON with string money, registry entries in ContentBu's `route_registry.py`, the base's own auth
       tests (no private money fact on an open route: the registry's open-route test and `public_router` tests still pass).
     - _Requirements: 13.5, 13.6, 13.8_
-  - [ ] 9.3 Required property tests B9 and B8b
+  - [ ] 9.3 Required property tests B9 and B8b (cut)
     - **Property B9: Money is exact and money facts are computed once** (Hypothesis). **Property B8b: Money facts are not claims**: for any money facts and any public text holding a private value with no verified claim,
       `NumberCoverageCheck` refuses it, and with `money_private_values(facts)` in the context `NoPrivateFactsCheck` refuses it and names `money.<kind>`; a structural test fails if `money_facts.py` imports `claims`, `RetainedClaim`
       or the check modules, or if a base function returns a claim from a `MoneyFact`.
     - _Requirements: 13.5, 13.7, 13.8_
-  - [ ] 9.4 The money facts table in the page
+  - [ ] 9.4 The money facts table in the page (cut)
     - `src/transactions/moneyFacts.ts` (the GET client with the send client's pattern and status sentences, the table rows) and the "Show my numbers" panel in `page/transactions.ts` (empty "Nothing sent yet", loading, errors, the
       "only N months" sentence, the flags, "Private: only you see this", text only, memory only), strings in English and Spanish. No model, no Firebase.
     - Tests: the 12-month and the 7-month shapes; money strings shown through `formatCents`; a 401, 403, 429, 5xx and a network failure each give their sentence; nothing is stored or logged; the strings parity test passes.
     - _Requirements: 14.1 to 14.4_
 
-- [ ] 10. (cut by the owner) The cloud explanation
+- [ ] 10. (cut by the owner, not built) The cloud explanation
   - Not built. Question 7 was answered "cut": no cloud explanation, no `cloudOnlyModel`, no second consent key, no explanation check, no property B10a, and none of the guard changes only it needed. The money facts are a table (9.4).
 
 - [x] 11. Example business and hand-over (~4h; owner 30 min)
@@ -442,16 +445,16 @@ If Question 1 had been answered with a new token label it would have added about
     - With `createHook`: the existing PostFileSave hook for the module already matches `src/transactions/*.ts` (checked with the matcher on the new paths); added `example-year-drift` (saving `example-year.json` or the demo-year `transactions.csv` runs the example, intake and drift tests) and `base-transactions-tests` (saving `privacy.py`, `transactions.py`, `seed.py` or `api/transactions.py` in the base runs the route, storage and seed tests).
     - _Requirements: 17.5_
 
-- [ ] 12. Final checkpoint (~1.5h; owner 15 min)
-  - [ ] 12.1 Run everything
+- [x] 12. Final checkpoint (~1.5h; owner 15 min) — done 24 Nov; results in `docs/kiro-log.md` and the Status section of `docs/transactions-handover.md`
+  - [x] 12.1 Run everything (each once, 24 Nov: module 1199 and `tsc` clean, base 490, ContentBu backend 965, SupportBu 93 passed and 40 skipped, the K9 and name scans and `test_lean_guards.py` inside those suites, the strings parity test inside the module suite, the fake-model evaluation with invariants ok and the real report of runs 1 and 2 present, B1 to B8, B10 to B16 at 100 or more runs, the secrets scan clean, `alembic upgrade head` and `alembic check` with the single head `0009`, no process left running; B9 and B8b do not exist because task 9 was cut)
     - Module tests and typecheck, the base suite, the app suite, SupportBu's suite (one after the other, the base last changed), the K9 and name scans, `test_lean_guards.py`, the strings parity test, the evaluation with the fake model
       (and the real report present, if task 7.3 was done), B1 to B11 at 100 or more runs, the secrets scan, `alembic upgrade head` and `alembic check` with one head `0009`, and no process this work started still running; nothing on
       8001, 5174, 5175 or 5191 was touched.
-  - [ ] 12.2 Hand over
+  - [x] 12.2 Hand over (the Status section at the top of `docs/transactions-handover.md`; task 13 is out of scope and no question is asked about it)
     - Tell the owner what was done, the evaluation figures (and which model produced them), what is pending (the production migration `0009` and seed through `deploy/release.sh`, the answer to Question 19), and ask whether to do task 13.
 
 
-- [ ] 13. Optional: retract what was sent (~3h; only if there is time after task 12; Question 9 was answered "out of scope", so this stays optional)
+- [ ] 13. (out of scope, not built) Optional: retract what was sent (~3h; only if there is time after task 12; Question 9 was answered "out of scope", so this stays optional)
   - [ ] 13.1 `DELETE /api/transactions`
     - Rows of one send (by the receipt's keys) or all of the business's transactions, authenticated with the `extension` token; the CORS middleware allows `DELETE`; tests; a "Delete what I sent" button with a confirmation.
     - _Requirements: Question 9_

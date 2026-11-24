@@ -81,6 +81,15 @@ device model almost never answers `mixed`: the owner sets it.
 **Comparison.** Personal rows suggested as business fell from 14 to 8 of 67 and the clicks from 35 to 30, with every invariant still at 0 and the business rows suggested unchanged at 77%.
 **Tuning is closed** (the owner's plan): the remaining 8 rows wait for the owner in "To confirm", and nothing reaches the cloud without an owner action.
 
+## After run 2: the owner's home loan (24 Nov)
+
+Not a third run. In the owner's check of the published page with the example year, the real model suggested "MORTGAGE PAYMENT HOME LOAN" as
+business and, after Confirm suggestions, the cloud summary called it the largest expense. (The three such rows of `eval/set.csv`, lines 12, 79 and 86, are not
+in the lists of personal rows suggested as business in runs 1 and 2, so the model did not suggest them there. The owner's check used another file, another
+business line and another day: a model answer is not stable across them, which is why a code rule and not a prompt change fixed it.) Phrases that name the owner's home loan are now `personal` by code and never reach the model
+(requirement 6.15). **The real model was not re-run after this rule**, so the run 2 figures above do not include it; the fake-model report is
+regenerated and counts those three rows as decided by code.
+
 ## What was done about it
 
 The changes below are in the spec (requirements 6.12 to 6.14, 7.2, 9.8 and 18.6; design decisions 32 to 36; tasks 7.5) and in the code; the

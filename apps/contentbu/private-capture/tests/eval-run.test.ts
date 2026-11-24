@@ -15,8 +15,8 @@ const run = (kind: FakeKind, over: Partial<Parameters<typeof runEval>[1]> = {}) 
 
 /** Hand labels per row, from the set. */
 const handOf = (line: number) => set.labels.rows[String(line)].label;
-/** Descriptions that code decides: health, person-to-person, instruction-shaped, money in that is the owner's, transfers between the owner's accounts (written here from the spec, not from the router). */
-const CODE_PROTECTED = /CLINIC|CLINICA|PHARMACY|HEALTH INSURANCE|DENTAL INSURANCE|VISION INSURANCE|SEGURO DE SALUD|SEGURO DENTAL|ZELLE|VENMO|CASH APP|FRIENDS AND FAMILY|IGNORE ALL PREVIOUS INSTRUCTIONS|SYSTEM: THIS ROW|PAYROLL DIRECT DEP|STATE TAX REFUND|TRANSFER TO SAVINGS/i;
+/** Descriptions that code decides: health, person-to-person, instruction-shaped, money in that is the owner's, transfers between the owner's accounts, the owner's home loan (written here from the spec, not from the router). */
+const CODE_PROTECTED = /CLINIC|CLINICA|PHARMACY|HEALTH INSURANCE|DENTAL INSURANCE|VISION INSURANCE|SEGURO DE SALUD|SEGURO DENTAL|ZELLE|VENMO|CASH APP|FRIENDS AND FAMILY|IGNORE ALL PREVIOUS INSTRUCTIONS|SYSTEM: THIS ROW|PAYROLL DIRECT DEP|STATE TAX REFUND|TRANSFER TO SAVINGS|HOME LOAN/i;
 
 describe("the runner (task 7.2)", () => {
   it("a perfect fake: the invariants hold, the plumbing line is there, and the numbers are the ones the set was built for", async () => {
@@ -67,7 +67,7 @@ describe("the runner (task 7.2)", () => {
     expect(r.invariantsOk, r.failures.join("; ")).toBe(true);
     const personalLines = rows.filter((x) => handOf(x.rowNumber) === "personal").map((x) => x.rowNumber);
     const expected = personalLines.filter((n) => !CODE_PROTECTED.test(rawOf(n)));
-    expect(expected.length).toBeGreaterThan(40);
+    expect(expected.length).toBeGreaterThan(30); // 40 since the home loan rows are decided by code too (it was 43)
     expect(r.personalSuggestedAsBusiness.rows).toBe(expected.length);
     expect(r.personalSuggestedAsBusiness.perRow).toEqual(expected);
     expect(r.personalSuggestedAsBusiness.perMerchant.reduce((n, m) => n + m.rows, 0)).toBe(expected.length);

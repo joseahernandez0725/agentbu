@@ -98,7 +98,7 @@ export const es: TxStrings = {
   },
   ruleNames: {
     rent: "alquiler", utilities: "servicios (luz, agua)", insurance: "seguro", "bank fees": "comisiones del banco", payroll: "nómina", "tax agency": "impuestos",
-    health: "salud", salary: "sueldo o depósito directo", "tax refund": "reembolso de impuestos", groceries: "supermercado", streaming: "entretenimiento en línea", "food delivery": "comida a domicilio", phone: "teléfono", fuel: "gasolina", invoice: "factura", "card processor": "pago de tarjetas",
+    health: "salud", "home loan": "préstamo de la casa", salary: "sueldo o depósito directo", "tax refund": "reembolso de impuestos", groceries: "supermercado", streaming: "entretenimiento en línea", "food delivery": "comida a domicilio", phone: "teléfono", fuel: "gasolina", invoice: "factura", "card processor": "pago de tarjetas",
   },
   ruleReason: (name) => `Regla: ${name}.`,
   removedCount: (n) => `${n} ${n === 1 ? "número quitado" : "números quitados"}`,

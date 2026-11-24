@@ -1,9 +1,51 @@
-# Transactions: hand-over for the architect (business-data, tasks 8 and 11)
+# Transactions: hand-over for the architect (business-data)
 
-Written 23 Nov 2026. **Nothing in this file has been run against production.** The work was done on a local machine and the test
-database. The owner or the architect runs the steps below.
+## Status (24 Nov 2026, end of the business-data spec)
 
-## What exists, and what does not
+**What was built.** A bank CSV is read on the owner's computer. Code removes private numbers and the names of person-to-person payments, and
+decides what is obvious (health, the owner's home loan, salary and refunds in, own-account transfers, text that reads like an instruction). The
+on-device model (Gemini Nano in desktop Chrome) only **suggests**; only the owner's rules put a row in "Goes to the cloud". The owner sets a
+percentage for mixed bills. Optional, each behind its own consent: a cloud summary of the business column (Gemini) and **Send to my business**
+(`POST /api/transactions`, replace-not-add by Row_Key, the base re-checks every row). Also: an invented example year of Demo Home Repairs, its
+seed file, a hosted page, English and Spanish, the evaluation tools, the manual check. The last rule added (24 Nov) is the home loan one
+(requirement 6.15), from the owner's check of the published page.
+
+**Evaluation figures, and what they do and do not show.** Real model, `eval/set.csv` (**205 invented rows, 97 merchants**, labelled by the
+owner), **the owner's laptop, Chrome 157, Linux**, **Gemini Nano**, **one run each**: personal rows suggested as business 14 of 67 (run 1) and
+8 of 67 (run 2, after the fixes); business rows suggested as business 74 of 96 in both; owner clicks 35 then 30; median 5.8 s then 5.6 s per
+merchant; 0 requests, 0 planted items in outbound text, 0 rows in the payload without an owner action in both. Limits: one machine, one run
+each, the rules were tuned on that same set (run 2 is not an independent test), Gemini Nano exists only in desktop Chrome, and a model answer
+is not stable across days and files (the home loan row was suggested as business in the owner's check of the published page although the
+two runs did not suggest it). **The real model was not re-run after the home loan rule.** The fake-model report
+(`docs/eval-transactions.md`) is a plumbing run and makes no accuracy claim; 24 Nov: 0 personal rows suggested, invariants ok, 53 rows decided
+by code. The full tables: `apps/contentbu/private-capture/docs/eval-transactions-real.md`.
+
+**What is in production, and when** (the architect's facts: deploy 2, 24 Nov). Migration `0009` is applied in Neon. Revision
+`contentbu-api-00010-reh` serves `POST /api/transactions`. The transactions page is published at
+`https://contentbu.web.app/private-capture/transactions.html`. The owner checked it in his Chrome with the real model and the production App
+Check: classification on the device, Confirm suggestions and the cloud summary (three sentences, totals checked) worked. **The demo-year seed
+was not run in production**, because nothing reads the table yet. `main` equals `business-data` as of that deploy; the home loan rule
+(24 Nov, after the deploy) is **not in production** until the next release (the `hosting` step publishes the page's code).
+
+**What was cut.** Task 9 (money facts: the computation, the read route, the table, properties B9 and B8b) and task 10 (the cloud explanation) by
+the owner's decision. Task 13 (retract what was sent) is out of scope. So nothing reads the stored rows back, and there is no way to delete
+what was sent.
+
+**What stays open.**
+1. **Question 19.** The Row_Key is a plain hash of the original amount, date, direction, cleaned text and a counter. Someone with the database can
+   test guesses against it and confirm a mixed bill's original amount, and from it the percentage. A key with a device secret would hide this
+   but would count one file twice after a cleared browser or on a second computer.
+2. **The code layer cannot catch a name or an address inside an ordinary description.** It removes numbers, emails, phones and accounts, and
+   person-to-person payments.
+3. **The device model almost never answers mixed.** The owner sets mixed bills himself (16 merchants in the evaluation set).
+4. **Task 8.5, the live send check, was not done**: nobody sent rows to the base from the page and replaced one after a new percentage. The route
+   and the replace-not-add rule are covered by tests only.
+5. **The suggestions are not accurate** (8 of 67 personal rows still suggested as business in run 2); that is why they wait for the owner.
+
+The sections below were written on 23 Nov, before the production deploy. Steps 1 and 2 were done by the architect on 24 Nov; Step 3 (the seed)
+was not.
+
+## What exists, and what does not (as of 23 Nov)
 
 | | State |
 |---|---|

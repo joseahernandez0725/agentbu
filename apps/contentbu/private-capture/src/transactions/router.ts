@@ -19,7 +19,7 @@
  */
 import type { ClockPort, TransactionModelPort } from "../ports";
 import type { DeviceState } from "../types";
-import { matchHealth, matchOther, matchOwnTransfer, matchPersonalIn, matchUniversal } from "./basicRules";
+import { matchHealth, matchHome, matchOther, matchOwnTransfer, matchPersonalIn, matchUniversal } from "./basicRules";
 import { looksLikeInstruction } from "./instructionShape";
 import { CUSTOMER_PAYMENT, PAYMENT_TO_A_PERSON } from "./codeLayer";
 import { buildTurn } from "./prompt";
@@ -144,7 +144,8 @@ export async function classifyRows(
     } else {
       // Health and medical money is personal for any business, decided by code before the model (and before the universal rules,
       // so that a health row never goes out by another rule: wrongly keeping a row is safe, wrongly sending one is not).
-      const health = matchHealth(cleaned, direction);
+      // The owner's home loan is decided here too (`matchHome`): it is personal, the model never sees it, and the Reason is "home loan".
+      const health = matchHealth(cleaned, direction) ?? matchHome(cleaned, direction);
       const universal = health ? null : matchUniversal(cleaned, direction);
       if (health) {
         decision = { label: health.label, source: "basic-rules", reason: `rule:${health.name}` };

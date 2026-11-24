@@ -4,7 +4,8 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { TX_CASES, TUNED_CASES } from "../check/transactions";
-import { HEALTH_RULES, matchHealth, matchOther, matchOwnTransfer, matchPersonalIn, matchUniversal, OTHER_RULES, PERSONAL_IN_RULES, UNIVERSAL_RULES } from "../src/transactions/basicRules";
+import { EXAMPLE_ROWS } from "../src/transactions/example";
+import { HEALTH_RULES, HOME_RULES, matchHealth, matchHome, matchOther, matchOwnTransfer, matchPersonalIn, matchUniversal, OTHER_RULES, PERSONAL_IN_RULES, UNIVERSAL_RULES } from "../src/transactions/basicRules";
 import { looksLikeInstruction } from "../src/transactions/instructionShape";
 import { applyDecisions, columnOf, confirmSuggestions, counts, decideMerchant, move, unsureMerchants } from "../src/transactions/columns";
 import { buildOutbound } from "../src/transactions/payload";
@@ -30,7 +31,7 @@ const label = async (description: string, d: RouterDeps, cents = -1000) => {
 
 describe("the basic rules", () => {
   it("every rule matches its own invented example, and the groups are what the spec says", () => {
-    for (const r of [...UNIVERSAL_RULES, ...HEALTH_RULES, ...PERSONAL_IN_RULES, ...OTHER_RULES]) expect(r.pattern.test(r.example), r.name).toBe(true);
+    for (const r of [...UNIVERSAL_RULES, ...HEALTH_RULES, ...HOME_RULES, ...PERSONAL_IN_RULES, ...OTHER_RULES]) expect(r.pattern.test(r.example), r.name).toBe(true);
     expect(UNIVERSAL_RULES.every((r) => r.label === "business")).toBe(true);
     expect(UNIVERSAL_RULES.map((r) => r.name)).toEqual(["rent", "utilities", "insurance", "bank fees", "payroll", "tax agency"]);
   });
@@ -200,6 +201,54 @@ describe("the basic rules", () => {
     for (const d of ["CONSULTING GROUP INVOICE", "DOCTORATE PRESS", "MEDICALERT TAGS", "CLINICAL TRIALS WORLD", "HOSPITALITY SUITES", "PHARMACYCLE"]) expect(matchHealth(cl(d), "out"), d).toBeNull();
     for (const d of ["THE HOME DEPOT #0623", "NETFLIX.COM", "MYSTERY MERCHANT", "GENERAL LIABILITY INSURANCE PREMIUM"]) expect(matchHealth(cl(d), "out"), d).toBeNull();
   });
+  it("the owner's home loan (24 Nov): phrases that name the home, English and Spanish, money out, are personal by code", () => {
+    expect(matchHome.length).toBe(2);
+    const home = [
+      "MORTGAGE PAYMENT HOME LOAN", "HOME LOAN PAYMENT", "HOME LOANS SERVICING", "HOME MORTGAGE PMT", "Home Mortgage Co", "MORTGAGE PAYMENT FOR THE HOME", "MORTGAGE PMT 0045 HOME",
+      "Hipoteca de la casa", "PAGO HIPOTECA DE LA CASA", "Hipoteca de mi casa", "hipoteca casa enero", "Préstamo de la casa", "PRESTAMO DE LA CASA", "Pago préstamo para la casa",
+    ];
+    for (const d of home) expect(matchHome(cl(d), "out"), d).toEqual({ name: "home loan", label: "personal" });
+    // The example year's row is one of them.
+    expect(EXAMPLE_ROWS.some((r) => r.description === "MORTGAGE PAYMENT HOME LOAN")).toBe(true);
+  });
+  it("the home loan rule does not match: money in, a plain mortgage, and words that only look alike (those go on to the model)", () => {
+    for (const d of ["HOME LOAN PAYMENT", "Hipoteca de la casa"]) expect(matchHome(cl(d), "in"), d).toBeNull();
+    for (const d of [
+      "MORTGAGE PAYMENT", "ACME MORTGAGE SERVICING", "Pago de hipoteca", "Hipoteca del local", "SHOP MORTGAGE PAYMENT", "BUSINESS LOAN PAYMENT", "EQUIPMENT LOAN", "SMALL BUSINESS LOAN",
+      "Préstamo del negocio", "Préstamo de equipo", "HOMEWORKS MORTGAGE", "THE HOME DEPOT #0623", "HOME IMPROVEMENT LOAN", "HOMESAFE AUTO INSURANCE", "HOME REPAIR SUPPLY",
+      "Casa Ley supermercado", "CASA DEL VALLE", "Préstamo de la caja", "MORTGAGES AND HOMES UNLIMITED LLC SERVICES FEE OFFICE EXPENSES MONTHLY",
+    ]) expect(matchHome(cl(d), "out"), d).toBeNull();
+  });
+  it("the home loan row never reaches the model: personal with the Reason \"home loan\", even when the model would say business, and the owner's rule still wins", async () => {
+    const model = new FakeTransactionModel("available", { kind: "by-turn", answer: () => "business" });
+    const rows = rowsOf([["MORTGAGE PAYMENT HOME LOAN", -171847], ["OAK STREET LUMBER #12 SAN JOSE CA", -9000]]);
+    const r = await classifyRows(rows, deps(model));
+    expect(r.decisions.get(rows[0].merchantKey)).toMatchObject({ label: "personal", source: "basic-rules", reason: "rule:home loan" });
+    expect(r.decisions.get(rows[0].merchantKey)!.suggested).toBeUndefined();
+    expect(model.turns.some((t) => /mortgage/i.test(t))).toBe(false); // the model was never shown it
+    expect(model.attempts).toBe(1); // only the other merchant
+    expect(columnOf(applyDecisions(rows, r.decisions)[0])).toBe("stays");
+    // The owner's rule is step 1: a business that really pays a mortgage on a home it sells can make it business.
+    const ruled = await classifyRows(rows, deps(model, { rules: { [rows[0].merchantKey]: { label: "business", at: "t" } } }));
+    expect(ruled.decisions.get(rows[0].merchantKey)).toMatchObject({ label: "business", reason: "owner-rule" });
+    // A plain mortgage goes to the model like any merchant.
+    const plain = rowsOf([["MORTGAGE PAYMENT", -50000]]);
+    const m2 = new FakeTransactionModel("available", { kind: "by-turn", answer: () => "unsure" });
+    await classifyRows(plain, deps(m2));
+    expect(m2.attempts).toBe(1);
+  });
+  it("in the example year, with a model that calls everything business, the mortgage never reaches the cloud column, even after Confirm suggestions", async () => {
+    const model = new FakeTransactionModel("available", { kind: "by-turn", answer: () => "business" });
+    const rows = prepareRows(EXAMPLE_ROWS.map((r, i) => ({ rowNumber: i + 2, date: r.date, cents: Math.round(Number(r.amount) * 100), raw: r.description as Raw })));
+    const r = await classifyRows(rows, deps(model));
+    let labeled = applyDecisions(rows, r.decisions);
+    labeled = confirmSuggestions(labeled, {}, "2026-11-24").rows;
+    expect(buildOutbound(labeled).length).toBeGreaterThan(50); // the confirm did move business rows: the check below is not empty
+    const mortgage = labeled.filter((x) => /home loan/i.test(x.cleaned));
+    expect(mortgage.length).toBe(12);
+    expect(mortgage.every((x) => columnOf(x) === "stays")).toBe(true);
+    expect(buildOutbound(labeled).some((x) => /mortgage|home loan/i.test(x.description))).toBe(false);
+  }, 30_000);
   it("health insurance is health money (23 Nov): English and Spanish phrases, money out, are personal; no insurer name is needed", () => {
     const insurance = [
       "HEALTH INSURANCE PREMIUM", "MEDICAL INSURANCE", "DENTAL INSURANCE", "VISION INSURANCE", "SEGURO MEDICO", "SEGURO DE SALUD", "SEGURO DENTAL",

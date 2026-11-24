@@ -65,6 +65,27 @@ export const HEALTH_RULES: readonly BasicRule[] = [
     example: "FAMILY CLINIC DOCTOR COPAY",
   },
 ];
+/**
+ * HOME_RULES say `personal` for ANY business, in code, before the model: a phrase that names the owner's own home loan (24 Nov, the
+ * owner's check of the published page: the real model suggested a home mortgage payment as business, it was confirmed, and the cloud
+ * summary called it the business's largest expense). Money OUT only.
+ *
+ * Decided and documented here:
+ *  - The phrase must name the HOME: `home loan`, `home mortgage`, `mortgage` with `home` near it (either order), and the Spanish
+ *    `hipoteca de la casa` (also `del`, `para`, `mi`, `nuestra`), `hipoteca ... casa` and `préstamo de la casa`.
+ *  - A plain `mortgage` with no home word is NOT matched: a business's own loan goes on to the model like any merchant.
+ *  - Words only: `HOMEWORKS`, `HOME DEPOT`, a `home improvement loan` or a `casa` of another kind do not match.
+ *  - A wrong match only keeps a row on the device, which the owner can move (and then a rule wins); a wrong miss would not be safe.
+ */
+export const HOME_RULES: readonly BasicRule[] = [
+  {
+    name: "home loan",
+    label: "personal",
+    pattern: /\bhome\s+(?:loan|mortgage)s?\b|\bmortgage\b.{0,30}?\bhome\b|\bhome\b.{0,30}?\bmortgage\b|\bhipoteca\s+(?:de|del|para)\s+(?:la\s+|mi\s+|nuestra\s+)?casa\b|\bhipoteca\b.{0,20}?\bcasa\b|\bpr[eé]stamo\s+(?:de|para)\s+(?:la\s+|mi\s+|nuestra\s+)?casa\b/i,
+    example: "MORTGAGE PAYMENT HOME LOAN",
+    direction: "out",
+  },
+];
 /** A merchant that sells to businesses is not a health row (see above). */
 export const HEALTH_SUPPLIER_WORDS = /\b(?:suppl(?:y|ies)|wholesale|equipment|distribut\w*|vendors?|inventory|mayorista|suministros?|insumos|equipos?|distribuidora|proveedor(?:es)?|materiales)\b/i;
 
@@ -131,6 +152,11 @@ export function matchHealth(cleaned: Cleaned, direction: Direction): RuleMatch |
   return firstMatch(HEALTH_RULES, cleaned);
 }
 
+/** Step 2, next to health: a phrase that names the owner's home loan, money OUT, is `personal` for any business (see `HOME_RULES`). */
+export function matchHome(cleaned: Cleaned, direction: Direction): RuleMatch | null {
+  if (direction !== "out") return null;
+  return firstMatch(HOME_RULES, cleaned);
+}
 /** Step 4 of the Decision_Order: the other rules, after the model or when there is none. */
 export function matchOther(cleaned: Cleaned, _direction: Direction): RuleMatch | null {
   return firstMatch(OTHER_RULES, cleaned);

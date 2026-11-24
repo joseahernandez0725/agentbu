@@ -261,7 +261,7 @@ export const en: TxStrings = {
   },
   ruleNames: {
     rent: "rent", utilities: "utilities", insurance: "insurance", "bank fees": "bank fees", payroll: "payroll", "tax agency": "tax agency",
-    health: "health care", salary: "salary or direct deposit", "tax refund": "tax refund", groceries: "groceries", streaming: "streaming", "food delivery": "food delivery", phone: "phone", fuel: "fuel", invoice: "invoice", "card processor": "card payout",
+    health: "health care", "home loan": "home loan", salary: "salary or direct deposit", "tax refund": "tax refund", groceries: "groceries", streaming: "streaming", "food delivery": "food delivery", phone: "phone", fuel: "fuel", invoice: "invoice", "card processor": "card payout",
   },
   ruleReason: (name) => `Rule: ${name}.`,
   removedCount: (n) => `${n} ${n === 1 ? "number" : "numbers"} removed`,
