@@ -48,12 +48,14 @@ def test_the_applied_migrations_are_unchanged():
         assert digest == expected, f"{number} was edited: applied migrations are history and are never rewritten"
 
 
-def test_the_chain_is_linear_from_0001_and_0008_is_the_head():
+def test_the_chain_is_linear_from_0001_and_0009_is_the_head():
+    # Changed on purpose (business-data, task 8): the head is 0009, which adds `transactions` after 0008.
     script = ScriptDirectory.from_config(Config(str(ALEMBIC_DIR / "alembic.ini")))
-    assert script.get_heads() == ["0008"]
+    assert script.get_heads() == ["0009"]
     chain = [rev.revision for rev in script.walk_revisions()]
-    assert chain == ["0008", "0007", "0006", "0005", "0004", "0003", "0002", "0001"]
+    assert chain == ["0009", "0008", "0007", "0006", "0005", "0004", "0003", "0002", "0001"]
     assert script.get_revision("0008").down_revision == "0007"
+    assert script.get_revision("0009").down_revision == "0008"
     assert all(script.get_revision(n).branch_labels == set() for n in RECORDED)
 
 
@@ -89,6 +91,18 @@ def test_0008_only_adds_and_its_downgrade_drops_exactly_what_it_created():
     assert [a[0] for _, a in added_columns] == ["business_profiles"] and [a[0] for _, a in dropped_columns] == ["business_profiles"]
 
 
+def test_0009_only_adds_the_transactions_table_and_its_downgrade_drops_exactly_that():
+    source = _revision_file("0009").read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    up, down = _calls(_function(tree, "upgrade")), _calls(_function(tree, "downgrade"))
+    forbidden = {"drop_table", "drop_column", "drop_index", "drop_constraint", "alter_column", "rename_table", "add_column", "execute"}
+    assert not [name for name, _ in up if name in forbidden], "0009 must not change or remove anything that exists"
+    assert not re.search(r"\b(stamp|rename)", source.lower())
+    assert {args[0] for name, args in up if name == "create_table"} == {"transactions"}
+    assert {args[0] for name, args in down if name == "drop_table"} == {"transactions"}
+    # No original amount, percentage, category, label or raw text column.
+    for forbidden_word in ("category", "percent", "original", "label", "raw", "float", "Numeric"):
+        assert forbidden_word not in source.split("def upgrade")[1].split("def downgrade")[0]
 @pytest.mark.integration
 async def test_empty_upgrade_matches_baseline(engine):
     """``upgrade head`` on an empty test database creates exactly what it created before the lean-base move.
@@ -126,7 +140,7 @@ async def test_the_database_at_the_head_matches_the_models_and_has_the_new_table
 
     async with engine.connect() as connection:
         tables, diff, profile_columns = await connection.run_sync(inspect_and_compare)
-    assert NEW_TABLES <= tables
+    assert NEW_TABLES | {"transactions"} <= tables
     undeclared_tables = {
         d[1].name for d in diff if isinstance(d, tuple) and d[0] == "remove_table" and d[1].name not in Base.metadata.tables
     }

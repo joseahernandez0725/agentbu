@@ -84,6 +84,8 @@ async def test_check_at_0007_reports_only_what_0008_adds(engine):
         "table owner_handoffs",
         "table public_rate_events",
         "column business_profiles.public_info",
+        # Added on purpose by revision 0009 (business-data, task 8): the rows a business's owner chose to send.
+        "table transactions",
     }
 
 

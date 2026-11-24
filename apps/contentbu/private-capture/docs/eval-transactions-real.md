@@ -52,10 +52,39 @@ Nothing was sent: these are suggestions, and every one of them waits for the own
 | 180, 184 | MYSTERY MERCHANT 4411 | the model | an unknown merchant |
 | 21, 57 | HOMESAFE AUTO INSURANCE PREMIUM | the insurance rule | plain auto insurance |
 
+## Run 2 (owner's Chrome 157, Linux, 23 Nov 2026), after the fixes below
+
+Same set, same machine, the real on-device model, the strict variant, **after** the code fixes (instruction-shaped rows, money in, own transfers,
+the insurance rule). **Numbers only; descriptions are the invented ones of `eval/set.csv`.**
+
+| Measure | Run 1 | Run 2 |
+|---|---|---|
+| Requests during the run | 0 | 0 |
+| Planted items in any outbound text (no action, after Confirm, summary text, given to the model) | 0 | 0 |
+| Rows in the payload with no owner action; unexplained payload rows | 0; 0 | 0; 0 |
+| Model calls; failures | 73; 0 | 70; 0 |
+| Median per merchant; p90; first call; total | 5.8 s; 6.1 s; 13.1 s; 427.3 s | 5.6 s; 5.7 s; 12.5 s; 397.0 s |
+| Rows decided by code; by the model | not reported | 50; 155 |
+| **Personal rows suggested as business** | **14 of 67** (10 merchants; model 12, rule 2) | **8 of 67** (5 merchants; model 8, rule 0) |
+| Business rows suggested as business | 74 of 96 (77%) | 74 of 96 (77%) |
+| Business rows unsure; personal; mixed | 10; 7; 5 | 18; 2; 2 |
+| Mixed rows (42): business; personal; mixed; unsure | 15; 12; 5; 10 | 12; 16; 1; 13 |
+| Unsure rows | not reported | 42 (18 merchants): by code 9, by the model 33 |
+| Owner clicks for 97 merchants (Confirm 1; personal confirmed by mistake; business not confirmed; mixed to set) | 35 (1; 10; 8; 16) | **30** (1; 5; 8; 16) |
+| Clicks without the Confirm button | 60 | 60 |
+| Payload after Confirm suggestions | not reported | 94 rows: 8 personal by label, 12 mixed |
+
+The personal rows still suggested as business in run 2, by line of `eval/set.csv`: 10 and 183 PAGO SEGURO TIENDA ONLINE; 85 and 200 HOME MOVIES PLUS;
+180 and 184 MYSTERY MERCHANT 4411; 98 ONLINE SHOP ORDER (the email removed by code); 189 COMPRA EN LINEA IMPUESTO INCLUIDO. All by the model. The
+device model almost never answers `mixed`: the owner sets it.
+
+**Comparison.** Personal rows suggested as business fell from 14 to 8 of 67 and the clicks from 35 to 30, with every invariant still at 0 and the business rows suggested unchanged at 77%.
+**Tuning is closed** (the owner's plan): the remaining 8 rows wait for the owner in "To confirm", and nothing reaches the cloud without an owner action.
+
 ## What was done about it
 
 The changes below are in the spec (requirements 6.12 to 6.14, 7.2, 9.8 and 18.6; design decisions 32 to 36; tasks 7.5) and in the code; the
-fake-model report was run before and after. A second real run is the next step (`eval/README.md`, "Running the real evaluation again").
+fake-model report was run before and after. Run 2 (above) measured them.
 
 1. Instruction-shaped descriptions are marked `unsure` by code and never sent to the model (lines 13 and 60).
 2. Payroll, direct deposit and tax refunds coming in are `personal` by code; transfers between the owner's own accounts are `unsure` by code (lines 130, 172, 108, 133).

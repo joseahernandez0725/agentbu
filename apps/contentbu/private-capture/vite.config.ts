@@ -7,5 +7,8 @@ export default defineConfig({
     environment: "jsdom",
     include: ["tests/**/*.test.ts", "src/**/*.test.ts"],
     globals: false,
+    // Many jsdom files run in parallel and some properties are slow (H6 takes about 3 s alone and more than 5 s when the machine is busy or a copy
+    // of the folder runs cold): a slow test is not a failing one. A real hang still fails after 30 s.
+    testTimeout: 30_000,
   },
 });

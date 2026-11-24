@@ -5,7 +5,8 @@ import { createFirebaseTransactionDevice } from "../src/firebase/transactionDevi
 import { createFirebaseCloudSummary } from "../src/firebase/cloudSummary";
 import { createFirebaseRemote } from "../src/firebase/remoteConfig";
 import type { CloudSummaryPort, RemotePort, TransactionModelPort } from "../src/ports";
-import { browserStorage } from "../src/settings";
+import { browserStorage, readBackend, readToken } from "../src/settings";
+import { createTransactionSendClient, type TransactionSendPort } from "../src/transactions/sendClient";
 import { mountTransactions } from "./transactions";
 import "./styles.css";
 
@@ -19,16 +20,20 @@ async function start(): Promise<void> {
   let model: TransactionModelPort | null = null;
   let cloud: CloudSummaryPort | null = null;
   let remote: RemotePort | null = null;
+  let send: TransactionSendPort | null = null;
   if (import.meta.env.MODE === "fakes" && params.has("fakes")) {
     const fakes = await import("./txFakes");
     model = fakes.fakeTransactionModel(params.get("fakes"));
     ({ cloud, remote } = fakes.fakeCloudSummary(params.get("fakes")));
+    send = fakes.fakeTransactionSend(params.get("fakes"));
   } else if (parsed.ok) {
     model = createFirebaseTransactionDevice(parsed.config);
     // Nothing is loaded or requested here: Firebase, App Check and Remote Config start only when the owner asks for the summary.
     cloud = createFirebaseCloudSummary(parsed.config);
     remote = createFirebaseRemote(parsed.config);
   }
-  mountTransactions(document.getElementById("app")!, { storage, model, cloud, remote });
+  // The send client reads the server address and the token of the capture page's settings at send time; it works with no Firebase setup.
+  if (!send) send = createTransactionSendClient({ backendUrl: () => readBackend(storage, parsed.ok ? parsed.config.backendUrl : ""), token: () => readToken(storage) });
+  mountTransactions(document.getElementById("app")!, { storage, model, cloud, remote, send });
 }
 void start();

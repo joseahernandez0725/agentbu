@@ -88,6 +88,22 @@ export interface TxStrings {
   movedN: (n: number) => string;
   needsPercent: string;
   mixedStays: string;
+  sendTitle: string;
+  sendNote: string;
+  sendButton: string;
+  sendSending: string;
+  sendNothing: string;
+  sendSaved: (saved: number, already: number) => string;
+  sendStays: string;
+  sendConsentTitle: string;
+  sendConsentWhat: string;
+  sendConsentTo: string;
+  sendConsentReplace: string;
+  sendConsentChange: string;
+  sendConsentAllow: string;
+  sendConsentDecline: string;
+  sendConsentToggle: string;
+  sendProblems: Record<"unauthorized" | "forbidden" | "rate-limited" | "invalid" | "unreachable" | "unexpected" | "not-configured" | "too-many" | "nothing" | "declined", string>;
   summaryTitle: string;
   summaryNote: string;
   summaryButton: string;
@@ -246,6 +262,33 @@ export const en: TxStrings = {
   movedN: (n) => `${n} ${n === 1 ? "row" : "rows"} moved.`,
   needsPercent: "This is a mixed bill. Set a business percentage first; it stays on this device until you do.",
   mixedStays: "Mixed: it stays here until you set a percentage.",
+  sendTitle: "Send to my business",
+  sendNote: "Optional. It sends only the rows now in \"Goes to the cloud\" to your business's account, and only when you click. The rows in \"Stays on this device\" are never sent.",
+  sendButton: "Send to my business",
+  sendSending: "Sending...",
+  sendNothing: "Nothing to send yet: no row is in \"Goes to the cloud\".",
+  sendSaved: (saved, already) => `${saved} ${saved === 1 ? "row" : "rows"} saved.${already > 0 ? ` ${already} ${already === 1 ? "was" : "were"} already there.` : ""}`,
+  sendStays: "Sending the same rows again does not add them twice: it replaces them. Rows already saved stay saved; a way to remove them is not built yet.",
+  sendConsentTitle: "Send these rows to your business?",
+  sendConsentWhat: "Only the rows now in \"Goes to the cloud\" would be sent, as they are listed on this screen: the date, whether the money came in or went out, the amount that counts (a mixed bill sends only its share), the cleaned description, and a code that identifies the bank row. Never a row from \"Stays on this device\", never the original amount, the percentage, a category or the text of your file.",
+  sendConsentTo: "They go to your business's account on the server set in the settings of the capture page, with your token. Nothing goes to a model.",
+  sendConsentReplace: "Sending the same rows again does not add them twice. A new percentage replaces the share saved before.",
+  sendConsentChange: "You can change this answer here at any time. It is separate from the other cloud answers.",
+  sendConsentAllow: "Allow and send",
+  sendConsentDecline: "Not now",
+  sendConsentToggle: "Allow sending my business rows",
+  sendProblems: {
+    unauthorized: "The token was not accepted. Check it in the settings of the capture page. Nothing was saved.",
+    forbidden: "This token is not allowed to send rows. Use the browser extension token of your business. Nothing was saved.",
+    "rate-limited": "Too many sends this hour. Try again later. Nothing was saved.",
+    invalid: "The server did not accept these rows, so nothing was saved. Check that no row holds a private number.",
+    unreachable: "Could not reach the server. Nothing was saved. Try again.",
+    unexpected: "The server answered something this page does not understand. Try again.",
+    "not-configured": "Set the server address and your token in the settings of the capture page first.",
+    "too-many": "More than 500 rows are in \"Goes to the cloud\". Send them in smaller files; nothing was sent.",
+    nothing: "There is nothing to send.",
+    declined: "Sending is off. Turn it on below if you want it.",
+  },
   summaryTitle: "Summary of your business column",
   summaryNote: "Optional. It uses only the rows in \"Goes to the cloud\", and only when you ask. The rows in \"Stays on this device\" are never used.",
   summaryButton: "Summarize my business column",

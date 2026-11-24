@@ -9,7 +9,7 @@ import { BUSINESS_LINE_KEY } from "../src/transactions/businessLine";
 import { RULES_KEY } from "../src/transactions/rules";
 import { SUMMARY_CONSENT_KEY } from "../src/transactions/summary";
 import { cloudSummaryInstruction } from "../src/transactions/summary";
-import { FakeCloudSummary, FakeRemote, FakeTransactionModel, MemoryStorage, SpyNetwork, type CloudSummaryScript, type TxScript } from "./fakes";
+import { FakeCloudSummary, FakeRemote, FakeTransactionModel, FakeTransactionSend, MemoryStorage, SpyNetwork, type CloudSummaryScript, type TxScript } from "./fakes";
 
 const CSV = [
   "Date,Description,Amount",
@@ -43,10 +43,10 @@ afterEach(() => { net.uninstall(); vi.restoreAllMocks(); });
 const seedInsurance = () => store.set(RULES_KEY, JSON.stringify({ "general liability insurance premium|out": { label: "business", at: "t" } }));
 const click = (sel: string) => (root.querySelector(sel) as HTMLElement).click();
 const text = () => root.textContent ?? "";
-async function open(model: FakeTransactionModel | null, opts: { csv?: string; strings?: typeof en; cloud?: FakeCloudSummary | null; remote?: FakeRemote | null } = {}) {
+async function open(model: FakeTransactionModel | null, opts: { csv?: string; strings?: typeof en; cloud?: FakeCloudSummary | null; remote?: FakeRemote | null; send?: FakeTransactionSend | null } = {}) {
   const app = mountTransactions(root, {
     storage: store, model, readFile: async () => opts.csv ?? CSV, ...(opts.strings ? { strings: opts.strings } : {}),
-    ...(opts.cloud !== undefined ? { cloud: opts.cloud } : {}), ...(opts.remote !== undefined ? { remote: opts.remote } : {}),
+    ...(opts.cloud !== undefined ? { cloud: opts.cloud } : {}), ...(opts.remote !== undefined ? { remote: opts.remote } : {}), ...(opts.send !== undefined ? { send: opts.send } : {}),
   });
   await app.chooseFile(new File(["x"], "a.csv"));
   click("#tx-continue");

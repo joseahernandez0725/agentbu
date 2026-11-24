@@ -1323,6 +1323,113 @@
    ],
    "primary_key_name": "pk_rate_events",
    "uniques": []
+  },
+  "transactions": {
+   "columns": [
+    {
+     "name": "id",
+     "type": "UUID",
+     "nullable": false,
+     "server_default": null
+    },
+    {
+     "name": "business_id",
+     "type": "UUID",
+     "nullable": false,
+     "server_default": null
+    },
+    {
+     "name": "row_key",
+     "type": "VARCHAR(64)",
+     "nullable": false,
+     "server_default": null
+    },
+    {
+     "name": "date",
+     "type": "DATE",
+     "nullable": false,
+     "server_default": null
+    },
+    {
+     "name": "direction",
+     "type": "VARCHAR(3)",
+     "nullable": false,
+     "server_default": null
+    },
+    {
+     "name": "share_cents",
+     "type": "BIGINT",
+     "nullable": false,
+     "server_default": null
+    },
+    {
+     "name": "description",
+     "type": "VARCHAR(120)",
+     "nullable": false,
+     "server_default": null
+    },
+    {
+     "name": "created_at",
+     "type": "TIMESTAMP WITH TIME ZONE",
+     "nullable": false,
+     "server_default": "now()"
+    },
+    {
+     "name": "updated_at",
+     "type": "TIMESTAMP WITH TIME ZONE",
+     "nullable": false,
+     "server_default": "now()"
+    }
+   ],
+   "primary_key": [
+    "id"
+   ],
+   "primary_key_name": "pk_transactions",
+   "checks": [
+    {
+     "name": "ck_transactions_direction_valid",
+     "text": "direction::text = ANY (ARRAY['in'::character varying, 'out'::character varying]::text[])"
+    }
+   ],
+   "uniques": [
+    {
+     "name": "uq_transactions_business_id",
+     "columns": [
+      "business_id",
+      "row_key"
+     ]
+    }
+   ],
+   "foreign_keys": [
+    {
+     "name": "fk_transactions_business_id_businesses",
+     "columns": [
+      "business_id"
+     ],
+     "referred_table": "businesses",
+     "referred_columns": [
+      "id"
+     ],
+     "ondelete": "CASCADE"
+    }
+   ],
+   "indexes": [
+    {
+     "name": "ix_transactions_business_id",
+     "columns": [
+      "business_id"
+     ],
+     "unique": false
+    },
+    {
+     "name": "uq_transactions_business_id",
+     "columns": [
+      "business_id",
+      "row_key"
+     ],
+     "unique": true
+    }
+   ]
   }
  }
 }

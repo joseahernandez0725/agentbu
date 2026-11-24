@@ -29,6 +29,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from starlette.middleware.cors import CORSMiddleware
 
+from agentbu.api.transactions import router as transactions_router
 from agentbu.api.uploads import MULTIPART_OVERHEAD, UploadLimit
 from agentbu.auth.errors import AuthenticationError, ForbiddenError, PublicClosedError, RateLimitExceeded
 from agentbu.components.nebius import NebiusDailyLimitError, NebiusError
@@ -44,6 +45,7 @@ from agentbu.style.capabilities import InvalidLanguagesError
 from agentbu.style.loader import UnknownStylePackError
 from agentbu.tools.app_check import build_app_check_gate
 from agentbu.tools.public import check_public_settings
+from agentbu.transactions import DuplicateRowKey, InvalidTransactionError, PrivateDataInDescription, TransactionStoreError
 
 NEBIUS_FAILURE_MESSAGE = "Content generation failed. Please try again."
 
@@ -82,6 +84,8 @@ def create_app(
     for plugin in plugins:
         plugin.register(app, ctx)
 
+    # The base's own route: the rows of a business that its owner chose to send (business-data, task 8).
+    app.include_router(transactions_router)
     if app.state.limits.cors_allowed_origins:
         # Bearer tokens need no cookies, so credentials stay off and "*" is never combined
         # with them. An empty setting adds no CORS middleware: no cross-origin access.
@@ -132,6 +136,23 @@ def create_app(
             for e in exc.errors()
         ]
         return _json(422, detail=errors, code="validation")
+
+    # Transactions: every answer is generic. It names no value, no row and no index, so a description cannot leak into an error body.
+    @app.exception_handler(PrivateDataInDescription)
+    async def _private_data(_: Request, exc: PrivateDataInDescription) -> JSONResponse:
+        return _json(422, detail="A description holds private data.", code="private_data_in_description")
+
+    @app.exception_handler(DuplicateRowKey)
+    async def _duplicate_row_key(_: Request, exc: DuplicateRowKey) -> JSONResponse:
+        return _json(422, detail="A row key is repeated.", code="duplicate_row_key")
+
+    @app.exception_handler(InvalidTransactionError)
+    async def _invalid_transaction(_: Request, exc: InvalidTransactionError) -> JSONResponse:
+        return _json(422, detail="The rows are not valid.", code="validation")
+
+    @app.exception_handler(TransactionStoreError)
+    async def _transaction_store(_: Request, exc: TransactionStoreError) -> JSONResponse:
+        return _json(500, detail="The rows could not be stored.", code="store_unavailable")
 
     @app.exception_handler(NotFoundError)
     async def _not_found(_: Request, exc: NotFoundError) -> JSONResponse:

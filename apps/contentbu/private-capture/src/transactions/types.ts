@@ -64,11 +64,15 @@ export interface MerchantRule {
   at: string;
 }
 
-/** Exactly what is sent for one transaction (Requirement 11.2). Built in task 4.1. */
+/**
+ * Exactly what is sent for one transaction (Requirement 11.2, minimal version of 23 Nov): five fields and nothing else. The share is the
+ * signed amount that counts for the business, in integer cents (the share for a mixed row). No category, no percentage, no original
+ * amount, no label, no Reason, no raw text.
+ */
 export interface OutboundRow {
   date: string;
-  amount: string;
-  category: Category;
+  direction: Direction;
+  shareCents: Cents;
   description: string;
   rowKey: string;
 }

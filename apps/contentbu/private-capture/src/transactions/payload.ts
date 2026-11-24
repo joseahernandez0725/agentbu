@@ -1,10 +1,10 @@
 /**
- * What is sent: ONE pure function builds it from the Cloud_Column rows, with a fixed list of fields and nothing else. The Reason, the
+ * What is sent: ONE pure function builds it from the Cloud_Column rows, with a fixed list of five fields (the date, the direction, the share
+ * in integer cents, the cleaned description, the Row_Key) and nothing else. The Reason, the
  * label, the percentage, the Merchant_Key, the raw text, the rules and the original amount of a mixed row have no path into it.
  * A test feeds poisoned values in every other field and checks that none of them appears.
  */
 import { businessAmount, columnOf, type LabeledRow } from "./columns";
-import { formatCents } from "./money";
 import type { OutboundRow } from "./types";
 
 export const DESCRIPTION_MAX = 120;
@@ -18,13 +18,16 @@ export function truncateDescription(text: string): string {
   return (space > 0 ? cut.slice(0, space) : cut).trimEnd();
 }
 
+/** A control character cannot be sent (the base refuses it): it becomes a space. */
+const CONTROL = /[\u0000-\u001f\u007f]/g;
+
 export function buildOutbound(rows: readonly LabeledRow[]): OutboundRow[] {
   const out: OutboundRow[] = [];
   for (const row of rows) {
     if (columnOf(row) !== "cloud") continue;
     // Read the fields one by one: no spread of a row.
-    const { date, category, cleaned, rowKey } = row;
-    out.push({ date, amount: formatCents(businessAmount(row)), category, description: truncateDescription(cleaned), rowKey });
+    const { date, direction, cleaned, rowKey } = row;
+    out.push({ date, direction, shareCents: businessAmount(row), description: truncateDescription(cleaned).replace(CONTROL, " "), rowKey });
   }
   return out;
 }

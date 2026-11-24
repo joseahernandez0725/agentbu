@@ -4,6 +4,9 @@
 import type { ClockPort, CloudSummaryPort, RemotePort, StoragePort, TransactionModelPort } from "../src/ports";
 import { makeCancelToken } from "../src/summary/summarize";
 import { readSummaryConsent, summarizeBusinessColumn, writeSummaryConsent } from "../src/transactions/summary";
+import { buildOutbound } from "../src/transactions/payload";
+import { readSendConsent, writeSendConsent } from "../src/transactions/sendConsent";
+import { MAX_ROWS_PER_REQUEST, type TransactionSendPort, type TxSendFailure } from "../src/transactions/sendClient";
 import type { SummaryTotals } from "../src/transactions/summaryPayload";
 import type { DeviceState } from "../src/types";
 import { readBusinessLine, saveBusinessLine, BUSINESS_LINE_MAX, clearBusinessLine } from "../src/transactions/businessLine";
@@ -36,6 +39,8 @@ export interface TransactionsDeps {
   clock?: ClockPort;
   /** The cloud model for the summary of the business column, and Remote Config for its region parameter. Absent: the button says it is not available. */
   cloud?: CloudSummaryPort | null;
+  /** The client that sends the rows of the cloud column to the owner's business (task 8). Absent: the button says it is not set up. */
+  send?: TransactionSendPort | null;
   remote?: RemotePort | null;
   /** The date written in a rule. */
   today?: () => string;
@@ -108,7 +113,7 @@ export function mountTransactions(root: HTMLElement, deps: TransactionsDeps) {
   const directionText = (key: string) => (merchantDirection(key) === "in" ? t().directionIn : t().directionOut);
 
   function resetResults(): void {
-    txn = null; rows = null; stats = null; cancelled = false; checking = null; status = ""; tab = "stays"; limit.stays = PAGE; limit.cloud = PAGE; percentFor = null; dropSummary();
+    txn = null; rows = null; stats = null; cancelled = false; checking = null; status = ""; tab = "stays"; limit.stays = PAGE; limit.cloud = PAGE; percentFor = null; dropSummary(); dropSend();
   }
 
   function header(): HTMLElement {
@@ -386,11 +391,77 @@ export function mountTransactions(root: HTMLElement, deps: TransactionsDeps) {
     rules = nextRules;
     saveRules(deps.storage, rules);
     dropSummary(); // the sentences were about other rows
+    dropSend(); // the answer of a send was about other rows
   }
 
   // ---- the cloud summary of the business column (task 6A) ----
 
   /** The sentences are kept in memory only, for as long as the rows they describe are unchanged. */
+  // ---- sending the rows of the cloud column to the owner's business (task 8, minimal version) ----
+
+  /** The answer of the last send, in memory only; a number says which send it belongs to, so a late answer is ignored. */
+  let sendUi:
+    | { kind: "idle" }
+    | { kind: "consent" }
+    | { kind: "sending" }
+    | { kind: "done"; saved: number; already: number }
+    | { kind: "problem"; problem: TxSendFailure | "declined" } = { kind: "idle" };
+  let sendRun = 0;
+  function dropSend(): void { sendRun += 1; sendUi = { kind: "idle" }; }
+
+  async function runSend(): Promise<void> {
+    if (!rows) return;
+    // The ONE payload function: exactly the rows of the cloud column, five fields each, and nothing else.
+    const out = buildOutbound(rows);
+    if (out.length === 0) return;
+    if (!deps.send) { sendUi = { kind: "problem", problem: "not-configured" }; render(); return; }
+    if (out.length > MAX_ROWS_PER_REQUEST) { sendUi = { kind: "problem", problem: "too-many" }; render(); return; }
+    const run = (sendRun += 1);
+    sendUi = { kind: "sending" };
+    render();
+    const result = await deps.send.send(out);
+    if (run !== sendRun) return; // the rows changed while it was sending: this answer is about other rows
+    sendUi = result.kind === "saved" ? { kind: "done", saved: result.stored + result.replaced, already: result.unchanged } : { kind: "problem", problem: result.reason };
+    render();
+  }
+
+  /** The panel under the cloud column: the button (disabled until there is something to send), its own consent, and the answer. */
+  function renderSend(count: number): HTMLElement {
+    const s = t();
+    const ui = sendUi;
+    const box = el("div", { class: "tx-send", id: "tx-send" }, el("h4", {}, s.sendTitle), el("p", { class: "tx-note" }, s.sendNote));
+    if (ui.kind === "consent") {
+      const allow = el("button", { type: "button", id: "tx-send-allow" }, s.sendConsentAllow);
+      allow.addEventListener("click", () => { writeSendConsent(deps.storage, true); void runSend(); });
+      const decline = el("button", { type: "button", class: "secondary", id: "tx-send-decline" }, s.sendConsentDecline);
+      decline.addEventListener("click", () => { writeSendConsent(deps.storage, false); sendUi = { kind: "problem", problem: "declined" }; render(); });
+      box.append(el("div", { class: "tx-consent", id: "tx-send-consent-panel", role: "group", aria: { labelledby: "tx-send-consent-title" } },
+        el("h4", { id: "tx-send-consent-title" }, s.sendConsentTitle), el("p", {}, s.sendConsentWhat), el("p", {}, s.sendConsentTo),
+        el("p", { class: "tx-note" }, s.sendConsentReplace), el("p", { class: "tx-note" }, s.sendConsentChange), el("p", {}, allow, " ", decline)));
+      return box;
+    }
+    const button = el("button", { type: "button", id: "tx-send-button" }, ui.kind === "sending" ? s.sendSending : s.sendButton);
+    button.disabled = count === 0 || ui.kind === "sending";
+    button.addEventListener("click", () => {
+      if (button.disabled) return;
+      const answer = readSendConsent(deps.storage);
+      if (answer === "unasked") { sendUi = { kind: "consent" }; render(); return; }
+      if (answer === "off") { sendUi = { kind: "problem", problem: "declined" }; render(); return; }
+      void runSend();
+    });
+    box.append(el("p", {}, button));
+    if (count === 0) box.append(el("p", { class: "tx-note", id: "tx-send-nothing" }, s.sendNothing));
+    const consent = readSendConsent(deps.storage);
+    if (consent !== "unasked") {
+      const toggle = el("input", { type: "checkbox", id: "tx-send-consent", checked: consent === "on" });
+      toggle.addEventListener("change", () => { writeSendConsent(deps.storage, toggle.checked); sendUi = { kind: "idle" }; render(); });
+      box.append(el("p", { class: "tx-check" }, toggle, " ", el("label", { htmlFor: "tx-send-consent" }, s.sendConsentToggle)));
+    }
+    if (ui.kind === "problem") box.append(el("p", { class: "tx-error", id: "tx-send-problem", role: "alert" }, s.sendProblems[ui.problem]));
+    if (ui.kind === "done") box.append(el("p", { class: "tx-status", id: "tx-send-result", role: "status" }, s.sendSaved(ui.saved, ui.already)), el("p", { class: "tx-note" }, s.sendStays));
+    return box;
+  }
+
   function dropSummary(): void {
     if (summaryUi.kind === "running") summaryUi.cancel.cancel();
     summaryUi = { kind: "idle" };
@@ -656,6 +727,7 @@ export function mountTransactions(root: HTMLElement, deps: TransactionsDeps) {
       if (inColumn.length > limit[col]) {
         section.append(el("button", { type: "button", class: "secondary", onclick: () => { limit[col] += PAGE; render(); } }, s.showMore));
       }
+      if (col === "cloud") section.append(renderSend(buildOutbound(rows).length));
       columns.append(section);
     }
     root.append(tabs, columns, renderSummary());

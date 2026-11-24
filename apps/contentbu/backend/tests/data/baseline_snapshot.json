@@ -1,5 +1,5 @@
 {
- "openapi_paths_hash": "30f330a1b003966d7c701b8e794bf09de7674e806cfa14d3a564b6d9cb851585",
+ "openapi_paths_hash": "9f95f55dcc02be3aab1c00896d1e0fd0433319885b912fd167d5a8d6c549a7b6",
  "packs": {
   "construction": {
    "adv": [
@@ -331,6 +331,10 @@
   [
    "post",
    "/api/extension/captures"
+  ],
+  [
+   "post",
+   "/api/transactions"
   ],
   [
    "put",

@@ -365,8 +365,9 @@ If Question 1 had been answered with a new token label it would have added about
     - **Property** over the Evaluation_Set: for any permutation of its rows and any scripted model answer for each merchant (every verdict, garbage, a failure): (a) with no owner action the payload is empty, so it holds no personal row (by label) and no planted item; (b) after "Confirm suggestions" no planted item is in any outbound text, no row that code decided (a health row, a person-to-person row) is in the payload, and the payload is exactly the rows of the merchants that were suggested and confirmable. Tag `// Feature: business-data, Property B1/B2`.
     - _Requirements: 15.4_
 
-- [ ] 8. Send and the base route, replace-not-add (~8h) — **moved after the core** (6A took its place before the freeze)
-  - [ ] 8.1 Migration, model, repository
+- [x] 8. Send and the base route, replace-not-add (~8h) — **minimal version done 23 Nov (the owner's decision: it is what makes business-data part of the skeleton)**; the live check 8.5 is the owner's
+  - **The minimal version** (requirements 11 and 12, "Minimal version" blocks; design decision 37): `POST /api/transactions` with the `extension` token (the business from the token), the existing `capture` budget, at most 500 rows, five fields per row (date, direction, signed share in integer cents, cleaned description, Row_Key; no category, no percentage, no original amount), the server validates again with its own privacy check (one bad row refuses the whole request with a generic 422), replace-not-add by Row_Key, migration `0009` (additive); in the module a "Send to my business" button under "Goes to the cloud" with its own consent (off by default), sending only `buildOutbound`'s rows, and the screen says how many rows were saved. **Not built:** the privacy receipt screen, money facts (task 9), retraction (task 13), batches.
+  - [x] 8.1 Migration, model, repository (minimal: `0009_transactions.py`, `Transaction`, `agentbu/transactions.py`, `agentbu/privacy.py`; counts from a `SELECT` in the same transaction, not `xmax`)
     - `agentbu/backend/alembic/versions/0009_transactions.py` (`revision = "0009"`, `down_revision = "0008"`, upgrade and downgrade; the table of the design with `row_key`, `created_at`, `updated_at`), `Transaction` in
       `agentbu/models.py` and `__all__`, `transactions` added to `SKELETON_TABLES` in `agentbu/backend/tests/test_lean_guards.py` with the comment "revision 0009", repository methods (`upsert_transactions`: one
       `INSERT ... ON CONFLICT (business_id, row_key) DO UPDATE ... WHERE amount or category differs RETURNING (xmax = 0)`, counts `stored`, `replaced`, `unchanged`; `list_transactions`), the category list constant, and
@@ -374,7 +375,7 @@ If Question 1 had been answered with a new token label it would have added about
     - Tests (pytest, real test Postgres): up and down on a copy, `alembic heads` is one head `0009`, `alembic check` clean; the unique constraint; the check constraint on category; cascade on business delete; **a row with the
       same Row_Key and a new amount replaces it (count stays 1, `replaced = 1`)**; same amount and category is `unchanged`; the shared Row_Key vectors from task 2.5 are valid keys; a `float(` scan on new money code.
     - _Requirements: 12.1, 12.4, 12.9_
-  - [ ] 8.2 Router and schemas
+  - [x] 8.2 Router and schemas (minimal: `agentbu/api/transactions.py`; the base's own tests; the route in the ContentBu route registry)
     - `agentbu/api/money.py` (`POST /api/transactions`), schemas (`extra="forbid"`, string amounts, `row_key` of 64 lowercase hex, limits of Requirement 12.3, a repeated Row_Key in one request is 422 `duplicate_row_key`), the privacy
       validator with the stable code `private_data_in_description`, one database transaction, `EXTENSION_AUTH` and `EXTENSION_CAPTURE_LIMIT` (they exist in `agentbu/auth/deps.py`); included by `create_app`; no logging of
       descriptions or amounts.
@@ -383,13 +384,13 @@ If Question 1 had been answered with a new token label it would have added about
       422; 501 rows is 422; unknown fields are 422; a bad Row_Key is 422; rate limit shared with captures; a log capture of a request holds neither the description nor the amount.
     - Add the route to `apps/contentbu/backend/tests/route_registry.py` (`TOKEN_SCOPED`, label `extension`) and the base's own auth tests (only the base); run K9, app-name and import scans and `test_lean_guards.py`.
     - _Requirements: 12.2 to 12.8, 1.2_
-  - [ ] 8.3 Send client, preview and receipt
+  - [x] 8.3 Send client, preview and receipt (minimal: the client, the consent and the button; no receipt)
     - `send.ts` (pattern of `send/client.ts`; maps `rowKey` to `row_key`), `receipt.ts`, the Send panel (preview total, "Send N business rows", disabled while sending, result "N new rows stored, M updated, K already there"), the
       receipt list and Clear, and the note that rows moved to "Stays on this device" after a send remain stored.
     - Tests: every status in the mapping; a network failure keeps the rows; a second click makes no second request; the token is not in a URL, a log line or an error text; the receipt keeps 20 entries and holds only
       what was sent; the three counts are summed over batches.
     - _Requirements: 11.1, 11.3 to 11.7_
-  - [ ] 8.4 Required property test B10: storage replaces, never adds, and refuses private data
+  - [x] 8.4 Required property test B10: storage replaces, never adds, and refuses private data (the base's Hypothesis test, the drift tests in the app's suite, the module's fast-check part)
     - **Property B10** (Hypothesis, tag `# Feature: business-data, Property B10`): the same batch twice stores it once; the same Row_Keys with changed amounts leave the count unchanged and the total equal to the last batch; any
       batch holding a planted Code_Layer_Item is refused with nothing stored; amounts round-trip as strings. Plus the module's fast-check part (the Row_Key does not depend on percentage, label, column or move) and the drift
       tests: the module's code-layer examples and the base's (same file content), the category lists, and the Row_Key vectors.

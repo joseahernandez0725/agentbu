@@ -56,10 +56,10 @@ describe("setPercent", () => {
     const rows = mixedRows([["VERIZON WIRELESS", -10000], ["VERIZON WIRELESS", -3333]]);
     const first = setPercent(rows, { merchantKey: "verizon wireless|out" }, 60, "merchant", {}, NOW);
     if (!first.ok) throw new Error("failed");
-    expect(buildOutbound(first.rows).map((o) => o.amount)).toEqual(["-60.00", "-20.00"]);
+    expect(buildOutbound(first.rows).map((o) => o.shareCents)).toEqual([-6000, -2000]);
     const second = setPercent(first.rows, { merchantKey: "verizon wireless|out" }, 30, "merchant", first.rules, NOW);
     if (!second.ok) throw new Error("failed");
-    expect(buildOutbound(second.rows).map((o) => o.amount)).toEqual(["-30.00", "-10.00"]);
+    expect(buildOutbound(second.rows).map((o) => o.shareCents)).toEqual([-3000, -1000]);
     expect(second.rules["verizon wireless|out"].percent).toBe(30);
   });
   it("per mixed merchant: the percentage, the rows and the total that counts (the sum of the shares)", () => {
@@ -84,8 +84,8 @@ describe("setPercent", () => {
     expect(labeled[0]).toMatchObject({ label: "mixed", percent: 40, source: "merchant-rule" });
     const sent = buildOutbound(labeled);
     expect(sent).toHaveLength(1);
-    expect(sent[0].amount).toBe(formatCents(shareCents(-12345, 40)));
-    expect(JSON.stringify(sent)).not.toMatch(/percent|40|12345|123\.45/);
+    expect(sent[0].shareCents).toBe(shareCents(-12345, 40));
+    expect(JSON.stringify(sent)).not.toMatch(/percent|12345|123\.45/);
   });
   it("a stored rule with 0, 100 or a percentage on a non-mixed label is dropped on read", () => {
     const storage = new MemoryStorage();
@@ -161,11 +161,12 @@ describe("Property B5: mixed arithmetic is code's", () => {
         expect(sent).toHaveLength(rows.length);
         rows.forEach((row, i) => {
           const share = shareCents(row.cents, percents.get(row.merchantKey)!);
-          expect(sent[i].amount).toBe(formatCents(share));
-          expect(Object.keys(sent[i]).sort()).toEqual(["amount", "category", "date", "description", "rowKey"]);
+          expect(sent[i].shareCents).toBe(share);
+          expect(Number.isInteger(sent[i].shareCents)).toBe(true);
+          expect(Object.keys(sent[i]).sort()).toEqual(["date", "description", "direction", "rowKey", "shareCents"]);
           expect(JSON.stringify(sent[i])).not.toMatch(/percent|"label"|mixed/i);
           // The original amount is not a field of what is sent (a share can equal it only when it rounds to it).
-          if (share !== row.cents) expect(sent[i].amount).not.toBe(formatCents(row.cents));
+          if (share !== row.cents) expect(sent[i].shareCents).not.toBe(row.cents);
         });
         // 0 and 100 are refused and change nothing.
         for (const bad of [0, 100]) expect(setPercent(rows, { merchantKey: rows[0].merchantKey }, bad, "merchant", {}, NOW).ok).toBe(false);

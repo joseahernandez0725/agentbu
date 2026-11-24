@@ -91,6 +91,8 @@ input[type="file"] { padding: 0.5rem; }
 .tx-helper-list li.tx-suggested { border-left: 4px solid var(--amber); }
 .tx-suggestion { margin: 0.25rem 0; }
 .tx-decide.tx-preselected { font-weight: 700; outline: 2px solid var(--green); }
+.tx-send { margin-top: 1rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }
+.tx-send h4 { margin: 0.25rem 0; font-size: 0.95rem; }
 @media (min-width: 900px) {
   .app:has(.tx-columns) { max-width: 72rem; }
   .tx-tabs { display: none; }

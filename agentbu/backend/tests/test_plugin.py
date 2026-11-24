@@ -66,7 +66,8 @@ def test_the_title_is_agentbu():
 
 def test_with_no_plugin_the_app_has_no_api_routes():
     app = create_app(None)  # type: ignore[arg-type]
-    assert not [p for p in app.openapi()["paths"] if p.startswith("/api")]
+    # The base has exactly one route of its own under /api: `POST /api/transactions` (business-data, task 8). An app adds the others.
+    assert [p for p in app.openapi()["paths"] if p.startswith("/api")] == ["/api/transactions"]
 
 
 def test_a_plugin_registers_its_routes_and_runs_its_lifespan():

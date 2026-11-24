@@ -104,8 +104,8 @@ code, the model on this computer only **suggests** which merchants are business,
 rules (rent, utilities, insurance, bank fees, payroll and tax payments). What the model or one of those rules suggests waits in
 **To confirm** (first in the list, Business pre-selected, with who suggested it): one click confirms a merchant, or **Confirm
 suggestions** confirms the model's and the built-in rules' suggestions at once, and either way it becomes your rule. A mixed bill (a phone, fuel)
-asks for the business percentage once (1 to 99); only that share can leave, never the percentage. Nothing is sent to the base yet
-(sending comes in a later task). The only cloud step is optional: **Summarize my business column** (below).
+asks for the business percentage once (1 to 99); only that share can leave, never the percentage. Nothing is sent to your business
+unless you click **Send to my business** (below). The other cloud step is optional: **Summarize my business column** (below).
 
 1. In this folder: `npx vite --port 5192 --strictPort` (5191 is the capture page's port; any free port works).
 2. Open `http://localhost:5192/page/transactions.html` in desktop Chrome, with the **Network** panel open.
@@ -120,6 +120,13 @@ asks for the business percentage once (1 to 99); only that share can leave, neve
    category` lines (the share for a mixed row), at most the 400 most recent. The answer is three to five sentences, checked against your
    numbers, labelled "Answered in the cloud". In the Network panel you should see one Firebase AI request, and its text holds only those
    business rows, cleaned; nothing from "Stays on this device". The sentences are not saved and go away when a row changes.
+
+8. **Send to my business** (optional, under "Goes to the cloud"; disabled while that column is empty). It needs the server address and
+   the capture token (label `extension`) in the capture page's settings (`pc.backend`, `pc.token`). The first click asks for its own
+   consent (off until you accept). One request, `POST /api/transactions`, carries only the rows of "Goes to the cloud", at most 500, each
+   with five fields: date, direction, your share in cents, the cleaned description and a key. No category, no percentage, no original
+   amount. The server checks every row again and refuses the whole request if one row still holds a private item. Sending the same rows
+   again changes nothing; a new percentage replaces the share. The screen says how many rows were saved.
 
 Without the model (another browser, or the model removed), the simple rules decide what they can and list the merchants they are not
 sure about, each with **Business**, **Personal** and **Mixed**. The page says "Checked by simple rules on this computer" when that is

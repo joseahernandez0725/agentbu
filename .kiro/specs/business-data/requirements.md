@@ -511,6 +511,20 @@ was sent, so that nothing leaves that I did not agree to.
 
 #### Acceptance Criteria
 
+**Minimal version (the owner's decision, 23 Nov: it is what makes business-data part of the skeleton).** Where it differs, this block
+wins over criteria 2 to 7 below, which stay as the full design that task 8 may grow into:
+- The module has a button **"Send to my business"** under "Goes to the cloud", disabled until there is something to send, with **its own
+  consent text, off by default** (its own key, separate from the consent of the cloud summary and of the note summary). It sends **only the
+  rows of the one payload function** (`buildOutbound`), in **one request of at most 500 rows** (no batches; more than 500 rows is not sent
+  and the screen says so). The screen says how many rows were saved (`stored` and `replaced` together, and how many were already there).
+- Each row has exactly **five fields**: `date`, `direction` (`in` or `out`), the **share** as a signed integer of cents (`share_cents`),
+  the cleaned description (at most 120 characters) and the Row_Key. **No category** (the device answer is one word; every row said
+  `other`), no percentage, no original amount, no label, no Reason.
+- **No Privacy_Receipt screen** (criteria 5 and 6 are not built), no money facts (task 9), no retraction (task 13).
+- The send client follows the module's pattern: `Authorization: Bearer`, `credentials: "omit"`, `referrerPolicy: "no-referrer"`, one request
+  per click, the plain-language messages for 401, 403, 429, 422, 5xx and network failure, the token never in a URL, a log line or an error.
+
+
 1. NOTHING SHALL be sent without the owner's click on a button that says how many rows and the total ("Send 84 business rows").
    Before the click the Cloud_Column is the exact preview: the Outbound_Rows as they will be sent.
 2. THE send payload SHALL be built from the Cloud_Column's rows at the moment of the click by one pure function. It SHALL contain, per
@@ -541,6 +555,27 @@ was sent, so that nothing leaves that I did not agree to.
 decide from them later.
 
 #### Acceptance Criteria
+
+**Minimal version (the owner's decision, 23 Nov).** Where it differs, this block wins over the criteria below:
+- `POST /api/transactions` lives in a small router of the base (`agentbu/api/transactions.py`) included by `create_app`. It takes the
+  `extension` token of a business (the business comes from the token; no id in the path, as `POST /api/extension/captures`), shares the
+  existing `capture` rate budget, and accepts **at most 500 rows per request**. Check order: 401, 403, 429, 422.
+- Each row: `date` (`YYYY-MM-DD`, between 2000-01-01 and tomorrow), `direction` (`in` or `out`), `share_cents` (a **JSON integer**, signed,
+  absolute value below 1,000,000,000, never a float or a string), `description` (1 to 120 characters) and `row_key` (64 lowercase hex).
+  `extra="forbid"`: any other field (a category, a percentage, an original amount) is a 422. Two rows with the same `row_key` in one
+  request are a 422 `duplicate_row_key`.
+- **The server validates again** with its own privacy check (`agentbu/privacy.py`, a Python copy of the module's code layer, held to it by a
+  drift test on `tests/shared/code-layer-examples.json`): a description with a digit run of nine or more (with the module's separators), an
+  email, a phone shape, an account label with digits, or anything else the module's code layer removes refuses **the whole request** with a
+  generic 422 `private_data_in_description` that names no value, no row and no index. Nothing is stored.
+- The table `transactions` (**migration `0009`**, additive only; the downgrade drops only what it created): `id`, `business_id` (cascade),
+  `row_key` (unique per business), `date`, `direction`, `share_cents` (bigint), `description`, `created_at`, `updated_at`. No category, no
+  percentage, no original amount, no label, no raw text. The model lives in `agentbu/models.py` and the base names no app.
+- **Replace, never add**, by `row_key`, all or nothing in one transaction. The answer is `{stored, replaced, unchanged}`: a new key is
+  stored; the same key with the same date, direction, share and description changes nothing; the same key with another share (the owner set a
+  new percentage) or any other field **replaces** the row. The same bank row never counts twice.
+- The base does not log descriptions or amounts and never returns them in an error body.
+
 
 1. THE base SHALL add the table `transactions` (**migration `0009`**, after `0008_owner_handoffs_public_access`, same chain, one head)
    holding, per row: the business, the date, the Business_Amount as an exact decimal with two places, the category, the

@@ -83,9 +83,9 @@ def test_the_wrapper_adds_each_app_folder_after_the_base_and_skips_a_missing_one
 
 
 def test_the_base_chain_alone_has_one_head_and_a_branch_adds_its_own(branch):
-    assert ScriptDirectory.from_config(build_config([])).get_heads() == ["0008"]
+    assert ScriptDirectory.from_config(build_config([])).get_heads() == ["0009"]
     script = ScriptDirectory.from_config(build_config([_Plugin(branch)]))
-    assert set(script.get_heads()) == {"0008", "zz01"}
+    assert set(script.get_heads()) == {"0009", "zz01"}
     assert script.get_revision("zz01").branch_labels == {BRANCH}
 
 
@@ -101,7 +101,7 @@ async def test_app_branch(engine, tmp_path, branch):
             during = json.loads(json.dumps(await connection.run_sync(snapshot_database)))
             versions = set((await connection.exec_driver_sql("SELECT version_num FROM alembic_version")).scalars())
         assert "zz_branch_probe" in during["tables"]
-        assert versions == {"0008", "zz01"}
+        assert versions == {"0009", "zz01"}
         during["tables"].pop("zz_branch_probe")
         assert differences(before, during) == []  # no table of the base's chain changed
     finally:
@@ -111,7 +111,7 @@ async def test_app_branch(engine, tmp_path, branch):
     async with engine.connect() as connection:
         after = json.loads(json.dumps(await connection.run_sync(snapshot_database)))
         versions = set((await connection.exec_driver_sql("SELECT version_num FROM alembic_version")).scalars())
-    assert versions == {"0008"}
+    assert versions == {"0009"}
     assert differences(before, after) == []
 
 

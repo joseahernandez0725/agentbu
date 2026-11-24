@@ -39,7 +39,8 @@ def _openapi_paths():
 
 
 def test_the_route_table_is_the_one_before_the_move():
-    # One route was added on purpose, reviewed, by lean-base task 17: GET /api/contentbu/health (the shape every app has).
+    # Routes added on purpose, reviewed: GET /api/contentbu/health (lean-base task 17, the shape every app has) and the base's own
+    # POST /api/transactions (business-data task 8, minimal version).
     paths = _openapi_paths()
     routes = sorted([m, p] for p, v in paths.items() for m in v)
     assert routes == BASELINE["routes"]
@@ -97,6 +98,8 @@ def test_the_tables_are_unchanged():
             "content_posts", "discarded_counters", "idea_captures", "ideas", "nebius_call_logs", "owner_edits", "rate_events",
             # Added on purpose by the base's revision 0008 (lean-base spec): the owner hand-off and the public-access limits.
             "owner_handoffs", "public_rate_events",
+            # Added on purpose by the base's revision 0009 (business-data, task 8): the rows a business's owner chose to send.
+            "transactions",
         ]
     )
 

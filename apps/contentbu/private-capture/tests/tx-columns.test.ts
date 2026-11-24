@@ -172,19 +172,20 @@ describe("buildOutbound", () => {
   it("holds exactly the fixed five fields, for the Cloud_Column rows only", () => {
     const out = buildOutbound(poisoned());
     expect(out).toHaveLength(2);
-    for (const o of out) expect(Object.keys(o).sort()).toEqual(["amount", "category", "date", "description", "rowKey"]);
-    expect(out[0]).toMatchObject({ date: "2026-02-01", amount: "-45.00", category: "other", description: "THE HOME DEPOT #0623" });
+    for (const o of out) expect(Object.keys(o).sort()).toEqual(["date", "description", "direction", "rowKey", "shareCents"]);
+    expect(out[0]).toMatchObject({ date: "2026-02-01", direction: "out", shareCents: -4500, description: "THE HOME DEPOT #0623" });
+    expect(Number.isInteger(out[0].shareCents)).toBe(true);
     expect(out[1].description).toBe("customer payment");
   });
   it("none of the poisoned values (reason, key, label source, label, percentage, raw text) appears in it", () => {
     const text = JSON.stringify(buildOutbound(poisoned()));
     expect(text).not.toMatch(/POISONED|Pat Lee|business|personal|owner|percent|NETFLIX/);
   });
-  it("a mixed row sends only its share, as a string with two places, and never the original amount", () => {
+  it("a mixed row sends only its share, as a signed integer of cents, and never the original amount", () => {
     const rows = labeled([["VERIZON WIRELESS", -12000]], () => dec("mixed", 60));
     const out = buildOutbound(rows);
-    expect(out[0].amount).toBe("-72.00");
-    expect(JSON.stringify(out)).not.toContain("120.00");
+    expect(out[0].shareCents).toBe(-7200);
+    expect(JSON.stringify(out)).not.toMatch(/12000|120\.00/);
   });
   it("truncates a long description at a word boundary at 120 characters", () => {
     const long = "WORD ".repeat(40).trim();

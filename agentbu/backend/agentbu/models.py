@@ -19,6 +19,7 @@ from sqlalchemy import (
     LargeBinary,
     Boolean,
     CheckConstraint,
+    Date,
     Index,
     DateTime,
     ForeignKey,
@@ -310,6 +311,33 @@ class PublicRateEvent(Base):
     created_at: Mapped[dt.datetime] = created_at()
 
 
+class Transaction(Base):
+    """One bank row of a business that the owner chose to send (business-data, task 8; revision 0009).
+
+    Replace, never add: ``row_key`` identifies the BANK row (a hash made on the owner's computer from the date, the direction, the
+    original amount, the cleaned description and an ordinal), so a re-send replaces the row instead of adding a second one. Only the
+    share that counts for the business is stored, as a signed integer number of cents: no original amount, no percentage, no category,
+    no label, no raw text. ``description`` has already been cleaned of private numbers on the owner's computer and is checked again by
+    the base on receipt (``agentbu.privacy``).
+    """
+
+    __tablename__ = "transactions"
+    __table_args__ = (
+        UniqueConstraint("business_id", "row_key"),  # named by the convention: uq_transactions_business_id
+        CheckConstraint("direction IN ('in','out')", name="direction_valid"),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    business_id: Mapped[uuid.UUID] = business_fk()
+    row_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    date: Mapped[dt.date] = mapped_column(Date, nullable=False)
+    direction: Mapped[str] = mapped_column(String(3), nullable=False)
+    share_cents: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    description: Mapped[str] = mapped_column(String(120), nullable=False)
+    created_at: Mapped[dt.datetime] = created_at()
+    updated_at: Mapped[dt.datetime] = updated_at()
+
+
 __all__ = [
     "ApiToken",
     "Base",
@@ -321,6 +349,7 @@ __all__ = [
     "OwnerHandoff",
     "PublicRateEvent",
     "RateEvent",
+    "Transaction",
     "business_fk",
     "created_at",
     "jsonb_default",

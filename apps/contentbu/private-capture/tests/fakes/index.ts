@@ -275,3 +275,32 @@ export class FakeCloudSummary implements CloudSummaryPort {
     return { text: s.kind === "answer" ? s.text : JSON.stringify({ sentences: s.sentences }) };
   }
 }
+
+/** What the fake send port answers: the counts it saves by Row_Key (replace, not add), or an error. */
+export type TxSendScript = { kind: "store" } | { kind: "error"; reason: import("../../src/transactions/sendClient").TxSendFailure } | { kind: "hang" };
+/**
+ * The send port of the transactions screen, faked: it keeps every request (the rows it was given) and stores by Row_Key the way the base
+ * does (a new key is `stored`, the same key with the same share is `unchanged`, with another share `replaced`). No network.
+ */
+export class FakeTransactionSend {
+  calls: import("../../src/transactions/types").OutboundRow[][] = [];
+  saved = new Map<string, import("../../src/transactions/types").OutboundRow>();
+  constructor(public script: TxSendScript = { kind: "store" }) {}
+  async send(rows: readonly import("../../src/transactions/types").OutboundRow[]): Promise<import("../../src/transactions/sendClient").TxSendResult> {
+    this.calls.push(rows.map((r) => ({ ...r })));
+    const s = this.script;
+    if (s.kind === "error") return { kind: "error", reason: s.reason };
+    if (s.kind === "hang") return new Promise(() => {});
+    let stored = 0;
+    let replaced = 0;
+    let unchanged = 0;
+    for (const r of rows) {
+      const before = this.saved.get(r.rowKey);
+      if (!before) stored += 1;
+      else if (before.shareCents === r.shareCents && before.date === r.date && before.direction === r.direction && before.description === r.description) unchanged += 1;
+      else replaced += 1;
+      this.saved.set(r.rowKey, { ...r });
+    }
+    return { kind: "saved", stored, replaced, unchanged };
+  }
+}

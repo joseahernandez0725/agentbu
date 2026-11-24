@@ -29,6 +29,8 @@ SKELETON_TABLES = frozenset(
         # revision 0008
         "owner_handoffs",
         "public_rate_events",
+        # revision 0009 (business-data, task 8, minimal version): the rows of a business that its owner chose to send
+        "transactions",
     }
 )
 

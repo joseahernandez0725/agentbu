@@ -120,6 +120,11 @@ alembic upgrade head --sql            # print SQL without connecting
 
 The initial migration is `alembic/versions/0001_initial.py`.
 
+Migration `0009_transactions` adds the `transactions` table (additive): one row per business and Row_Key, with date, direction,
+share in cents and a cleaned description. The route `POST /api/transactions` (token label `extension`, the business comes from the
+token, at most 500 rows, the capture rate budget) validates each row with `agentbu/privacy.py`, refuses the whole request with a
+generic 422 if one row holds a private item, and stores replace-not-add by Row_Key.
+
 Migrations are one chain for the database every app shares. The tests' schema fixture runs them from this folder.
 
 ## Access tokens, rate limits and logs 

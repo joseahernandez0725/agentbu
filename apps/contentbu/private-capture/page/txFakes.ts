@@ -1,6 +1,7 @@
 // Test builds only (`vite --mode fakes`): `?fakes=<scenario>` gives the transactions page a fake on-device model. Never in a production
 // build. Headless Chrome has no on-device model, so this is how the model states are tried on screen.
 import type { CloudSummaryPort, RemotePort, TransactionModelPort } from "../src/ports";
+import type { TransactionSendPort } from "../src/transactions/sendClient";
 import type { DeviceState } from "../src/types";
 
 /** A fake that answers by a word in the turn (never stored): hardware or paint is business, groceries and streaming are personal, the rest unsure. */
@@ -25,6 +26,21 @@ export function fakeCloudSummary(scenario: string | null): { cloud: CloudSummary
         if (scenario === "cloud-bad") return { text: "Here are your sentences." };
         return { text: JSON.stringify({ sentences: ["Most of the business spending is on materials and tools.", "Insurance and utilities repeat every month.", "Income arrives in a few larger payments."] }) };
       },
+    },
+  };
+}
+
+/** A fake send for `?fakes=`: it counts the rows it is given and keeps nothing else. No network. */
+export function fakeTransactionSend(scenario: string | null): TransactionSendPort {
+  const saved = new Set<string>();
+  return {
+    send: async (rows) => {
+      await new Promise((r) => setTimeout(r, 200));
+      if (scenario === "send-fails") return { kind: "error", reason: "unreachable" };
+      let stored = 0;
+      let unchanged = 0;
+      for (const r of rows) { if (saved.has(r.rowKey)) unchanged += 1; else { saved.add(r.rowKey); stored += 1; } }
+      return { kind: "saved", stored, replaced: 0, unchanged };
     },
   };
 }

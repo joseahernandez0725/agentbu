@@ -23,8 +23,10 @@ EXPECTED_TABLES = {
     "capture_photos",
     "owner_handoffs",
     "public_rate_events",
+    "transactions",  # revision 0009 (business-data, task 8)
 }
 BUSINESS_SCOPED = {
+    "transactions",
     "owner_handoffs",
     "business_profiles",
     "discarded_counters",

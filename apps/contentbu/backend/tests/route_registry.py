@@ -73,6 +73,13 @@ TOKEN_SCOPED: list[RouteSpec] = [
     ),
     # Publishing task 3.1: which business a pasted ``pwa`` token belongs to.
     RouteSpec("who am i", "GET", "/api/me", ("pwa",), scoped_to_business=False),
+    # Business-data task 8 (minimal): the base's own route for the rows a business's owner chose to send. An invented row; the same
+    # body twice is `unchanged`, so the registry's repeated calls store nothing new.
+    RouteSpec(
+        "send transactions", "POST", "/api/transactions", ("extension",),
+        {"rows": [{"date": "2026-02-01", "direction": "out", "share_cents": -4500, "description": "THE HOME DEPOT #0623", "row_key": "ab" * 32}]},
+        scoped_to_business=False,
+    ),
 ]
 OPEN_GETS: list[str] = [
     "/api/businesses/{bid}",
