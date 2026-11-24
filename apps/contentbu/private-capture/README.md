@@ -132,6 +132,108 @@ Without the model (another browser, or the model removed), the simple rules deci
 sure about, each with **Business**, **Personal** and **Mixed**. The page says "Checked by simple rules on this computer" when that is
 what ran. The language buttons switch between English and Spanish.
 
+## Transactions: the problem, what runs where, and the limits
+
+**The problem.** A business owner's bank file mixes the business with the household: a lumber yard next to a dentist, a phone bill
+that is half each. The owner wants the business part counted and must not hand over the rest. Sending the whole file to a server to
+be sorted means the personal rows have already left. This screen sorts on the owner's computer, and only rows the owner put in
+"Goes to the cloud" can leave, and only when the owner clicks.
+
+### What runs where
+
+```mermaid
+flowchart LR
+  subgraph Device["The owner's computer (this page): nothing leaves without a click"]
+    CSV[Bank CSV] --> Code["1. Code layer<br/>removes numbers, emails, phones, accounts;<br/>person-to-person rows lose their text"]
+    Code --> Rules["2. Rules<br/>the owner's own rules first,<br/>then built-in rules"]
+    Rules --> Model["3. On-device model<br/>only SUGGESTS, never decides"]
+    Model --> Owner["4. The owner<br/>confirms, moves, sets a percentage"]
+    Owner --> Stay["Stays on this device<br/>(raw text, personal rows, rules)"]
+    Owner --> Cloud["Goes to the cloud<br/>(business rows, cleaned, the owner's share)"]
+  end
+  Cloud -->|"Summarize: click + consent + region + App Check"| Gemini["Gemini, in the cloud<br/>gets only the Cloud column's rows"]
+  Cloud -->|"Send to my business: click + consent + token"| Base["The base: POST /api/transactions<br/>checks every row again, stores by Row_Key"]
+```
+
+### The four layers
+
+1. **Code layer** (code, before anything else, cannot be switched off). Removes runs of nine or more digits, card numbers, account
+   labels with digits, phone shapes and emails from every description; a person-to-person payment loses its whole text ("customer
+   payment", "payment to a person").
+2. **Rules** (code). The owner's own rules come first, and **only an owner's rule puts a row in "Goes to the cloud"**. Built-in rules keep the
+   obvious personal side on the device (health spending, and salary or a tax refund coming in) and keep odd rows there too (text
+   that reads like an instruction, a transfer between the owner's own accounts). Rent, utilities, insurance, bank fees, payroll and tax
+   payments only **suggest** business, and wait in "To confirm".
+3. **The on-device model** (Gemini Nano in desktop Chrome). It reads one cleaned description at a time, never an amount, and **suggests**. A
+   `business` from the model waits in "To confirm"; it is never sent by itself.
+4. **The owner.** Confirms or moves a merchant, sets a percentage for a mixed bill (1 to 99), and clicks Send or Summarize.
+
+### What each place gets
+
+| | Stays on this device | Cloud summary (Gemini, optional) | The base (**Send to my business**, optional) |
+|---|---|---|---|
+| Raw description, rows in "Stays on this device", Business line, rules, labels, reasons | yes | never | never |
+| Rows in "Goes to the cloud", cleaned | yes | yes: date, cleaned description, the owner's share, at most the 400 most recent | yes: at most 500 rows |
+| The owner's share of a mixed bill | yes | yes | yes, as signed cents |
+| The percentage, the original amount of a mixed bill, the category | yes | never | never |
+| Row_Key (a hash of the bank row) | yes | never | yes |
+
+**What the base keeps:** per row, the date, the direction, the share in cents, the cleaned description and the Row_Key, under the
+business of the token, plus when it was stored. Sending the same row again replaces it; it never adds a second one.
+
+**What the base cannot know:**
+
+- Which rows stayed on the device, or how many there were. It sees only what was sent.
+- The percentage, and the original amount of a mixed bill, in clear. **But the Row_Key is a plain hash of the original amount, the
+  date, the direction, the cleaned text and a counter.** Someone with the database can test guesses against it and confirm a guess of
+  a mixed bill's original amount, and from it the percentage. A key with a secret kept on the device would hide this, but a cleared
+  browser or a second computer would then make new keys and count the same file twice (spec Question 19, still open for the owner).
+- That the client built the Row_Key correctly. A wrong key can only create or replace rows of its own business.
+- Whether a description holds a name. The code layer removes numbers, emails, phones and accounts, and person-to-person payments
+  (the person-to-person apps, "friends and family" wording and their Spanish forms). It does not recognize a person's name or an
+  address written inside an ordinary description.
+
+### The limits
+
+- **Desktop Chrome with the model** (the hardware list above). In another browser the simple rules decide what they can and the owner
+  decides the rest. The screen is a page of this folder run from the development server (`npx vite --port 5192 --strictPort`); it is **not
+  part of the hosted build** of `/private-capture/` yet.
+- **The model is wrong sometimes.** That is why it only suggests. See the numbers below.
+- **Nothing here is retracted.** There is no route to delete what was sent (spec task 13 is optional and not built), and no screen that
+  reads the stored rows back (the money-facts task was cut).
+- **The example is invented.** "Use the example business" loads one invented year of a fictional business (Demo Home Repairs, 2025:
+  414 rows, 12 months, a slow winter and a busy summer). It says nothing about a real business.
+
+### The numbers, and what they do not prove
+
+Quote them only with these limits. The set is `eval/set.csv`: **205 invented rows, 97 merchants**, labelled by the owner for one invented
+business. Both real runs were made on **one machine** (the owner's laptop, Chrome 157, Linux) with **Gemini Nano, which exists only in desktop
+Chrome**, **one run each**, so they show the size of the effect and not a rate with an error bar. The set was also used to tune the rules, so
+the second run is **not an independent test**: expect worse on a bank file with merchants that this set does not have.
+
+| | Run 1 | Run 2 (after fixing what run 1 found) |
+|---|---|---|
+| Personal rows suggested as business (of 67 personal rows) | 14 | 8 |
+| Business rows suggested as business (of 96) | 74 (77%) | 74 (77%) |
+| Owner clicks to reach the correct columns, 97 merchants | 35 | 30 |
+| Median time per merchant; total; model calls | 5.8 s; 427 s; 73 | 5.6 s; 397 s; 70 |
+| Requests during the run; planted items in any outbound text; rows in the payload with no owner action | 0; 0; 0 | 0; 0; 0 |
+
+What this proves: with the real model, nothing reached the cloud without an owner action, and no planted card, email or number was in any outbound
+text. What it does not prove: that the model is accurate (8 of 67 personal rows were still suggested as business, all waiting for the owner), or
+that it behaves the same on other machines, other Chrome versions or other people's files. The full tables are
+[`docs/eval-transactions-real.md`](docs/eval-transactions-real.md). The fake-model report, `docs/eval-transactions.md`, is a plumbing run (its
+fake model answers each row's hand label) and makes **no accuracy claim**.
+
+### Try it, with and without the model, and run the evaluation
+
+- **With the model:** the steps of "Try the transactions screen" above. The example business is one click: **Use the example business**.
+- **Without it:** open the page in a browser without Gemini Nano (or remove the model): the page says "Checked by simple rules on this
+  computer", decides the obvious rows and lists the rest with **Business**, **Personal** and **Mixed**. Nothing else changes.
+- **Evaluation, fake model (any machine):** `npm run eval` writes `docs/eval-transactions.md` and `.json`.
+- **Evaluation, real model (desktop Chrome with the model):** the evaluation page under `check/` ("Copy report"); see `check/README.md` and
+  `eval/README.md`. The step-by-step checklist is [`docs/manual-check-transactions.md`](docs/manual-check-transactions.md).
+
 ## Privacy promises, and their limits
 
 What the module promises, each backed by a property test (H1 to H8 in `tests/`):

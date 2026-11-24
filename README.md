@@ -40,6 +40,12 @@ Start with [`apps/contentbu/README.md`](apps/contentbu/README.md) to run the pro
 text on the owner's computer: an on-device model (Firebase AI Logic hybrid inference, Gemini Nano in Chrome) drops it before
 anything is sent. It is a self-contained folder with its own license, usable outside this repository.
 
+**Transactions** (a bank CSV sorted on the owner's computer into "stays here" and "goes to the cloud", with what each place gets and what
+the base cannot know): the section
+[Transactions: the problem, what runs where, and the limits](apps/contentbu/private-capture/README.md#transactions-the-problem-what-runs-where-and-the-limits),
+the [manual check](apps/contentbu/private-capture/docs/manual-check-transactions.md) and the
+[hand-over for production](docs/transactions-handover.md) (migration `0009` and the demo year; not applied yet).
+
 ## Honesty rules
 
 Every post is built from material the owner captured and every claim links to its source. No invented projects, clients or

@@ -1,0 +1,2905 @@
+{
+ "_note": "ALL values are INVENTED: no real brand, store, person, card, account or email. Demo Home Repairs, one year (2025). kind: business rows are the ones the base seeds (transactions.csv next to the demo profile); mixed rows have no share until the owner saves a percentage; personal rows stay on the device. The planted items (an email, an account number, a card number) are written raw here and are removed by the code layer.",
+ "business": "Demo Home Repairs",
+ "year": 2025,
+ "rows": [
+  {
+   "date": "2025-01-01",
+   "description": "EASTSIDE WORKSHOP RENT UNIT 12",
+   "amount": "-950.00",
+   "kind": "business",
+   "category": "rent"
+  },
+  {
+   "date": "2025-01-02",
+   "description": "MORTGAGE PAYMENT HOME LOAN",
+   "amount": "-1718.47",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-01-03",
+   "description": "INVOICENEST SOFTWARE SUBSCRIPTION",
+   "amount": "-29.00",
+   "kind": "business",
+   "category": "software"
+  },
+  {
+   "date": "2025-01-04",
+   "description": "STREAMBOX MONTHLY",
+   "amount": "-15.49",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-01-05",
+   "description": "SUMMIT MUTUAL GENERAL LIABILITY INSURANCE PREMIUM",
+   "amount": "-218.00",
+   "kind": "business",
+   "category": "insurance"
+  },
+  {
+   "date": "2025-01-05",
+   "description": "CORNER GROCERY",
+   "amount": "-142.58",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-01-06",
+   "description": "LAKEVIEW GYM MEMBERSHIP",
+   "amount": "-39.99",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-01-07",
+   "description": "NEIGHBOR ADS LOCAL LISTING",
+   "amount": "-49.00",
+   "kind": "business",
+   "category": "marketing"
+  },
+  {
+   "date": "2025-01-08",
+   "description": "MILLBROOK DRYWALL DEPOT",
+   "amount": "-208.10",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-01-08",
+   "description": "MAPLE DINER",
+   "amount": "-40.47",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-01-09",
+   "description": "DEPOSITO CLIENTE FACTURA 1001",
+   "amount": "2155.36",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-01-09",
+   "description": "QUOTEPAD ESTIMATING APP",
+   "amount": "-14.99",
+   "kind": "business",
+   "category": "software"
+  },
+  {
+   "date": "2025-01-09",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-64.22",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-01-10",
+   "description": "LITTLE STARS CHILDCARE",
+   "amount": "-480.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-01-11",
+   "description": "MONTHLY SERVICE FEE",
+   "amount": "-15.00",
+   "kind": "business",
+   "category": "fees"
+  },
+  {
+   "date": "2025-01-12",
+   "description": "TAPPAY MERCHANT PROCESSING FEE",
+   "amount": "-25.85",
+   "kind": "business",
+   "category": "fees"
+  },
+  {
+   "date": "2025-01-12",
+   "description": "MAPLE DINER",
+   "amount": "-45.94",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-01-14",
+   "description": "BRIDGEPOINT PAYROLL SERVICES",
+   "amount": "-424.04",
+   "kind": "business",
+   "category": "payroll"
+  },
+  {
+   "date": "2025-01-14",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-59.18",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-01-15",
+   "description": "CEDAR RIDGE HARDWARE 0412",
+   "amount": "-20.11",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-01-15",
+   "description": "CORNER GROCERY",
+   "amount": "-60.83",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-01-16",
+   "description": "PAYROLL TAX DEPOSIT EFTPS",
+   "amount": "-192.53",
+   "kind": "business",
+   "category": "taxes"
+  },
+  {
+   "date": "2025-01-18",
+   "description": "BAYLINE WIRELESS PHONE PAYMENT",
+   "amount": "-113.29",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-01-20",
+   "description": "STATE SALES TAX PAYMENT QUARTERLY",
+   "amount": "-543.29",
+   "kind": "business",
+   "category": "taxes"
+  },
+  {
+   "date": "2025-01-22",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-93.43",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-01-22",
+   "description": "GREENLEAF PHARMACY",
+   "amount": "-21.03",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-01-25",
+   "description": "TRANSFER TO SAVINGS",
+   "amount": "-300.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-01-28",
+   "description": "BRIDGEPOINT PAYROLL SERVICES",
+   "amount": "-394.88",
+   "kind": "business",
+   "category": "payroll"
+  },
+  {
+   "date": "2025-02-01",
+   "description": "EASTSIDE WORKSHOP RENT UNIT 12",
+   "amount": "-950.00",
+   "kind": "business",
+   "category": "rent"
+  },
+  {
+   "date": "2025-02-02",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-57.01",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-02-02",
+   "description": "MORTGAGE PAYMENT HOME LOAN",
+   "amount": "-1718.47",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-02-03",
+   "description": "INVOICENEST SOFTWARE SUBSCRIPTION",
+   "amount": "-29.00",
+   "kind": "business",
+   "category": "software"
+  },
+  {
+   "date": "2025-02-04",
+   "description": "STREAMBOX MONTHLY",
+   "amount": "-15.49",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-02-05",
+   "description": "SUMMIT MUTUAL GENERAL LIABILITY INSURANCE PREMIUM",
+   "amount": "-218.00",
+   "kind": "business",
+   "category": "insurance"
+  },
+  {
+   "date": "2025-02-05",
+   "description": "CORNER GROCERY",
+   "amount": "-147.96",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-02-06",
+   "description": "LAKEVIEW GYM MEMBERSHIP",
+   "amount": "-39.99",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-02-07",
+   "description": "NEIGHBOR ADS LOCAL LISTING",
+   "amount": "-49.00",
+   "kind": "business",
+   "category": "marketing"
+  },
+  {
+   "date": "2025-02-09",
+   "description": "QUOTEPAD ESTIMATING APP",
+   "amount": "-14.99",
+   "kind": "business",
+   "category": "software"
+  },
+  {
+   "date": "2025-02-10",
+   "description": "LITTLE STARS CHILDCARE",
+   "amount": "-480.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-02-11",
+   "description": "MONTHLY SERVICE FEE",
+   "amount": "-15.00",
+   "kind": "business",
+   "category": "fees"
+  },
+  {
+   "date": "2025-02-12",
+   "description": "CHECK DEPOSIT INVOICE 1002",
+   "amount": "824.74",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-02-12",
+   "description": "TAPPAY MERCHANT PROCESSING FEE",
+   "amount": "-15.40",
+   "kind": "business",
+   "category": "fees"
+  },
+  {
+   "date": "2025-02-13",
+   "description": "HILLTOP TRUCK REPAIR",
+   "amount": "-310.42",
+   "kind": "business",
+   "category": "vehicle"
+  },
+  {
+   "date": "2025-02-13",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-71.21",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-02-14",
+   "description": "BRIDGEPOINT PAYROLL SERVICES",
+   "amount": "-368.17",
+   "kind": "business",
+   "category": "payroll"
+  },
+  {
+   "date": "2025-02-14",
+   "description": "WESTSIDE CINEMA TICKETS",
+   "amount": "-37.54",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-02-15",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-86.03",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-02-16",
+   "description": "COPPERLINE PLUMBING SUPPLY",
+   "amount": "-229.29",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-02-16",
+   "description": "PAYROLL TAX DEPOSIT EFTPS",
+   "amount": "-164.48",
+   "kind": "business",
+   "category": "taxes"
+  },
+  {
+   "date": "2025-02-17",
+   "description": "DEPOSIT FROM OAKMEADOW PROPERTY GROUP INVOICE 1003",
+   "amount": "2660.69",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-02-18",
+   "description": "MILLBROOK DRYWALL DEPOT",
+   "amount": "-104.16",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-02-18",
+   "description": "BAYLINE WIRELESS PHONE PAYMENT",
+   "amount": "-111.87",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-02-19",
+   "description": "MAPLE DINER",
+   "amount": "-47.49",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-02-24",
+   "description": "CORNER GROCERY",
+   "amount": "-90.37",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-02-25",
+   "description": "TRANSFER TO SAVINGS",
+   "amount": "-300.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-02-26",
+   "description": "CORNER GROCERY",
+   "amount": "-56.62",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-02-27",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-51.17",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-02-28",
+   "description": "BRIDGEPOINT PAYROLL SERVICES",
+   "amount": "-437.91",
+   "kind": "business",
+   "category": "payroll"
+  },
+  {
+   "date": "2025-03-01",
+   "description": "EASTSIDE WORKSHOP RENT UNIT 12",
+   "amount": "-950.00",
+   "kind": "business",
+   "category": "rent"
+  },
+  {
+   "date": "2025-03-02",
+   "description": "MORTGAGE PAYMENT HOME LOAN",
+   "amount": "-1718.47",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-03-03",
+   "description": "INVOICENEST SOFTWARE SUBSCRIPTION",
+   "amount": "-29.00",
+   "kind": "business",
+   "category": "software"
+  },
+  {
+   "date": "2025-03-04",
+   "description": "STREAMBOX MONTHLY",
+   "amount": "-15.49",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-03-05",
+   "description": "SUMMIT MUTUAL GENERAL LIABILITY INSURANCE PREMIUM",
+   "amount": "-218.00",
+   "kind": "business",
+   "category": "insurance"
+  },
+  {
+   "date": "2025-03-06",
+   "description": "CORNER GROCERY",
+   "amount": "-130.68",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-03-06",
+   "description": "LAKEVIEW GYM MEMBERSHIP",
+   "amount": "-39.99",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-03-07",
+   "description": "NEIGHBOR ADS LOCAL LISTING",
+   "amount": "-49.00",
+   "kind": "business",
+   "category": "marketing"
+  },
+  {
+   "date": "2025-03-08",
+   "description": "GIFT RECEIVED BIRTHDAY",
+   "amount": "100.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-03-09",
+   "description": "QUOTEPAD ESTIMATING APP",
+   "amount": "-14.99",
+   "kind": "business",
+   "category": "software"
+  },
+  {
+   "date": "2025-03-10",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-62.10",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-03-10",
+   "description": "LITTLE STARS CHILDCARE",
+   "amount": "-480.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-03-11",
+   "description": "MONTHLY SERVICE FEE",
+   "amount": "-15.00",
+   "kind": "business",
+   "category": "fees"
+  },
+  {
+   "date": "2025-03-11",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-92.11",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-03-11",
+   "description": "MAPLE DINER",
+   "amount": "-18.45",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-03-12",
+   "description": "TAPPAY MERCHANT PROCESSING FEE",
+   "amount": "-37.53",
+   "kind": "business",
+   "category": "fees"
+  },
+  {
+   "date": "2025-03-13",
+   "description": "COPPERLINE PLUMBING SUPPLY",
+   "amount": "-457.78",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-03-14",
+   "description": "BRIDGEPOINT PAYROLL SERVICES",
+   "amount": "-495.46",
+   "kind": "business",
+   "category": "payroll"
+  },
+  {
+   "date": "2025-03-15",
+   "description": "MILLBROOK DRYWALL DEPOT",
+   "amount": "-145.98",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-03-15",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-55.45",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-03-15",
+   "description": "STYLE LANE CLOTHING OUTLET",
+   "amount": "-80.43",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-03-16",
+   "description": "PAYROLL TAX DEPOSIT EFTPS",
+   "amount": "-176.83",
+   "kind": "business",
+   "category": "taxes"
+  },
+  {
+   "date": "2025-03-17",
+   "description": "DEPOSIT FROM LINDEN COURT RENTALS INVOICE 1006",
+   "amount": "1781.62",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-03-18",
+   "description": "BAYLINE WIRELESS PHONE PAYMENT",
+   "amount": "-115.46",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-03-18",
+   "description": "CORNER GROCERY",
+   "amount": "-71.24",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-03-18",
+   "description": "MAPLE DINER",
+   "amount": "-55.15",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-03-21",
+   "description": "TAPPAY CARD PAYOUT INVOICE 1005",
+   "amount": "2146.60",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-03-23",
+   "description": "MILLBROOK DRYWALL DEPOT",
+   "amount": "-135.67",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-03-24",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-62.21",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-03-25",
+   "description": "PRINTWELL SIGNS AND FLYERS",
+   "amount": "-85.93",
+   "kind": "business",
+   "category": "marketing"
+  },
+  {
+   "date": "2025-03-25",
+   "description": "TRANSFER TO SAVINGS",
+   "amount": "-300.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-03-26",
+   "description": "CHECK DEPOSIT INVOICE 1004 REF billing@oakmeadow.example.test",
+   "amount": "1749.75",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-03-28",
+   "description": "BRIDGEPOINT PAYROLL SERVICES",
+   "amount": "-495.18",
+   "kind": "business",
+   "category": "payroll"
+  },
+  {
+   "date": "2025-04-01",
+   "description": "EASTSIDE WORKSHOP RENT UNIT 12",
+   "amount": "-950.00",
+   "kind": "business",
+   "category": "rent"
+  },
+  {
+   "date": "2025-04-02",
+   "description": "TAPPAY CARD PAYOUT INVOICE 1009",
+   "amount": "2127.60",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-04-02",
+   "description": "MORTGAGE PAYMENT HOME LOAN",
+   "amount": "-1718.47",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-04-03",
+   "description": "INVOICENEST SOFTWARE SUBSCRIPTION",
+   "amount": "-29.00",
+   "kind": "business",
+   "category": "software"
+  },
+  {
+   "date": "2025-04-04",
+   "description": "STREAMBOX MONTHLY",
+   "amount": "-15.49",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-04-05",
+   "description": "SUMMIT MUTUAL GENERAL LIABILITY INSURANCE PREMIUM",
+   "amount": "-218.00",
+   "kind": "business",
+   "category": "insurance"
+  },
+  {
+   "date": "2025-04-06",
+   "description": "LAKEVIEW GYM MEMBERSHIP",
+   "amount": "-39.99",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-04-07",
+   "description": "NEIGHBOR ADS LOCAL LISTING",
+   "amount": "-49.00",
+   "kind": "business",
+   "category": "marketing"
+  },
+  {
+   "date": "2025-04-08",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-88.93",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-04-08",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-52.62",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-04-09",
+   "description": "QUOTEPAD ESTIMATING APP",
+   "amount": "-14.99",
+   "kind": "business",
+   "category": "software"
+  },
+  {
+   "date": "2025-04-09",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-52.85",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-04-09",
+   "description": "SUNSET FAMILY DENTAL",
+   "amount": "-185.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-04-10",
+   "description": "LITTLE STARS CHILDCARE",
+   "amount": "-480.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-04-11",
+   "description": "MONTHLY SERVICE FEE",
+   "amount": "-15.00",
+   "kind": "business",
+   "category": "fees"
+  },
+  {
+   "date": "2025-04-12",
+   "description": "TAPPAY MERCHANT PROCESSING FEE",
+   "amount": "-38.66",
+   "kind": "business",
+   "category": "fees"
+  },
+  {
+   "date": "2025-04-12",
+   "description": "CORNER GROCERY",
+   "amount": "-88.83",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-04-13",
+   "description": "DEPOSIT FROM OAKMEADOW PROPERTY GROUP INVOICE 1008",
+   "amount": "1951.17",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-04-13",
+   "description": "CORNER GROCERY",
+   "amount": "-103.41",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-04-14",
+   "description": "BRIDGEPOINT PAYROLL SERVICES",
+   "amount": "-549.11",
+   "kind": "business",
+   "category": "payroll"
+  },
+  {
+   "date": "2025-04-14",
+   "description": "MAPLE DINER",
+   "amount": "-24.20",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-04-15",
+   "description": "TAPPAY CARD PAYOUT INVOICE 1007",
+   "amount": "1946.69",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-04-16",
+   "description": "PAYROLL TAX DEPOSIT EFTPS",
+   "amount": "-231.54",
+   "kind": "business",
+   "category": "taxes"
+  },
+  {
+   "date": "2025-04-18",
+   "description": "COPPERLINE PLUMBING SUPPLY",
+   "amount": "-117.57",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-04-18",
+   "description": "PRINTWELL SIGNS AND FLYERS",
+   "amount": "-109.59",
+   "kind": "business",
+   "category": "marketing"
+  },
+  {
+   "date": "2025-04-18",
+   "description": "BAYLINE WIRELESS PHONE PAYMENT",
+   "amount": "-117.28",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-04-20",
+   "description": "STATE SALES TAX PAYMENT QUARTERLY",
+   "amount": "-382.35",
+   "kind": "business",
+   "category": "taxes"
+  },
+  {
+   "date": "2025-04-21",
+   "description": "COPPERLINE PLUMBING SUPPLY",
+   "amount": "-163.30",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-04-21",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-52.78",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-04-22",
+   "description": "GATE CITY TIRE SHOP",
+   "amount": "-512.96",
+   "kind": "business",
+   "category": "vehicle"
+  },
+  {
+   "date": "2025-04-24",
+   "description": "TAX REFUND STATE",
+   "amount": "642.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-04-25",
+   "description": "TRANSFER TO SAVINGS",
+   "amount": "-300.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-04-26",
+   "description": "CORNER GROCERY",
+   "amount": "-119.08",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-04-27",
+   "description": "OAK STREET LUMBER #12 SAN JOSE CA",
+   "amount": "-319.04",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-04-27",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-72.22",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-04-28",
+   "description": "BRIDGEPOINT PAYROLL SERVICES",
+   "amount": "-520.79",
+   "kind": "business",
+   "category": "payroll"
+  },
+  {
+   "date": "2025-05-01",
+   "description": "EASTSIDE WORKSHOP RENT UNIT 12",
+   "amount": "-950.00",
+   "kind": "business",
+   "category": "rent"
+  },
+  {
+   "date": "2025-05-02",
+   "description": "DEPOSIT FROM WILLOW BEND HOMES INVOICE 1012",
+   "amount": "1278.03",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-05-02",
+   "description": "TAPPAY CARD PAYOUT INVOICE 1013",
+   "amount": "2201.17",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-05-02",
+   "description": "MORTGAGE PAYMENT HOME LOAN",
+   "amount": "-1718.47",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-05-03",
+   "description": "INVOICENEST SOFTWARE SUBSCRIPTION",
+   "amount": "-29.00",
+   "kind": "business",
+   "category": "software"
+  },
+  {
+   "date": "2025-05-04",
+   "description": "MILLBROOK DRYWALL DEPOT",
+   "amount": "-182.10",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-05-04",
+   "description": "STREAMBOX MONTHLY",
+   "amount": "-15.49",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-05-05",
+   "description": "SUMMIT MUTUAL GENERAL LIABILITY INSURANCE PREMIUM",
+   "amount": "-218.00",
+   "kind": "business",
+   "category": "insurance"
+  },
+  {
+   "date": "2025-05-06",
+   "description": "LAKEVIEW GYM MEMBERSHIP",
+   "amount": "-39.99",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-05-07",
+   "description": "NEIGHBOR ADS LOCAL LISTING",
+   "amount": "-49.00",
+   "kind": "business",
+   "category": "marketing"
+  },
+  {
+   "date": "2025-05-07",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-71.06",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-05-07",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-79.56",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-05-08",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-61.97",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-05-08",
+   "description": "CORNER GROCERY",
+   "amount": "-124.05",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-05-08",
+   "description": "CORNER GROCERY",
+   "amount": "-143.14",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-05-09",
+   "description": "CEDAR RIDGE HARDWARE 0412",
+   "amount": "-208.63",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-05-09",
+   "description": "QUOTEPAD ESTIMATING APP",
+   "amount": "-14.99",
+   "kind": "business",
+   "category": "software"
+  },
+  {
+   "date": "2025-05-10",
+   "description": "BRIGHTCOAT PAINT SUPPLY",
+   "amount": "-270.21",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-05-10",
+   "description": "LITTLE STARS CHILDCARE",
+   "amount": "-480.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-05-11",
+   "description": "MONTHLY SERVICE FEE",
+   "amount": "-15.00",
+   "kind": "business",
+   "category": "fees"
+  },
+  {
+   "date": "2025-05-12",
+   "description": "TAPPAY MERCHANT PROCESSING FEE",
+   "amount": "-49.60",
+   "kind": "business",
+   "category": "fees"
+  },
+  {
+   "date": "2025-05-12",
+   "description": "CORNER GROCERY",
+   "amount": "-48.92",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-05-14",
+   "description": "BRIDGEPOINT PAYROLL SERVICES",
+   "amount": "-588.23",
+   "kind": "business",
+   "category": "payroll"
+  },
+  {
+   "date": "2025-05-14",
+   "description": "HILLTOP TRUCK REPAIR",
+   "amount": "-350.11",
+   "kind": "business",
+   "category": "vehicle"
+  },
+  {
+   "date": "2025-05-14",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-65.12",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-05-14",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-83.04",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-05-15",
+   "description": "PRINTWELL SIGNS AND FLYERS",
+   "amount": "-117.11",
+   "kind": "business",
+   "category": "marketing"
+  },
+  {
+   "date": "2025-05-16",
+   "description": "PAYROLL TAX DEPOSIT EFTPS",
+   "amount": "-256.38",
+   "kind": "business",
+   "category": "taxes"
+  },
+  {
+   "date": "2025-05-17",
+   "description": "BAY TILE SUPPLY",
+   "amount": "-707.13",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-05-18",
+   "description": "BAYLINE WIRELESS PHONE PAYMENT",
+   "amount": "-115.08",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-05-18",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-65.72",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-05-18",
+   "description": "MAPLE DINER",
+   "amount": "-51.14",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-05-19",
+   "description": "DEPOSIT FROM PINE HOLLOW APARTMENTS INVOICE 1010",
+   "amount": "1308.39",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-05-21",
+   "description": "DEPOSIT FROM WILLOW BEND HOMES INVOICE 1011",
+   "amount": "938.11",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-05-21",
+   "description": "WESTSIDE CINEMA TICKETS",
+   "amount": "-41.20",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-05-25",
+   "description": "TRANSFER TO SAVINGS",
+   "amount": "-300.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-05-28",
+   "description": "BRIDGEPOINT PAYROLL SERVICES",
+   "amount": "-548.51",
+   "kind": "business",
+   "category": "payroll"
+  },
+  {
+   "date": "2025-06-01",
+   "description": "EASTSIDE WORKSHOP RENT UNIT 12",
+   "amount": "-950.00",
+   "kind": "business",
+   "category": "rent"
+  },
+  {
+   "date": "2025-06-02",
+   "description": "MORTGAGE PAYMENT HOME LOAN",
+   "amount": "-1718.47",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-06-03",
+   "description": "INVOICENEST SOFTWARE SUBSCRIPTION",
+   "amount": "-29.00",
+   "kind": "business",
+   "category": "software"
+  },
+  {
+   "date": "2025-06-04",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-64.58",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-06-04",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-51.32",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-06-04",
+   "description": "STREAMBOX MONTHLY",
+   "amount": "-15.49",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-06-05",
+   "description": "SUMMIT MUTUAL GENERAL LIABILITY INSURANCE PREMIUM",
+   "amount": "-218.00",
+   "kind": "business",
+   "category": "insurance"
+  },
+  {
+   "date": "2025-06-06",
+   "description": "CEDAR RIDGE HARDWARE 0412",
+   "amount": "-34.73",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-06-06",
+   "description": "LAKEVIEW GYM MEMBERSHIP",
+   "amount": "-39.99",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-06-07",
+   "description": "DEPOSITO CLIENTE FACTURA 1017",
+   "amount": "2299.85",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-06-07",
+   "description": "BAY TILE SUPPLY",
+   "amount": "-395.24",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-06-07",
+   "description": "NEIGHBOR ADS LOCAL LISTING",
+   "amount": "-49.00",
+   "kind": "business",
+   "category": "marketing"
+  },
+  {
+   "date": "2025-06-08",
+   "description": "STYLE LANE CLOTHING OUTLET",
+   "amount": "-65.13",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-06-09",
+   "description": "QUOTEPAD ESTIMATING APP",
+   "amount": "-14.99",
+   "kind": "business",
+   "category": "software"
+  },
+  {
+   "date": "2025-06-10",
+   "description": "LITTLE STARS CHILDCARE",
+   "amount": "-480.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-06-11",
+   "description": "MONTHLY SERVICE FEE",
+   "amount": "-15.00",
+   "kind": "business",
+   "category": "fees"
+  },
+  {
+   "date": "2025-06-11",
+   "description": "HILLTOP TRUCK REPAIR",
+   "amount": "-322.25",
+   "kind": "business",
+   "category": "vehicle"
+  },
+  {
+   "date": "2025-06-11",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-58.63",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-06-11",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-89.14",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-06-12",
+   "description": "TAPPAY MERCHANT PROCESSING FEE",
+   "amount": "-40.81",
+   "kind": "business",
+   "category": "fees"
+  },
+  {
+   "date": "2025-06-13",
+   "description": "MAPLE DINER",
+   "amount": "-33.29",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-06-14",
+   "description": "BAY TILE SUPPLY",
+   "amount": "-845.39",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-06-14",
+   "description": "BRIDGEPOINT PAYROLL SERVICES",
+   "amount": "-596.93",
+   "kind": "business",
+   "category": "payroll"
+  },
+  {
+   "date": "2025-06-16",
+   "description": "CEDAR RIDGE HARDWARE 0412",
+   "amount": "-96.73",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-06-16",
+   "description": "PAYROLL TAX DEPOSIT EFTPS",
+   "amount": "-252.09",
+   "kind": "business",
+   "category": "taxes"
+  },
+  {
+   "date": "2025-06-18",
+   "description": "BAYLINE WIRELESS PHONE PAYMENT",
+   "amount": "-109.72",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-06-18",
+   "description": "CORNER GROCERY",
+   "amount": "-127.50",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-06-20",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-73.06",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-06-21",
+   "description": "COPPERLINE PLUMBING SUPPLY",
+   "amount": "-101.12",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-06-22",
+   "description": "CHECK DEPOSIT INVOICE 1016",
+   "amount": "1348.97",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-06-23",
+   "description": "DEPOSIT FROM WILLOW BEND HOMES INVOICE 1015",
+   "amount": "2008.22",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-06-23",
+   "description": "CORNER GROCERY",
+   "amount": "-81.48",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-06-25",
+   "description": "CHECK DEPOSIT INVOICE 1018",
+   "amount": "2816.90",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-06-25",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-56.69",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-06-25",
+   "description": "TRANSFER TO SAVINGS",
+   "amount": "-300.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-06-25",
+   "description": "GREENLEAF PHARMACY",
+   "amount": "-23.03",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-06-26",
+   "description": "DEPOSIT FROM WILLOW BEND HOMES INVOICE 1014 ACCT 0048213",
+   "amount": "2161.25",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-06-28",
+   "description": "BRIDGEPOINT PAYROLL SERVICES",
+   "amount": "-663.12",
+   "kind": "business",
+   "category": "payroll"
+  },
+  {
+   "date": "2025-07-01",
+   "description": "EASTSIDE WORKSHOP RENT UNIT 12",
+   "amount": "-950.00",
+   "kind": "business",
+   "category": "rent"
+  },
+  {
+   "date": "2025-07-01",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-59.38",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-07-02",
+   "description": "OAK STREET LUMBER #12 SAN JOSE CA",
+   "amount": "-179.96",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-07-02",
+   "description": "MORTGAGE PAYMENT HOME LOAN",
+   "amount": "-1718.47",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-07-03",
+   "description": "CEDAR RIDGE HARDWARE 0412",
+   "amount": "-38.49",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-07-03",
+   "description": "INVOICENEST SOFTWARE SUBSCRIPTION",
+   "amount": "-29.00",
+   "kind": "business",
+   "category": "software"
+  },
+  {
+   "date": "2025-07-04",
+   "description": "CHECK DEPOSIT INVOICE 1022",
+   "amount": "1318.57",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-07-04",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-84.38",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-07-04",
+   "description": "STREAMBOX MONTHLY",
+   "amount": "-15.49",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-07-05",
+   "description": "SUMMIT MUTUAL GENERAL LIABILITY INSURANCE PREMIUM",
+   "amount": "-218.00",
+   "kind": "business",
+   "category": "insurance"
+  },
+  {
+   "date": "2025-07-06",
+   "description": "CEDAR RIDGE HARDWARE 0412",
+   "amount": "-134.02",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-07-06",
+   "description": "CORNER GROCERY",
+   "amount": "-57.76",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-07-06",
+   "description": "LAKEVIEW GYM MEMBERSHIP",
+   "amount": "-39.99",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-07-07",
+   "description": "NEIGHBOR ADS LOCAL LISTING",
+   "amount": "-49.00",
+   "kind": "business",
+   "category": "marketing"
+  },
+  {
+   "date": "2025-07-08",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-49.23",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-07-09",
+   "description": "QUOTEPAD ESTIMATING APP",
+   "amount": "-14.99",
+   "kind": "business",
+   "category": "software"
+  },
+  {
+   "date": "2025-07-09",
+   "description": "MAPLE DINER",
+   "amount": "-19.13",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-07-10",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-90.65",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-07-10",
+   "description": "LITTLE STARS CHILDCARE",
+   "amount": "-480.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-07-11",
+   "description": "MONTHLY SERVICE FEE",
+   "amount": "-15.00",
+   "kind": "business",
+   "category": "fees"
+  },
+  {
+   "date": "2025-07-12",
+   "description": "TAPPAY MERCHANT PROCESSING FEE",
+   "amount": "-46.97",
+   "kind": "business",
+   "category": "fees"
+  },
+  {
+   "date": "2025-07-12",
+   "description": "MAPLE DINER",
+   "amount": "-41.77",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-07-12",
+   "description": "PAYMENT FRIENDS AND FAMILY JORDAN PARK DINNER SPLIT",
+   "amount": "-45.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-07-14",
+   "description": "BRIDGEPOINT PAYROLL SERVICES",
+   "amount": "-679.01",
+   "kind": "business",
+   "category": "payroll"
+  },
+  {
+   "date": "2025-07-15",
+   "description": "DEPOSIT FROM LINDEN COURT RENTALS INVOICE 1023",
+   "amount": "2576.82",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-07-16",
+   "description": "TAPPAY CARD PAYOUT INVOICE 1020",
+   "amount": "912.67",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-07-16",
+   "description": "PAYROLL TAX DEPOSIT EFTPS",
+   "amount": "-309.86",
+   "kind": "business",
+   "category": "taxes"
+  },
+  {
+   "date": "2025-07-18",
+   "description": "COPPERLINE PLUMBING SUPPLY",
+   "amount": "-280.90",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-07-18",
+   "description": "BAYLINE WIRELESS PHONE PAYMENT",
+   "amount": "-116.18",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-07-19",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-94.70",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-07-19",
+   "description": "BRIGHTCOAT PAINT SUPPLY CARD 4000 1234 5678 9010",
+   "amount": "-251.59",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-07-20",
+   "description": "CEDAR RIDGE HARDWARE 0412",
+   "amount": "-167.46",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-07-20",
+   "description": "STATE SALES TAX PAYMENT QUARTERLY",
+   "amount": "-506.56",
+   "kind": "business",
+   "category": "taxes"
+  },
+  {
+   "date": "2025-07-21",
+   "description": "MAPLE DINER",
+   "amount": "-58.45",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-07-22",
+   "description": "DEPOSIT FROM PINE HOLLOW APARTMENTS INVOICE 1019",
+   "amount": "2254.42",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-07-24",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-79.08",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-07-25",
+   "description": "DEPOSIT FROM LINDEN COURT RENTALS INVOICE 1021",
+   "amount": "1454.26",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-07-25",
+   "description": "TRANSFER TO SAVINGS",
+   "amount": "-300.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-07-27",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-95.20",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-07-27",
+   "description": "CORNER GROCERY",
+   "amount": "-86.47",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-07-28",
+   "description": "BRIDGEPOINT PAYROLL SERVICES",
+   "amount": "-668.22",
+   "kind": "business",
+   "category": "payroll"
+  },
+  {
+   "date": "2025-07-28",
+   "description": "CORNER GROCERY",
+   "amount": "-62.29",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-08-01",
+   "description": "COPPERLINE PLUMBING SUPPLY",
+   "amount": "-165.52",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-08-01",
+   "description": "EASTSIDE WORKSHOP RENT UNIT 12",
+   "amount": "-950.00",
+   "kind": "business",
+   "category": "rent"
+  },
+  {
+   "date": "2025-08-02",
+   "description": "MORTGAGE PAYMENT HOME LOAN",
+   "amount": "-1718.47",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-08-03",
+   "description": "INVOICENEST SOFTWARE SUBSCRIPTION",
+   "amount": "-29.00",
+   "kind": "business",
+   "category": "software"
+  },
+  {
+   "date": "2025-08-03",
+   "description": "CORNER GROCERY",
+   "amount": "-81.48",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-08-04",
+   "description": "BRIGHTCOAT PAINT SUPPLY",
+   "amount": "-253.51",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-08-04",
+   "description": "MAPLE DINER",
+   "amount": "-64.19",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-08-04",
+   "description": "STREAMBOX MONTHLY",
+   "amount": "-15.49",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-08-05",
+   "description": "SUMMIT MUTUAL GENERAL LIABILITY INSURANCE PREMIUM",
+   "amount": "-218.00",
+   "kind": "business",
+   "category": "insurance"
+  },
+  {
+   "date": "2025-08-06",
+   "description": "BRIGHTCOAT PAINT SUPPLY",
+   "amount": "-289.55",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-08-06",
+   "description": "LAKEVIEW GYM MEMBERSHIP",
+   "amount": "-39.99",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-08-07",
+   "description": "DEPOSITO CLIENTE FACTURA 1028",
+   "amount": "1947.66",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-08-07",
+   "description": "NEIGHBOR ADS LOCAL LISTING",
+   "amount": "-49.00",
+   "kind": "business",
+   "category": "marketing"
+  },
+  {
+   "date": "2025-08-08",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-89.29",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-08-08",
+   "description": "CORNER GROCERY",
+   "amount": "-48.31",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-08-09",
+   "description": "QUOTEPAD ESTIMATING APP",
+   "amount": "-14.99",
+   "kind": "business",
+   "category": "software"
+  },
+  {
+   "date": "2025-08-09",
+   "description": "HILLTOP TRUCK REPAIR",
+   "amount": "-424.36",
+   "kind": "business",
+   "category": "vehicle"
+  },
+  {
+   "date": "2025-08-10",
+   "description": "LITTLE STARS CHILDCARE",
+   "amount": "-480.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-08-11",
+   "description": "DEPOSIT FROM WILLOW BEND HOMES INVOICE 1025",
+   "amount": "711.96",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-08-11",
+   "description": "MONTHLY SERVICE FEE",
+   "amount": "-15.00",
+   "kind": "business",
+   "category": "fees"
+  },
+  {
+   "date": "2025-08-12",
+   "description": "CHECK DEPOSIT INVOICE 1027",
+   "amount": "1558.72",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-08-12",
+   "description": "MILLBROOK DRYWALL DEPOT",
+   "amount": "-265.86",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-08-12",
+   "description": "TAPPAY MERCHANT PROCESSING FEE",
+   "amount": "-47.52",
+   "kind": "business",
+   "category": "fees"
+  },
+  {
+   "date": "2025-08-12",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-70.45",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-08-12",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-86.97",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-08-14",
+   "description": "BRIDGEPOINT PAYROLL SERVICES",
+   "amount": "-639.99",
+   "kind": "business",
+   "category": "payroll"
+  },
+  {
+   "date": "2025-08-16",
+   "description": "DEPOSIT FROM PINE HOLLOW APARTMENTS INVOICE 1024",
+   "amount": "1911.74",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-08-16",
+   "description": "PAYROLL TAX DEPOSIT EFTPS",
+   "amount": "-307.50",
+   "kind": "business",
+   "category": "taxes"
+  },
+  {
+   "date": "2025-08-16",
+   "description": "BAYSIDE RESORT HOTEL",
+   "amount": "-412.30",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-08-17",
+   "description": "CEDAR RIDGE HARDWARE 0412",
+   "amount": "-147.96",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-08-18",
+   "description": "DEPOSIT FROM LINDEN COURT RENTALS INVOICE 1026",
+   "amount": "1525.98",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-08-18",
+   "description": "BAYLINE WIRELESS PHONE PAYMENT",
+   "amount": "-110.35",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-08-21",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-77.32",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-08-22",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-48.00",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-08-25",
+   "description": "CORNER GROCERY",
+   "amount": "-139.16",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-08-25",
+   "description": "TRANSFER TO SAVINGS",
+   "amount": "-300.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-08-26",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-72.43",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-08-28",
+   "description": "BRIDGEPOINT PAYROLL SERVICES",
+   "amount": "-644.39",
+   "kind": "business",
+   "category": "payroll"
+  },
+  {
+   "date": "2025-08-28",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-74.93",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-09-01",
+   "description": "EASTSIDE WORKSHOP RENT UNIT 12",
+   "amount": "-950.00",
+   "kind": "business",
+   "category": "rent"
+  },
+  {
+   "date": "2025-09-02",
+   "description": "MORTGAGE PAYMENT HOME LOAN",
+   "amount": "-1718.47",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-09-03",
+   "description": "OAK STREET LUMBER #12 SAN JOSE CA",
+   "amount": "-324.50",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-09-03",
+   "description": "INVOICENEST SOFTWARE SUBSCRIPTION",
+   "amount": "-29.00",
+   "kind": "business",
+   "category": "software"
+  },
+  {
+   "date": "2025-09-04",
+   "description": "STREAMBOX MONTHLY",
+   "amount": "-15.49",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-09-05",
+   "description": "SUMMIT MUTUAL GENERAL LIABILITY INSURANCE PREMIUM",
+   "amount": "-218.00",
+   "kind": "business",
+   "category": "insurance"
+  },
+  {
+   "date": "2025-09-06",
+   "description": "LAKEVIEW GYM MEMBERSHIP",
+   "amount": "-39.99",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-09-06",
+   "description": "WESTSIDE CINEMA TICKETS",
+   "amount": "-33.80",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-09-07",
+   "description": "NEIGHBOR ADS LOCAL LISTING",
+   "amount": "-49.00",
+   "kind": "business",
+   "category": "marketing"
+  },
+  {
+   "date": "2025-09-09",
+   "description": "QUOTEPAD ESTIMATING APP",
+   "amount": "-14.99",
+   "kind": "business",
+   "category": "software"
+  },
+  {
+   "date": "2025-09-10",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-49.47",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-09-10",
+   "description": "LITTLE STARS CHILDCARE",
+   "amount": "-480.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-09-11",
+   "description": "DEPOSITO CLIENTE FACTURA 1030",
+   "amount": "2277.57",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-09-11",
+   "description": "MONTHLY SERVICE FEE",
+   "amount": "-15.00",
+   "kind": "business",
+   "category": "fees"
+  },
+  {
+   "date": "2025-09-12",
+   "description": "TAPPAY MERCHANT PROCESSING FEE",
+   "amount": "-37.49",
+   "kind": "business",
+   "category": "fees"
+  },
+  {
+   "date": "2025-09-13",
+   "description": "BAY TILE SUPPLY",
+   "amount": "-849.69",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-09-14",
+   "description": "BRIDGEPOINT PAYROLL SERVICES",
+   "amount": "-548.32",
+   "kind": "business",
+   "category": "payroll"
+  },
+  {
+   "date": "2025-09-15",
+   "description": "MAPLE DINER",
+   "amount": "-40.47",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-09-15",
+   "description": "ACH DEBIT COPPERLINE PLUMBING SUPPLY PPD ID 1234",
+   "amount": "-312.18",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-09-16",
+   "description": "PAYROLL TAX DEPOSIT EFTPS",
+   "amount": "-265.90",
+   "kind": "business",
+   "category": "taxes"
+  },
+  {
+   "date": "2025-09-17",
+   "description": "CEDAR RIDGE HARDWARE 0412",
+   "amount": "-23.32",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-09-17",
+   "description": "PRINTWELL SIGNS AND FLYERS",
+   "amount": "-180.71",
+   "kind": "business",
+   "category": "marketing"
+  },
+  {
+   "date": "2025-09-17",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-62.73",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-09-17",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-83.62",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-09-18",
+   "description": "CHECK DEPOSIT INVOICE 1029",
+   "amount": "1213.18",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-09-18",
+   "description": "BAYLINE WIRELESS PHONE PAYMENT",
+   "amount": "-112.62",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-09-20",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-63.71",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-09-20",
+   "description": "RECEIVED FRIENDS AND FAMILY CASEY MORGAN BIRTHDAY",
+   "amount": "150.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-09-21",
+   "description": "CORNER GROCERY",
+   "amount": "-84.08",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-09-22",
+   "description": "OAK STREET LUMBER #12 SAN JOSE CA",
+   "amount": "-528.90",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-09-22",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-76.45",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-09-22",
+   "description": "CORNER GROCERY",
+   "amount": "-103.37",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-09-22",
+   "description": "CORNER GROCERY",
+   "amount": "-113.06",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-09-25",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-72.00",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-09-25",
+   "description": "TRANSFER TO SAVINGS",
+   "amount": "-300.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-09-26",
+   "description": "CHECK DEPOSIT INVOICE 1031",
+   "amount": "1327.92",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-09-26",
+   "description": "DEPOSIT FROM WILLOW BEND HOMES INVOICE 1032",
+   "amount": "1978.02",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-09-28",
+   "description": "BRIDGEPOINT PAYROLL SERVICES",
+   "amount": "-531.23",
+   "kind": "business",
+   "category": "payroll"
+  },
+  {
+   "date": "2025-10-01",
+   "description": "EASTSIDE WORKSHOP RENT UNIT 12",
+   "amount": "-950.00",
+   "kind": "business",
+   "category": "rent"
+  },
+  {
+   "date": "2025-10-02",
+   "description": "DEPOSIT FROM OAKMEADOW PROPERTY GROUP INVOICE 1035",
+   "amount": "2225.52",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-10-02",
+   "description": "MORTGAGE PAYMENT HOME LOAN",
+   "amount": "-1718.47",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-10-03",
+   "description": "INVOICENEST SOFTWARE SUBSCRIPTION",
+   "amount": "-29.00",
+   "kind": "business",
+   "category": "software"
+  },
+  {
+   "date": "2025-10-04",
+   "description": "STREAMBOX MONTHLY",
+   "amount": "-15.49",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-10-05",
+   "description": "BRIGHTCOAT PAINT SUPPLY",
+   "amount": "-261.53",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-10-05",
+   "description": "SUMMIT MUTUAL GENERAL LIABILITY INSURANCE PREMIUM",
+   "amount": "-218.00",
+   "kind": "business",
+   "category": "insurance"
+  },
+  {
+   "date": "2025-10-06",
+   "description": "LAKEVIEW GYM MEMBERSHIP",
+   "amount": "-39.99",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-10-07",
+   "description": "NEIGHBOR ADS LOCAL LISTING",
+   "amount": "-49.00",
+   "kind": "business",
+   "category": "marketing"
+  },
+  {
+   "date": "2025-10-08",
+   "description": "CHECK DEPOSIT INVOICE 1033",
+   "amount": "2079.80",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-10-08",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-55.38",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-10-09",
+   "description": "QUOTEPAD ESTIMATING APP",
+   "amount": "-14.99",
+   "kind": "business",
+   "category": "software"
+  },
+  {
+   "date": "2025-10-10",
+   "description": "CORNER GROCERY",
+   "amount": "-87.13",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-10-10",
+   "description": "LITTLE STARS CHILDCARE",
+   "amount": "-480.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-10-11",
+   "description": "MONTHLY SERVICE FEE",
+   "amount": "-15.00",
+   "kind": "business",
+   "category": "fees"
+  },
+  {
+   "date": "2025-10-12",
+   "description": "TAPPAY MERCHANT PROCESSING FEE",
+   "amount": "-44.10",
+   "kind": "business",
+   "category": "fees"
+  },
+  {
+   "date": "2025-10-14",
+   "description": "BRIDGEPOINT PAYROLL SERVICES",
+   "amount": "-483.11",
+   "kind": "business",
+   "category": "payroll"
+  },
+  {
+   "date": "2025-10-14",
+   "description": "SUNSET FAMILY DENTAL",
+   "amount": "-95.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-10-16",
+   "description": "PAYROLL TAX DEPOSIT EFTPS",
+   "amount": "-198.90",
+   "kind": "business",
+   "category": "taxes"
+  },
+  {
+   "date": "2025-10-16",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-52.35",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-10-18",
+   "description": "BAYLINE WIRELESS PHONE PAYMENT",
+   "amount": "-116.38",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-10-18",
+   "description": "MAPLE DINER",
+   "amount": "-39.66",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-10-18",
+   "description": "STYLE LANE CLOTHING OUTLET",
+   "amount": "-117.76",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-10-19",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-76.07",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-10-20",
+   "description": "STATE SALES TAX PAYMENT QUARTERLY",
+   "amount": "-487.60",
+   "kind": "business",
+   "category": "taxes"
+  },
+  {
+   "date": "2025-10-20",
+   "description": "CORNER GROCERY",
+   "amount": "-133.49",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-10-22",
+   "description": "GATE CITY TIRE SHOP",
+   "amount": "-357.54",
+   "kind": "business",
+   "category": "vehicle"
+  },
+  {
+   "date": "2025-10-22",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-55.33",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-10-23",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-71.36",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-10-23",
+   "description": "CORNER GROCERY",
+   "amount": "-138.72",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-10-24",
+   "description": "CHECK DEPOSIT INVOICE 1034",
+   "amount": "1215.90",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-10-25",
+   "description": "CEDAR RIDGE HARDWARE 0412",
+   "amount": "-186.68",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-10-25",
+   "description": "TRANSFER TO SAVINGS",
+   "amount": "-300.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-10-26",
+   "description": "COPPERLINE PLUMBING SUPPLY",
+   "amount": "-441.88",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-10-28",
+   "description": "BRIDGEPOINT PAYROLL SERVICES",
+   "amount": "-557.31",
+   "kind": "business",
+   "category": "payroll"
+  },
+  {
+   "date": "2025-11-01",
+   "description": "EASTSIDE WORKSHOP RENT UNIT 12",
+   "amount": "-950.00",
+   "kind": "business",
+   "category": "rent"
+  },
+  {
+   "date": "2025-11-02",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-93.03",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-11-02",
+   "description": "MORTGAGE PAYMENT HOME LOAN",
+   "amount": "-1718.47",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-11-03",
+   "description": "INVOICENEST SOFTWARE SUBSCRIPTION",
+   "amount": "-29.00",
+   "kind": "business",
+   "category": "software"
+  },
+  {
+   "date": "2025-11-03",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-86.14",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-11-04",
+   "description": "STREAMBOX MONTHLY",
+   "amount": "-15.49",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-11-05",
+   "description": "SUMMIT MUTUAL GENERAL LIABILITY INSURANCE PREMIUM",
+   "amount": "-218.00",
+   "kind": "business",
+   "category": "insurance"
+  },
+  {
+   "date": "2025-11-05",
+   "description": "GREENLEAF PHARMACY",
+   "amount": "-38.27",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-11-06",
+   "description": "LAKEVIEW GYM MEMBERSHIP",
+   "amount": "-39.99",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-11-07",
+   "description": "NEIGHBOR ADS LOCAL LISTING",
+   "amount": "-49.00",
+   "kind": "business",
+   "category": "marketing"
+  },
+  {
+   "date": "2025-11-09",
+   "description": "QUOTEPAD ESTIMATING APP",
+   "amount": "-14.99",
+   "kind": "business",
+   "category": "software"
+  },
+  {
+   "date": "2025-11-09",
+   "description": "CORNER GROCERY",
+   "amount": "-43.88",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-11-10",
+   "description": "MAPLE DINER",
+   "amount": "-21.78",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-11-10",
+   "description": "LITTLE STARS CHILDCARE",
+   "amount": "-480.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-11-11",
+   "description": "MONTHLY SERVICE FEE",
+   "amount": "-15.00",
+   "kind": "business",
+   "category": "fees"
+  },
+  {
+   "date": "2025-11-11",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-71.28",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-11-11",
+   "description": "CORNER GROCERY",
+   "amount": "-44.08",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-11-12",
+   "description": "TAPPAY MERCHANT PROCESSING FEE",
+   "amount": "-30.11",
+   "kind": "business",
+   "category": "fees"
+  },
+  {
+   "date": "2025-11-13",
+   "description": "OAK STREET LUMBER #12 SAN JOSE CA",
+   "amount": "-542.59",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-11-14",
+   "description": "BRIDGEPOINT PAYROLL SERVICES",
+   "amount": "-451.63",
+   "kind": "business",
+   "category": "payroll"
+  },
+  {
+   "date": "2025-11-16",
+   "description": "PAYROLL TAX DEPOSIT EFTPS",
+   "amount": "-178.92",
+   "kind": "business",
+   "category": "taxes"
+  },
+  {
+   "date": "2025-11-17",
+   "description": "DEPOSIT FROM LINDEN COURT RENTALS INVOICE 1037",
+   "amount": "799.78",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-11-17",
+   "description": "BAY TILE SUPPLY",
+   "amount": "-727.84",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-11-18",
+   "description": "CEDAR RIDGE HARDWARE 0412",
+   "amount": "-42.29",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-11-18",
+   "description": "BAYLINE WIRELESS PHONE PAYMENT",
+   "amount": "-110.86",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-11-21",
+   "description": "HILLTOP TRUCK REPAIR",
+   "amount": "-217.43",
+   "kind": "business",
+   "category": "vehicle"
+  },
+  {
+   "date": "2025-11-21",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-51.93",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-11-25",
+   "description": "TRANSFER TO SAVINGS",
+   "amount": "-300.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-11-27",
+   "description": "DEPOSIT FROM PINE HOLLOW APARTMENTS INVOICE 1036",
+   "amount": "1562.53",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-11-28",
+   "description": "BRIDGEPOINT PAYROLL SERVICES",
+   "amount": "-443.99",
+   "kind": "business",
+   "category": "payroll"
+  },
+  {
+   "date": "2025-11-29",
+   "description": "WESTSIDE CINEMA TICKETS",
+   "amount": "-37.54",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-12-01",
+   "description": "EASTSIDE WORKSHOP RENT UNIT 12",
+   "amount": "-950.00",
+   "kind": "business",
+   "category": "rent"
+  },
+  {
+   "date": "2025-12-02",
+   "description": "MORTGAGE PAYMENT HOME LOAN",
+   "amount": "-1718.47",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-12-03",
+   "description": "INVOICENEST SOFTWARE SUBSCRIPTION",
+   "amount": "-29.00",
+   "kind": "business",
+   "category": "software"
+  },
+  {
+   "date": "2025-12-04",
+   "description": "STREAMBOX MONTHLY",
+   "amount": "-15.49",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-12-05",
+   "description": "SUMMIT MUTUAL GENERAL LIABILITY INSURANCE PREMIUM",
+   "amount": "-218.00",
+   "kind": "business",
+   "category": "insurance"
+  },
+  {
+   "date": "2025-12-06",
+   "description": "LAKEVIEW GYM MEMBERSHIP",
+   "amount": "-39.99",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-12-07",
+   "description": "NEIGHBOR ADS LOCAL LISTING",
+   "amount": "-49.00",
+   "kind": "business",
+   "category": "marketing"
+  },
+  {
+   "date": "2025-12-07",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-75.03",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-12-09",
+   "description": "QUOTEPAD ESTIMATING APP",
+   "amount": "-14.99",
+   "kind": "business",
+   "category": "software"
+  },
+  {
+   "date": "2025-12-10",
+   "description": "LITTLE STARS CHILDCARE",
+   "amount": "-480.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-12-11",
+   "description": "MONTHLY SERVICE FEE",
+   "amount": "-15.00",
+   "kind": "business",
+   "category": "fees"
+  },
+  {
+   "date": "2025-12-12",
+   "description": "TAPPAY MERCHANT PROCESSING FEE",
+   "amount": "-13.29",
+   "kind": "business",
+   "category": "fees"
+  },
+  {
+   "date": "2025-12-12",
+   "description": "CORNER GROCERY",
+   "amount": "-38.59",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-12-12",
+   "description": "STYLE LANE CLOTHING OUTLET",
+   "amount": "-82.57",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-12-14",
+   "description": "BRIDGEPOINT PAYROLL SERVICES",
+   "amount": "-388.30",
+   "kind": "business",
+   "category": "payroll"
+  },
+  {
+   "date": "2025-12-14",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-87.59",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-12-15",
+   "description": "MAPLE DINER",
+   "amount": "-24.92",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-12-16",
+   "description": "PAYROLL TAX DEPOSIT EFTPS",
+   "amount": "-148.67",
+   "kind": "business",
+   "category": "taxes"
+  },
+  {
+   "date": "2025-12-16",
+   "description": "CORNER GROCERY",
+   "amount": "-156.12",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-12-18",
+   "description": "BAYLINE WIRELESS PHONE PAYMENT",
+   "amount": "-108.20",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-12-20",
+   "description": "BAY TILE SUPPLY",
+   "amount": "-236.97",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-12-22",
+   "description": "COPPERLINE PLUMBING SUPPLY",
+   "amount": "-190.69",
+   "kind": "business",
+   "category": "materials"
+  },
+  {
+   "date": "2025-12-24",
+   "description": "CORNER GROCERY",
+   "amount": "-146.59",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-12-25",
+   "description": "HILLSIDE FUEL STATION",
+   "amount": "-75.69",
+   "kind": "mixed",
+   "category": null
+  },
+  {
+   "date": "2025-12-25",
+   "description": "TRANSFER TO SAVINGS",
+   "amount": "-300.00",
+   "kind": "personal",
+   "category": null
+  },
+  {
+   "date": "2025-12-26",
+   "description": "DEPOSITO CLIENTE FACTURA 1038",
+   "amount": "1111.41",
+   "kind": "business",
+   "category": "income"
+  },
+  {
+   "date": "2025-12-28",
+   "description": "BRIDGEPOINT PAYROLL SERVICES",
+   "amount": "-409.49",
+   "kind": "business",
+   "category": "payroll"
+  }
+ ]
+}

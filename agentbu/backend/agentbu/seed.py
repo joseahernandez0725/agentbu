@@ -17,6 +17,12 @@ industries directory defaults to ``agentbu/industries`` of the repository and ca
 ``--industries-dir`` (``--apps-dir`` still works) or the ``AGENTBU_INDUSTRIES_DIR`` environment variable (the
 old name ``CONTENTBU_APPS_DIR`` is read when that is unset). The database is ``DATABASE_URL`` from Settings.
 
+A business folder may also hold ``transactions.csv`` (``date,amount,category,description,row_key``: one invented year of business rows,
+already cleaned, the amount signed in dollars). It is stored with the same checks and the same replace-not-add statement as the route
+``POST /api/transactions`` (``agentbu.transactions``), so loading it twice stores each row once. A row with a card, an account number,
+an email or a phone in its description, a bad key or a bad date refuses the whole run before anything is written. The loader never
+prints a description or an amount.
+
 Exit code is non-zero (with a clear message on stderr) when a file is missing,
 is not valid JSON, fails validation, or its ``style_pack`` does not equal the
 industry folder name.
@@ -26,7 +32,10 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import csv
+import datetime as dt
 import json
+import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -45,8 +54,20 @@ from agentbu.style.loader import (
     load_industry_definition,
     resolve_industries_dir,
 )
+from agentbu.transactions import (
+    InvalidTransactionError,
+    TransactionRow,
+    UpsertCounts,
+    upsert_transactions,
+    validate_row,
+    validate_rows,
+)
 
 PROFILE_FILENAME = "profile.json"
+TRANSACTIONS_FILENAME = "transactions.csv"
+TRANSACTIONS_HEADER = ["date", "amount", "category", "description", "row_key"]
+_AMOUNT = re.compile(r"(-?)([0-9]{1,7})\.([0-9]{2})")
+_CATEGORY = re.compile(r"[a-z]{2,20}")
 
 
 class SeedError(Exception):
@@ -69,6 +90,8 @@ class SeedResult:
     business_id: UUID
     name: str
     created: bool
+    #: What the business's ``transactions.csv`` stored, or ``None`` when the business has no such file.
+    transactions: UpsertCounts | None = None
 
 
 def _check_segment(kind: str, value: str) -> None:
@@ -138,10 +161,70 @@ def read_seed_file(industry: str, business: str, industries_dir: Path) -> SeedFi
     return seed
 
 
+def _parse_amount(text: str) -> int | None:
+    """A signed amount written as dollars and exactly two decimals ("-1234.56"), as integer cents; ``None`` if it is not one or is zero."""
+    m = _AMOUNT.fullmatch(text)
+    if m is None:
+        return None
+    cents = int(m.group(2)) * 100 + int(m.group(3))
+    if cents == 0:
+        return None
+    return -cents if m.group(1) else cents
+
+
+def read_transactions_file(industry: str, business: str, industries_dir: Path) -> list[TransactionRow] | None:
+    """Read and validate the business's ``transactions.csv``; ``None`` when the business has none.
+
+    The file holds one invented year of rows that are ALREADY cleaned: ``date,amount,category,description,row_key``, the amount signed in
+    dollars, the Row_Key made by the client's module for the same bank row. Every row goes through the base's own checks (the ones a
+    client's request meets: a date in range, a valid key, a cleaned description with no Code_Layer_Item), so a file with a card number,
+    an account number, an email or a phone in a description is refused. Nothing here echoes a value: a failure names the line only.
+    Raises :class:`SeedError`.
+    """
+    _check_segment("industry", industry)
+    _check_segment("business", business)
+    path = industries_dir / industry / "businesses" / business / TRANSACTIONS_FILENAME
+    if not path.is_file():
+        return None
+    try:
+        with path.open(encoding="utf-8", newline="") as fh:
+            table = list(csv.reader(fh))
+    except (OSError, UnicodeDecodeError, csv.Error) as exc:
+        raise SeedError(f"{path}: cannot read the transactions file: {type(exc).__name__}") from None
+    if not table or table[0] != TRANSACTIONS_HEADER:
+        raise SeedError(f"{path}: the header must be {','.join(TRANSACTIONS_HEADER)}")
+    rows: list[TransactionRow] = []
+    for line, cells in enumerate(table[1:], start=2):
+        if len(cells) != len(TRANSACTIONS_HEADER):
+            raise SeedError(f"{path}:{line}: expected {len(TRANSACTIONS_HEADER)} columns")
+        date_text, amount_text, category, description, row_key = cells
+        try:
+            date = dt.date.fromisoformat(date_text)
+        except ValueError:
+            raise SeedError(f"{path}:{line}: the date is not YYYY-MM-DD") from None
+        cents = _parse_amount(amount_text)
+        if cents is None:
+            raise SeedError(f"{path}:{line}: the amount is not dollars with two decimals, or it is zero")
+        if not _CATEGORY.fullmatch(category):
+            raise SeedError(f"{path}:{line}: the category is not a lowercase word")
+        row = TransactionRow(row_key, date, "out" if cents < 0 else "in", cents, description)
+        try:
+            validate_row(row)
+        except InvalidTransactionError as exc:
+            raise SeedError(f"{path}:{line}: {exc}") from None
+        rows.append(row)
+    try:
+        validate_rows(rows)
+    except InvalidTransactionError as exc:
+        raise SeedError(f"{path}: {exc}") from None
+    return rows
+
+
 async def load_business(
     session: AsyncSession, industry: str, business: str, industries_dir: Path
 ) -> SeedResult:
     seed = read_seed_file(industry, business, industries_dir)
+    transactions = read_transactions_file(industry, business, industries_dir)
     p = seed.profile
     row, _, created = await MemoryRepository(session).upsert_business_profile(
         seed.style_pack,
@@ -161,7 +244,8 @@ async def load_business(
             public_info=p.public_info.as_dict() if p.public_info is not None else None,
         ),
     )
-    return SeedResult(industry, business, row.id, p.name, created)
+    counts = await upsert_transactions(session, row.id, transactions) if transactions is not None else None
+    return SeedResult(industry, business, row.id, p.name, created, counts)
 
 
 async def load_industry(
@@ -179,6 +263,7 @@ async def load_industry(
     names = [business] if business else discover_businesses(industry, base)
     for name in names:
         read_seed_file(industry, name, base)
+        read_transactions_file(industry, name, base)
     return [await load_business(session, industry, n, base) for n in names]
 
 
@@ -223,7 +308,11 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     for r in results:
         verb = "created" if r.created else "updated"
-        print(f"{verb} {r.industry}/{r.business} ({r.name}) id={r.business_id}")
+        line = f"{verb} {r.industry}/{r.business} ({r.name}) id={r.business_id}"
+        if r.transactions is not None:
+            t = r.transactions
+            line += f" transactions: stored={t.stored} replaced={t.replaced} unchanged={t.unchanged}"
+        print(line)
     return 0
 
 

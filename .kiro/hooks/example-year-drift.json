@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Example year drift check on save",
+      "trigger": "PostFileSave",
+      "description": "When the module's example year (example-year.json) or the base's demo-year seed file (transactions.csv) is saved, run the module's example tests and ContentBu's drift tests, so the two files cannot drift apart.",
+      "matcher": "(example-year\\.json|demo-home-repairs[\\\\/]transactions\\.csv)$",
+      "action": {
+        "type": "command",
+        "command": "cd apps/contentbu/private-capture && npx vitest --run tests/tx-example.test.ts tests/tx-intake.test.ts && cd ../backend && .venv/bin/python -m pytest tests/test_transactions_drift.py ../../../agentbu/backend/tests/test_seed_transactions.py -q -p no:cacheprovider",
+        "timeout": 180
+      }
+    }
+  ]
+}

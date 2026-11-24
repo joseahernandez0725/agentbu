@@ -1,7 +1,7 @@
 // business-data tasks 1.3 and 1.4: the intake state machine and the first screen. Every file here is invented.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAPPING_KEY_PREFIX, type Mapping } from "../src/transactions/csv/mapping";
-import { EXAMPLE } from "../src/transactions/example";
+import { EXAMPLE, EXAMPLE_ROWS } from "../src/transactions/example";
 import { Intake, MAX_ROW_ERRORS } from "../src/transactions/intake";
 import { mountTransactions } from "../page/transactions";
 import { en } from "../page/strings.tx.en";
@@ -15,12 +15,15 @@ describe("Intake: from a text to rows", () => {
     const store = new MemoryStorage();
     const intake = new Intake(store);
     const s = intake.loadExample(EXAMPLE);
-    expect(s).toMatchObject({ kind: "mapping", source: "example", dataRows: 3 });
+    expect(s).toMatchObject({ kind: "mapping", source: "example", dataRows: EXAMPLE_ROWS.length });
     const ready = intake.confirm();
     expect(ready.kind).toBe("ready");
     if (ready.kind !== "ready") return;
-    expect(ready.rows.map((r) => [r.rowNumber, r.date, r.cents])).toEqual([[2, "2026-01-05", 125000], [3, "2026-01-06", -31040], [4, "2026-01-07", -1299]]);
+    expect(ready.rows).toHaveLength(EXAMPLE_ROWS.length);
+    expect(ready.rows.slice(0, 3).map((r) => [r.rowNumber, r.date])).toEqual(EXAMPLE_ROWS.slice(0, 3).map((r, i) => [i + 2, r.date]));
+    expect(ready.rows.every((r, i) => r.cents === Math.round(Number(EXAMPLE_ROWS[i].amount) * 100))).toBe(true);
     expect(ready.errorCount).toBe(0);
+    expect(ready.ambiguousAmounts).toBe(0);
   });
 
   it("guesses the mapping from the header, and applies nothing until the owner confirms", () => {
@@ -197,10 +200,10 @@ describe("the first screen (intake only)", () => {
     click("tx-example");
     expect(root.textContent).toContain(en.mappingTitle);
     expect(root.textContent).toContain(en.sourceExample);
-    expect(root.querySelectorAll(".tx-preview tbody tr")).toHaveLength(3);
+    expect(root.querySelectorAll(".tx-preview tbody tr")).toHaveLength(5);
     expect((root.querySelector("#tx-continue") as HTMLButtonElement).disabled).toBe(false);
     click("tx-continue");
-    expect(root.querySelector("#tx-ready")!.textContent).toBe(en.readyTitle(3));
+    expect(root.querySelector("#tx-ready")!.textContent).toBe(en.readyTitle(EXAMPLE_ROWS.length));
     click("tx-reset");
     expect(root.textContent).toContain(en.emptyState);
   });

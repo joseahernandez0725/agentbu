@@ -424,22 +424,22 @@ If Question 1 had been answered with a new token label it would have added about
 - [ ] 10. (cut by the owner) The cloud explanation
   - Not built. Question 7 was answered "cut": no cloud explanation, no `cloudOnlyModel`, no second consent key, no explanation check, no property B10a, and none of the guard changes only it needed. The money facts are a table (9.4).
 
-- [ ] 11. Example business and hand-over (~4h; owner 30 min)
-  - [ ] 11.1 Demo Home Repairs year and the seed
-    - `agentbu/industries/construction/businesses/demo-home-repairs/transactions.csv` (header `date,amount,category,description,row_key`; one invented year of business rows, slow season, cleaned, with the Row_Key the module computes),
-      `agentbu.seed` reads it (same validators and replace-not-add statement, idempotent, refuses a Code_Layer_Item).
-      Tests: seed twice stores once; a bad file or a bad key is refused; the money facts of the file show the slow season. Do **not** run it against production.
+- [x] 11. Example business and hand-over (~4h; owner 30 min)
+  - Owner's decisions (23 Nov): **every merchant in the example data is invented** (no real brand or store name: the videos and the judges use it and the contest rules forbid third-party marks; a test scans for common marks); the year tells a story for "Mike, the owner of Demo Home Repairs" (slow winter, busy summer, mixed phone and fuel, personal rows, two person-to-person payments, one ACH row, three planted items); **task 9 (money facts) is cut**, so the "money facts show the slow season" test became a test of the file's monthly totals.
+  - [x] 11.1 Demo Home Repairs year and the seed
+    - `agentbu/industries/construction/businesses/demo-home-repairs/transactions.csv` (header `date,amount,category,description,row_key`; one invented year (2025) of 216 business rows, slow winter, cleaned, with the Row_Key the module computes),
+      `agentbu.seed` reads it (`read_transactions_file`: same validators and replace-not-add statement as the route, idempotent, refuses a Code_Layer_Item, names a line and never a value; every file is validated before anything is written).
+      Tests (`agentbu/backend/tests/test_seed_transactions.py`, 29): seed twice stores once; a changed row is replaced, never added; 20 kinds of bad file are refused with no value in the message and nothing written; the file's **monthly totals** show the slow months (Dec, Jan, Feb income each under half of any of Jun, Jul, Aug; Jan and Dec lose money). Not run against production.
     - _Requirements: 16.1_
-  - [ ] 11.2 The module's example
-    - `src/transactions/example/` (the same year with personal and mixed rows and a few planted invented items, mapping confirmed), replacing the task 1.4 placeholder; a test in `apps/contentbu/backend/tests/` that the business
-      rows equal the base's file, Row_Keys included, and a second test pinning the Row_Key formula with the shared vectors.
+  - [x] 11.2 The module's example
+    - `src/transactions/example/` (`example-year.json`, 414 rows: the same year with personal and mixed rows and three planted invented items, mapping confirmed; `index.ts` builds the CSV text, the `kind` of a row is for tests only), replacing the task 1.4 placeholder.
+      Tests: `tests/tx-example.test.ts` (10: shape, planted items removed, person-to-person, ACH key, Row_Keys unique, slow winter, no real mark, and the business rows' keys equal the seed file's when the repository is there); in `apps/contentbu/backend/tests/test_transactions_drift.py`: the business rows equal the base's file, Row_Keys included; categories mirror the module's list; planted items present in the example and absent from the seed; no real mark in either file. The Row_Key formula is pinned by the shared vectors (unchanged).
     - _Requirements: 3.7, 16.2_
-  - [ ] 11.3 README, manual check, log, links
-    - The README section of Requirement 17.1 (with a diagram, and what the base can and cannot know: Question 19), `docs/manual-check-transactions.md`, the entry in `docs/kiro-log.md`, a link from the repository README, and the production
-      steps (migration `0009`, the seed of the demo year through `deploy/release.sh`, every cloud command with `--project contentbu-73210`) written for the owner to run.
+  - [x] 11.3 README, manual check, log, links
+    - The module README section "Transactions: the problem, what runs where, and the limits" (diagram, four layers, what each place gets, what the base keeps and cannot know including Question 19, the numbers with their limits), `docs/manual-check-transactions.md`, the entry in `docs/kiro-log.md`, a link from the repository README, and `docs/transactions-handover.md` (migration `0009` and the seed of the demo year through `deploy/release.sh`, every cloud command with `--project contentbu-73210`) written for the architect to run. **Pending for the owner:** the manual check on a real machine and the production steps. Honest finding: nothing in production reads the table, so the seed is optional until a reader exists.
     - _Requirements: 17.1 to 17.4_
-  - [ ] 11.4 Hook
-    - With `createHook`, check that the existing PostFileSave hook for the module matches `src/transactions/`; add one for `agentbu/backend/agentbu/` running the base tests for the new files.
+  - [x] 11.4 Hook
+    - With `createHook`: the existing PostFileSave hook for the module already matches `src/transactions/*.ts` (checked with the matcher on the new paths); added `example-year-drift` (saving `example-year.json` or the demo-year `transactions.csv` runs the example, intake and drift tests) and `base-transactions-tests` (saving `privacy.py`, `transactions.py`, `seed.py` or `api/transactions.py` in the base runs the route, storage and seed tests).
     - _Requirements: 17.5_
 
 - [ ] 12. Final checkpoint (~1.5h; owner 15 min)
