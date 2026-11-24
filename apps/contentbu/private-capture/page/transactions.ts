@@ -508,14 +508,16 @@ export function mountTransactions(root: HTMLElement, deps: TransactionsDeps) {
     return li;
   }
 
-  /** The owner's choice for the whole merchant of a row (a rule). Mixed opens the percentage dialog; the rows stay on the device until it is saved. */
+  /**
+   * The owner's choice for the whole merchant of a row (a rule). Mixed only opens the percentage dialog: no row changes and no rule is
+   * saved until a percentage is saved, so cancelling saves nothing and the dialog opens again next time (requirement 9.8).
+   */
   function decideRow(row: LabeledRow, label: "business" | "personal" | "mixed"): void {
     if (!rows) return;
-    if (label === "mixed" && row.label === "mixed" && !row.suggested) { openPercent(row.merchantKey, "merchant", row.rowKey); return; }
+    if (label === "mixed") { openPercent(row.merchantKey, "merchant", row.rowKey); return; }
     const r = decideMerchant(rows, row.merchantKey, label, rules, today());
     changeRows(r.rows, r.rules);
     status = t().movedN(r.rows.filter((x) => x.merchantKey === row.merchantKey).length);
-    if (label === "mixed") { openPercent(row.merchantKey, "merchant"); return; }
     render();
   }
 
@@ -604,11 +606,11 @@ export function mountTransactions(root: HTMLElement, deps: TransactionsDeps) {
           if (m.suggested) b.setAttribute("aria-pressed", String(preselected));
           b.setAttribute("aria-label", s.helperChoose(s.labels[label], name));
           b.addEventListener("click", () => {
+            // A mixed merchant needs its percentage: only the dialog opens; nothing is saved until a percentage is.
+            if (label === "mixed") { openPercent(m.merchantKey, "merchant"); return; }
             const r = decideMerchant(rows!, m.merchantKey, label, rules, today());
             changeRows(r.rows, r.rules);
             status = s.movedN(m.count);
-            // A mixed merchant needs its percentage: ask for it now (the rows stay on the device until it is set).
-            if (label === "mixed") { openPercent(m.merchantKey, "merchant"); return; }
             render();
           });
           buttons.append(b, " ");

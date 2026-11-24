@@ -61,3 +61,20 @@ The real on-device model only exists in a browser, so its run is a page in `chec
 labels are reviewed).
 
 `npm run eval` goes through vitest because the module has no TypeScript runner and its imports have no file extensions.
+
+## Running the real evaluation again (after run 1)
+
+Run 1 of the real model (23 Nov) is summarized, numbers only, in `docs/eval-transactions-real.md`. The code then changed in four ways (see
+`docs/kiro-log.md`): instruction-shaped descriptions are never shown to the model, the owner's salary and refunds coming in are personal by code,
+transfers between the owner's accounts are unsure by code, and the insurance rule suggests only plainly business insurance. To measure the effect,
+run the real page again in desktop Chrome with the model `available`:
+
+1. `npx vite --port 5192 --strictPort` in `apps/contentbu/private-capture`, then open `http://localhost:5192/check/eval.html` with F12 > Network
+   open and **Preserve log** ticked (the full steps are in `check/README.md`, "Steps").
+2. Click **Run the evaluation**, wait for "Done", click **Copy report** and paste it in the chat with whether the machine has a dedicated GPU.
+3. Compare with run 1:
+   - **Personal rows suggested as business**: 14 of 67 before. The two injection rows, the salary and refund rows, and the transfer to savings
+     (6 rows) are now decided by code. What is left for the model is the secure online payment, the purchase with tax included, the online shop
+     order, the unknown merchant (6 rows) and the two auto insurance rows (which now go to the model). Expect 6 to 8, all by the model.
+   - Business rows suggested as business (74 of 96 before), clicks (35 for 97 merchants), model calls (73 before; fewer now, because code decides
+     more rows), requests (0) and planted items (0).

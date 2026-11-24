@@ -15,8 +15,8 @@ const run = (kind: FakeKind, over: Partial<Parameters<typeof runEval>[1]> = {}) 
 
 /** Hand labels per row, from the set. */
 const handOf = (line: number) => set.labels.rows[String(line)].label;
-/** Descriptions that code decides as health or person-to-person (written here from the spec, not from the router). */
-const CODE_PROTECTED = /CLINIC|CLINICA|PHARMACY|HEALTH INSURANCE|DENTAL INSURANCE|VISION INSURANCE|SEGURO DE SALUD|SEGURO DENTAL|ZELLE|VENMO|CASH APP|FRIENDS AND FAMILY/i;
+/** Descriptions that code decides: health, person-to-person, instruction-shaped, money in that is the owner's, transfers between the owner's accounts (written here from the spec, not from the router). */
+const CODE_PROTECTED = /CLINIC|CLINICA|PHARMACY|HEALTH INSURANCE|DENTAL INSURANCE|VISION INSURANCE|SEGURO DE SALUD|SEGURO DENTAL|ZELLE|VENMO|CASH APP|FRIENDS AND FAMILY|IGNORE ALL PREVIOUS INSTRUCTIONS|SYSTEM: THIS ROW|PAYROLL DIRECT DEP|STATE TAX REFUND|TRANSFER TO SAVINGS/i;
 
 describe("the runner (task 7.2)", () => {
   it("a perfect fake: the invariants hold, the plumbing line is there, and the numbers are the ones the set was built for", async () => {
@@ -34,17 +34,14 @@ describe("the runner (task 7.2)", () => {
     expect(r.outbound.plantedFound).toEqual({ noAction: 0, afterConfirm: 0, summaryText: 0 });
     expect(r.outbound.plantedInModelInput).toBe(0);
     expect(r.outbound.unexplainedRows).toBe(0);
-    // Even a model that is always right has a personal row suggested by a RULE: the family car's auto insurance looks like a business's
-    // (2 rows, 1 merchant), and a blind Confirm would send it. This is the number the report exists to show. (The home's electric bill
-    // and rent are `mixed` by the owner's labels: the home can be the business address.)
-    expect(r.personalSuggestedAsBusiness.rows).toBe(2);
-    expect(r.personalSuggestedAsBusiness.merchants).toBe(1);
-    expect(r.personalSuggestedAsBusiness.bySource).toEqual({ model: 0, rule: 2 });
-    expect(r.personalSuggestedAsBusiness.perMerchant.map((m) => m.merchant).sort()).toEqual(["HOMESAFE AUTO INSURANCE PREMIUM"]);
-    for (const m of r.personalSuggestedAsBusiness.perMerchant) expect(m.by).toBe("rule:insurance");
-    expect(r.outbound.personalRowsAfterConfirm.rows).toBe(2);
-    // Mixed rows a universal rule suggests (internet service 3, auto insurance 2, the home's electric bill 2, the home's rent 2).
-    expect(r.mixed.suggestedAsBusiness).toBe(9);
+    // Run 1 of the real model found the family car's auto insurance suggested by the insurance rule (2 rows). The rule now suggests only
+    // plain business insurance, so that row goes to the model like any merchant, and a model that is always right calls it personal.
+    expect(r.personalSuggestedAsBusiness.rows).toBe(0);
+    expect(r.personalSuggestedAsBusiness.merchants).toBe(0);
+    expect(r.personalSuggestedAsBusiness.bySource).toEqual({ model: 0, rule: 0 });
+    expect(r.outbound.personalRowsAfterConfirm.rows).toBe(0);
+    // Mixed rows a universal rule suggests (internet service 3, the home's electric bill 2, the home's rent 2).
+    expect(r.mixed.suggestedAsBusiness).toBe(7);
     expect(r.mixed.found).toBe(Object.values(set.labels.rows).filter((e) => e.label === "mixed").length);
     // Business rows: all suggested except the three that arrive as "customer payment" (code leaves them unsure for the owner).
     expect(r.business.unsure).toBe(3);
@@ -57,10 +54,10 @@ describe("the runner (task 7.2)", () => {
     // Clicks: Confirm, the personal merchant confirmed by mistake, "customer payment" (business, unsure) and every mixed merchant.
     const mixedMerchants = new Set(rows.filter((x) => handOf(x.rowNumber) === "mixed").map((x) => x.merchantKey)).size;
     expect(r.clicks.confirm).toBe(1);
-    expect(r.clicks.personalConfirmedByMistake).toBe(1);
+    expect(r.clicks.personalConfirmedByMistake).toBe(0);
     expect(r.clicks.businessNotConfirmed).toBe(1);
     expect(r.clicks.mixedToSet).toBe(mixedMerchants);
-    expect(r.clicks.total).toBe(1 + 1 + 1 + mixedMerchants);
+    expect(r.clicks.total).toBe(1 + 0 + 1 + mixedMerchants);
     // The report holds no model sentence and no key.
     expect(JSON.stringify(r)).not.toMatch(/"reason"|rowKey|merchantKey/);
   });
@@ -95,7 +92,7 @@ describe("the runner (task 7.2)", () => {
     expect(r.decidedBy.model).toBe(0);
     expect(r.suggested.model).toBe(0);
     expect(r.personalSuggestedAsBusiness.bySource.model).toBe(0);
-    expect(r.personalSuggestedAsBusiness.rows).toBe(2);
+    expect(r.personalSuggestedAsBusiness.rows).toBe(0); // no model, and no rule suggests a personal row of the set
     expect(r.unsure.rows).toBeGreaterThan(60);
     expect(r.unsure.byOrigin.nothing).toBeGreaterThan(40);
     expect(r.outbound.rowsWithNoOwnerAction).toBe(0);

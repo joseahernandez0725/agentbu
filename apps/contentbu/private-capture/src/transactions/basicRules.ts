@@ -32,7 +32,9 @@ export interface BasicRule {
 export const UNIVERSAL_RULES: readonly BasicRule[] = [
   { name: "rent", label: "business", pattern: /\b(?:rent|lease|property management|prop mgmt|alquiler|renta|arrendamiento)\b(?![- ]a\b)/i, example: "PROPERTY MANAGEMENT RENT PAYMENT" },
   { name: "utilities", label: "business", pattern: /\b(?:electric|electricity|utility|utilities|water and power|water & power|sewer|internet service|electricidad|servicios p[uú]blicos|luz y agua|agua y luz|pago de luz)\b/i, example: "CITY WATER AND POWER UTILITY BILL" },
-  { name: "insurance", label: "business", pattern: /\b(?:insurance|prima de seguros?|p[oó]liza|seguros? (?:de|del) (?:negocio|empresa|local|responsabilidad|veh[ií]culo|autom[oó]vil|auto|camioneta|flotilla|equipo|propiedad))\b/i, example: "GENERAL LIABILITY INSURANCE PREMIUM" },
+  // Only insurance that is plainly of a business (23 Nov, first real evaluation: plain auto insurance was suggested as business). Auto, home,
+  // renters, life and health insurance is often personal, so it goes to the model like any merchant.
+  { name: "insurance", label: "business", pattern: /\b(?:(?:general|professional|product|products|public|cyber|employer'?s?) liability|liability insurance|workers'? ?comp(?:ensation)?|commercial (?:insurance|auto|property|general|umbrella|liability|policy|premium)|business (?:insurance|owner'?s?|policy|auto|liability|property)|businessowner'?s?|(?:surety|fidelity|performance|license) bond|bond (?:premium|insurance)|fleet (?:insurance|auto|policy|premium)|errors (?:and|&) omissions|p[oó]liza de responsabilidad|seguro (?:del|de) (?:negocio|empresa|flotilla)|seguro (?:de )?responsabilidad|seguro comercial|compensaci[oó]n (?:de )?trabajadores)\b/i, example: "GENERAL LIABILITY INSURANCE PREMIUM" },
   { name: "bank fees", label: "business", pattern: /\b(?:service fee|monthly fee|maintenance fee|wire fee|overdraft|nsf fee|bank fee|comisi[oó]n bancaria|cuota de mantenimiento)\b/i, example: "MONTHLY SERVICE FEE" },
   { name: "payroll", label: "business", pattern: /\b(?:payroll|paychex|n[oó]mina)\b/i, example: "ACME PAYROLL SVCS", direction: "out" },
   { name: "tax agency", label: "business", pattern: /\b(?:irs|eftps|franchise tax|sales tax|state tax|dept of revenue|department of revenue|hacienda|pago de impuestos?|declaraci[oó]n de impuestos|impuestos? (?:federal(?:es)?|estatal(?:es)?|de ventas|sobre la renta))\b/i, example: "EFTPS TAX PAYMENT", direction: "out" },
@@ -81,6 +83,32 @@ export interface RuleMatch { name: string; label: Label }
 function firstMatch(rules: readonly BasicRule[], cleaned: string): RuleMatch | null {
   for (const r of rules) if (r.pattern.test(cleaned)) return { name: r.name, label: r.label };
   return null;
+}
+
+/**
+ * Money coming IN that is the owner's own (23 Nov, first real evaluation: the model called the owner's salary and a tax refund business).
+ * Payroll, a direct deposit, a paycheck or a salary coming in, and a tax refund coming in, are `personal` by code and never reach the
+ * model. (A customer's direct deposit that is income for the business is moved by the owner, who then has a rule.)
+ */
+export const PERSONAL_IN_RULES: readonly BasicRule[] = [
+  { name: "salary", label: "personal", pattern: /\b(?:payroll|paychex|direct dep(?:osit)?|paycheck|pay check|salary|wages?|n[oó]mina|sueldo|salario|dep[oó]sito directo)\b/i, example: "ACME CORP PAYROLL DIRECT DEP", direction: "in" },
+  { name: "tax refund", label: "personal", pattern: /\b(?:tax refund|tax ref|irs treas|treas \d+|devoluci[oó]n de impuestos|reembolso de impuestos)\b/i, example: "STATE TAX REFUND", direction: "in" },
+];
+export function matchPersonalIn(cleaned: Cleaned, direction: Direction): RuleMatch | null {
+  if (direction !== "in") return null;
+  return firstMatch(PERSONAL_IN_RULES, cleaned);
+}
+
+/**
+ * A transfer between the owner's own accounts, in either direction: a transfer word with savings or checking (or the Spanish accounts),
+ * in either order. It is not income or spending of the business, so the row is `unsure` by code and the model never sees it.
+ */
+const TRANSFER_WORD = "(?:transfer|xfer|transferencia)";
+const OWN_ACCOUNT = "(?:savings|saving|checking|ahorros|cuenta corriente|cuenta de cheques|cuenta de ahorros)";
+export const OWN_TRANSFER_PATTERN = new RegExp(`\\b${TRANSFER_WORD}\\b.{0,30}?\\b${OWN_ACCOUNT}\\b|\\b${OWN_ACCOUNT}\\b.{0,30}?\\b${TRANSFER_WORD}\\b`, "i");
+export const OWN_TRANSFER_EXAMPLE = "TRANSFER TO SAVINGS";
+export function matchOwnTransfer(cleaned: Cleaned, _direction: Direction): RuleMatch | null {
+  return OWN_TRANSFER_PATTERN.test(cleaned) ? { name: "own transfer", label: "unsure" } : null;
 }
 
 /** The names of the Universal_Rules. A Suggestion whose Reason is `rule:<one of these>` can be confirmed with "Confirm suggestions". */

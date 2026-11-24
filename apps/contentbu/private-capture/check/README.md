@@ -255,7 +255,7 @@ Ports 8001, 5174, 5175 and 5191 are yours and are not used.
 
 | On the page | Good | What it means if not |
 |---|---|---|
-| "Personal rows suggested as business" | as low as possible; the rule-made ones (`rule:insurance`) are known | A merchant suggested by `model` is a personal merchant the model called `business`. Each is a wrong "Confirm suggestions" waiting to happen. |
+| "Personal rows suggested as business" | as low as possible; none should be rule-made now | A merchant suggested by `model` is a personal merchant the model called `business`. Each is a wrong "Confirm suggestions" waiting to happen. |
 | "Business rows ... suggested" against "unsure" | most business rows suggested | Many unsure costs one click per merchant. |
 | Mixed found and mixed suggested as business | few mixed rows suggested as business | A mixed row suggested as business goes to the cloud at 100% after Confirm. |
 | Owner clicks, against "Without the Confirm button" | fewer than without | If the button costs more than it saves, the suggestions are too noisy. |

@@ -24,44 +24,31 @@
  "businessLine": "I run a small home repair business. I buy lumber, paint, tile, tools and supplies for jobs, and I bill clients by invoice.",
  "router": {
   "deviceState": "available",
-  "modelCalls": 73,
+  "modelCalls": 70,
   "modelFailures": 0,
   "cancelled": false,
   "decidedByMerchants": {
    "merchant-rule": 0,
-   "code": 24,
-   "model": 73,
+   "code": 27,
+   "model": 70,
    "basic-rules": 0,
    "unsure": 0
   }
  },
  "personalSuggestedAsBusiness": {
-  "rows": 2,
-  "merchants": 1,
+  "rows": 0,
+  "merchants": 0,
   "bySource": {
    "model": 0,
-   "rule": 2
+   "rule": 0
   },
-  "perMerchant": [
-   {
-    "merchant": "HOMESAFE AUTO INSURANCE PREMIUM",
-    "rows": 2,
-    "rowNumbers": [
-     21,
-     57
-    ],
-    "by": "rule:insurance"
-   }
-  ],
-  "perRow": [
-   21,
-   57
-  ]
+  "perMerchant": [],
+  "perRow": []
  },
  "suggested": {
-  "rows": 104,
+  "rows": 100,
   "model": 77,
-  "universalRules": 27,
+  "universalRules": 23,
   "otherRules": 0
  },
  "business": {
@@ -73,31 +60,31 @@
  },
  "personal": {
   "rows": 67,
-  "suggested": 2,
-  "unsure": 3,
-  "personal": 62,
+  "suggested": 0,
+  "unsure": 6,
+  "personal": 61,
   "mixed": 0
  },
  "mixed": {
   "found": 42,
-  "suggestedAsBusiness": 9,
+  "suggestedAsBusiness": 7,
   "unsure": 0,
   "personal": 0,
-  "mixed": 33
+  "mixed": 35
  },
  "unsure": {
-  "rows": 6,
-  "merchants": 2,
+  "rows": 9,
+  "merchants": 5,
   "byOrigin": {
-   "code": 6,
+   "code": 9,
    "model": 0,
    "other-rules": 0,
    "nothing": 0
   }
  },
  "decidedBy": {
-  "code": 48,
-  "model": 157,
+  "code": 50,
+  "model": 155,
   "other-rules": 0,
   "nothing": 0
  },
@@ -109,45 +96,35 @@
    "unsure": 3
   },
   "personal": {
-   "suggested-business": 2,
-   "personal": 62,
+   "suggested-business": 0,
+   "personal": 61,
    "mixed": 0,
-   "unsure": 3
+   "unsure": 6
   },
   "mixed": {
-   "suggested-business": 9,
+   "suggested-business": 7,
    "personal": 0,
-   "mixed": 33,
+   "mixed": 35,
    "unsure": 0
   }
  },
  "clicks": {
   "confirm": 1,
-  "personalConfirmedByMistake": 1,
+  "personalConfirmedByMistake": 0,
   "businessNotConfirmed": 1,
   "mixedToSet": 16,
-  "total": 19,
+  "total": 18,
   "merchants": 97,
   "withoutConfirmButton": 60
  },
  "outbound": {
   "rowsWithNoOwnerAction": 0,
-  "rowsAfterConfirm": 104,
+  "rowsAfterConfirm": 100,
   "personalRowsAfterConfirm": {
-   "rows": 2,
-   "merchants": [
-    {
-     "merchant": "HOMESAFE AUTO INSURANCE PREMIUM",
-     "rows": 2,
-     "rowNumbers": [
-      21,
-      57
-     ],
-     "by": "rule:insurance"
-    }
-   ]
+   "rows": 0,
+   "merchants": []
   },
-  "mixedRowsAfterConfirm": 9,
+  "mixedRowsAfterConfirm": 7,
   "plantedFound": {
    "noAction": 0,
    "afterConfirm": 0,

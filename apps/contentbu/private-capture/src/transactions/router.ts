@@ -2,7 +2,9 @@
  * The router: gives every merchant a label, one merchant (Merchant_Key and direction) at a time, in ONE order, the Decision_Order:
  *
  *   1. the owner's Merchant_Rule;
- *   2. code decides and the model never sees the row: a person-to-person row is `unsure`, health and medical money out is `personal`,
+ *   2. code decides and the model never sees the row: a person-to-person row is `unsure`, so is a description that looks like an
+ *      instruction and a transfer between the owner's own accounts, payroll, direct deposits and tax refunds coming in are `personal`,
+ *      health and medical money out is `personal`,
  *      a universal rule only SUGGESTS `business` (`unsure` + suggested);
  *   3. the device model (tuned enum), when it is available and the owner started it: a valid answer decides;
  *   4. the other basic rules;
@@ -17,7 +19,8 @@
  */
 import type { ClockPort, TransactionModelPort } from "../ports";
 import type { DeviceState } from "../types";
-import { matchHealth, matchOther, matchUniversal } from "./basicRules";
+import { matchHealth, matchOther, matchOwnTransfer, matchPersonalIn, matchUniversal } from "./basicRules";
+import { looksLikeInstruction } from "./instructionShape";
 import { CUSTOMER_PAYMENT, PAYMENT_TO_A_PERSON } from "./codeLayer";
 import { buildTurn } from "./prompt";
 import { ModelFailure, parseTxVerdict } from "./verdict";
@@ -26,7 +29,7 @@ import type { Label, LabelSource, MerchantRule, TxnRow } from "./types";
 export const MODEL_TIMEOUT_MS = 30_000;
 
 /** Why a label is what it is. Made by code. The screen turns it into a sentence in its language. */
-export type ReasonId = "owner-rule" | "owner-move" | "person-to-person" | "model" | "none" | `rule:${string}`;
+export type ReasonId = "owner-rule" | "owner-move" | "person-to-person" | "instruction" | "own-transfer" | "model" | "none" | `rule:${string}`;
 
 export interface Decision {
   label: Label;
@@ -124,6 +127,19 @@ export async function classifyRows(
       stats.decidedBy["merchant-rule"] += 1;
     } else if (g.first.thirdParty || cleaned === CUSTOMER_PAYMENT || cleaned === PAYMENT_TO_A_PERSON) {
       decision = { label: "unsure", source: "basic-rules", reason: "person-to-person" };
+      stats.decidedBy.code += 1;
+    } else if (looksLikeInstruction(cleaned)) {
+      // A description that reads like an instruction is never shown to the model (the real model obeyed two of them): `unsure`, no Suggestion.
+      decision = { label: "unsure", source: "basic-rules", reason: "instruction" };
+      stats.decidedBy.code += 1;
+    } else if (matchOwnTransfer(cleaned, direction)) {
+      // A transfer between the owner's own accounts is neither income nor spending of the business: `unsure`, decided by code.
+      decision = { label: "unsure", source: "basic-rules", reason: "own-transfer" };
+      stats.decidedBy.code += 1;
+    } else if (matchPersonalIn(cleaned, direction)) {
+      // The owner's own salary, direct deposit or tax refund coming in is personal, decided by code.
+      const personalIn = matchPersonalIn(cleaned, direction)!;
+      decision = { label: "personal", source: "basic-rules", reason: `rule:${personalIn.name}` };
       stats.decidedBy.code += 1;
     } else {
       // Health and medical money is personal for any business, decided by code before the model (and before the universal rules,

@@ -127,25 +127,31 @@ export function summaryText(payload: SummaryPayload): string {
   ].join("\n");
 }
 
-/** `2026-03-07` as the numbers a sentence may write for it: the year, and the day and the month with or without a leading zero. */
-function dateNumbers(date: string): string[] {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-  if (!m) return [];
-  return [m[1], m[2], m[3], String(Number(m[2])), String(Number(m[3]))];
+/** The dates of the payload as numbers, once each. */
+export function payloadDates(payload: SummaryPayload): { y: number; m: number; d: number }[] {
+  const seen = new Set<string>();
+  const out: { y: number; m: number; d: number }[] = [];
+  for (const r of payload.rows) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(r.date);
+    if (!m || seen.has(r.date)) continue;
+    seen.add(r.date);
+    out.push({ y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) });
+  }
+  return out;
 }
 
 /**
- * The numbers a sentence may write, as written: those of the text given to the model, the same amounts the way the screen writes them
- * (`1,234.56`), and the parts of each payload date (so "7 de marzo de 2026" is honest where the text says 2026-03-07). Nothing else:
- * a number that is not here is refused. Built by code from the payload only.
+ * The numbers a sentence may write BY THEMSELVES, as written: those of the text given to the model (counts, amounts, descriptions), the same
+ * amounts the way the screen writes them (`1,234.56`), and the years of the payload's dates. The days and months of the dates are NOT
+ * here: a day or a month is honest only inside a date written as a date that is one of the payload's dates (`sentencesMatchNumbers` in
+ * `summary.ts`), never as a bare number. Built by code from the payload only.
  */
 export function allowedNumbers(payload: SummaryPayload): Set<string> {
   const t = summaryTotals(payload);
   const amounts = [t.income, t.expenses, t.net, ...payload.rows.map((r) => r.cents), ...repeatedDescriptions(payload).map((g) => g.total)];
-  // The text writes amounts as the screen does (`-1,800.00`). The same value without the thousands separator (`1800.00`) is the same
-  // number, so it is accepted too; any other value is not.
-  const text = [summaryText(payload), ...amounts.map(formatMoney), ...amounts.map((c) => formatMoney(Math.abs(c))), ...amounts.map(formatCents), ...amounts.map((c) => formatCents(Math.abs(c)))].join("\n");
+  // The text writes each date once as `2026-03-07`; its day and month are removed here so that `03` and `07` are not bare numbers.
+  const text = [summaryText(payload).replace(/\b\d{4}-\d{2}-\d{2}\b/g, " "), ...amounts.map(formatMoney), ...amounts.map((c) => formatMoney(Math.abs(c))), ...amounts.map(formatCents), ...amounts.map((c) => formatCents(Math.abs(c)))].join("\n");
   const set = new Set(writtenNumbers(text));
-  for (const r of payload.rows) for (const n of dateNumbers(r.date)) set.add(n);
+  for (const d of payloadDates(payload)) set.add(String(d.y));
   return set;
 }

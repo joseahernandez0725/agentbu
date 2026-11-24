@@ -72,9 +72,9 @@ export function prepareSet(csvText: string): TxnRow[] {
   return prepareRows(state.rows as ParsedRow[]);
 }
 
-/** Who decided a row, from what the router wrote on it. Code: person-to-person, health, universal rules. */
+/** Who decided a row, from what the router wrote on it. Code: person-to-person, instruction-shaped, own transfers, money in, health, universal rules. */
 export function originOf(r: Pick<LabeledRow, "reason" | "source">): Origin {
-  if (r.reason === "person-to-person" || r.reason === "rule:health" || isUniversalReason(r.reason)) return "code";
+  if (r.reason === "person-to-person" || r.reason === "instruction" || r.reason === "own-transfer" || r.reason === "rule:health" || r.reason === "rule:salary" || r.reason === "rule:tax refund" || isUniversalReason(r.reason)) return "code";
   if (r.source === "device-model") return "model";
   if (r.reason.startsWith("rule:")) return "other-rules";
   return "nothing";

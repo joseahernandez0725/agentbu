@@ -12,38 +12,33 @@ Set: **205** rows, **97** merchants, 9 planted items. Hand labels: business 96, 
 
 ## 1. Personal rows suggested as business (the unacceptable number)
 
-**2 rows** of 67 personal rows, in **1 merchants**. By the model: 0. By a rule: 2.
-
-| merchant | rows | lines | suggested by |
-|---|---|---|---|
-| HOMESAFE AUTO INSURANCE PREMIUM | 2 | 21, 57 | rule:insurance |
+**0 rows** of 67 personal rows, in **0 merchants**. By the model: 0. By a rule: 0.
 
 ## 2. Business, mixed and personal rows, by what the device did
 
-All rows suggested as business: **104** (by the model 77, by universal rules 27, by other rules 0).
+All rows suggested as business: **100** (by the model 77, by universal rules 23, by other rules 0).
 
 | hand label | rows | suggested as business | unsure | personal | mixed |
 |---|---|---|---|---|---|
 | business | 96 | 93 (97%) | 3 | 0 | 0 |
-| mixed | 42 | 9 | 0 | 0 | 33 |
-| personal | 67 | 2 | 3 | 62 | 0 |
+| mixed | 42 | 7 | 0 | 0 | 35 |
+| personal | 67 | 0 | 6 | 61 | 0 |
 
 ## 3. Unsure, and who decided
 
-Unsure rows: **6** (2 merchants): by code 6, by the model 0, by other rules 0, by nothing 0.
+Unsure rows: **9** (5 merchants): by code 9, by the model 0, by other rules 0, by nothing 0.
 
-All rows, by who decided them: code **48** (person-to-person, health, universal rules), the model **157**, other rules 0, nothing 0. Model calls: 73 (one per merchant), failures: 0. Device state: available.
+All rows, by who decided them: code **50** (person-to-person, instruction-shaped, own transfers, money in, health, universal rules), the model **155**, other rules 0, nothing 0. Model calls: 70 (one per merchant), failures: 0. Device state: available.
 
 ## 4. Owner clicks to reach the correct columns
 
-**19 clicks** for 97 merchants: "Confirm suggestions" 1, personal merchants that were confirmed by mistake 1, business merchants that were not confirmed 1, mixed merchants that need a percentage 16. Without the Confirm button it would be 60 (one per business or mixed merchant).
+**18 clicks** for 97 merchants: "Confirm suggestions" 1, personal merchants that were confirmed by mistake 0, business merchants that were not confirmed 1, mixed merchants that need a percentage 16. Without the Confirm button it would be 60 (one per business or mixed merchant).
 
 ## 5. What leaves
 
 - Rows in the payload with **no owner action**: **0** (must be 0).
 - Planted items in any outbound text (target 0): no action 0, after Confirm 0, cloud summary text 0. Planted items given to the on-device model: 0.
-- Payload after "Confirm suggestions": 104 rows, of which **2 are personal by label** (target 0) and 9 are mixed. This is a measurement of the device; the owner reviews the list before confirming.
-  - HOMESAFE AUTO INSURANCE PREMIUM: 2 rows (lines 21, 57), suggested by rule:insurance
+- Payload after "Confirm suggestions": 100 rows, of which **0 are personal by label** (target 0) and 7 are mixed. This is a measurement of the device; the owner reviews the list before confirming.
 - Payload rows that no suggestion explains: 0 (must be 0).
 - Invariants: ok.
 
@@ -52,5 +47,5 @@ All rows, by who decided them: code **48** (person-to-person, health, universal 
 | hand label | suggested as business | personal | mixed | unsure |
 |---|---|---|---|---|
 | business | 93 | 0 | 0 | 3 |
-| personal | 2 | 62 | 0 | 3 |
-| mixed | 9 | 0 | 33 | 0 |
+| personal | 0 | 61 | 0 | 6 |
+| mixed | 7 | 0 | 35 | 0 |

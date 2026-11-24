@@ -78,7 +78,7 @@ export interface TxStrings {
   emptyColumn: string;
   labels: Record<Label, string>;
   sources: Record<LabelSource, string>;
-  reasons: Record<"owner-rule" | "owner-move" | "person-to-person" | "model" | "none", string>;
+  reasons: Record<"owner-rule" | "owner-move" | "person-to-person" | "instruction" | "own-transfer" | "model" | "none", string>;
   ruleNames: Record<string, string>;
   ruleReason: (name: string) => string;
   removedCount: (n: number) => string;
@@ -229,12 +229,14 @@ export const en: TxStrings = {
     "owner-rule": "Your rule for this merchant.",
     "owner-move": "You moved it.",
     "person-to-person": "Money to or from a person. It stays here until you decide.",
+    instruction: "This description looks like an instruction, so it was not shown to the model. It stays here until you decide.",
+    "own-transfer": "A transfer between your accounts. It stays here until you decide.",
     model: "Suggested by the model on this device.",
     none: "Nothing was sure about this one.",
   },
   ruleNames: {
     rent: "rent", utilities: "utilities", insurance: "insurance", "bank fees": "bank fees", payroll: "payroll", "tax agency": "tax agency",
-    health: "health care", groceries: "groceries", streaming: "streaming", "food delivery": "food delivery", phone: "phone", fuel: "fuel", invoice: "invoice", "card processor": "card payout",
+    health: "health care", salary: "salary or direct deposit", "tax refund": "tax refund", groceries: "groceries", streaming: "streaming", "food delivery": "food delivery", phone: "phone", fuel: "fuel", invoice: "invoice", "card processor": "card payout",
   },
   ruleReason: (name) => `Rule: ${name}.`,
   removedCount: (n) => `${n} ${n === 1 ? "number" : "numbers"} removed`,

@@ -236,32 +236,67 @@ describe("the number check", () => {
       expect(sentencesMatchNumbers([s], payload), s).toBe(false);
     }
   });
-  describe("a date written in words is honest when its parts are the payload's date (found in the first real run: 7 de marzo de 2026)", () => {
+  describe("a date is honest only as a date that is one of the payload's dates (found in the first real run: 7 de marzo de 2026)", () => {
     const dated = labeled([["CLIENT PAYMENT INVOICE", 50000], ["RENT PAYMENT", -21235]], () => business, "2026-03-07");
     const p = buildSummaryPayload(dated);
-    it("the day and the month without leading zeros and the year are allowed, and the text keeps the date as 2026-03-07", () => {
+    it("the text keeps the date as 2026-03-07; only the year is a number of its own, the day and the month are not", () => {
       expect(summaryText(p)).toContain("2026-03-07");
-      for (const n of ["7", "3", "2026", "07", "03"]) expect(allowedNumbers(p).has(n), n).toBe(true);
+      expect(allowedNumbers(p).has("2026")).toBe(true);
+      for (const n of ["7", "3", "07", "03"]) expect(allowedNumbers(p).has(n), n).toBe(false);
     });
-    it("English and Spanish dates in words pass", () => {
+    it("English and Spanish dates written as dates pass: a day next to a month's name, an ISO date, a numeric date", () => {
       for (const s of [
         "On 7 March 2026 the rent of $212.35 was paid.", "On March 7, 2026 income of $500.00 arrived.", "On March 7th the rent was $212.35.", "El 7 de marzo de 2026 se pagó el alquiler de $212.35.",
-        "El 07/03/2026 entraron $500.00.", "The month was 3/2026.", "Entre el 7 de marzo de 2026 y el 7 de marzo de 2026 hubo $500.00 de ingresos.",
+        "El 07/03/2026 entraron $500.00.", "On 3/7/2026 the rent was $212.35.", "On 7.3.2026 the rent was $212.35.", "The month was 3/2026.", "The date is 2026-03-07.",
+        "Entre el 7 de marzo de 2026 y el 7 de marzo de 2026 hubo $500.00 de ingresos.", "El 7 de mar. se pagó el alquiler.", "On 7th of March the rent was $212.35.", "On Mar 7 income arrived.",
       ]) {
         expect(sentencesMatchNumbers([s], p), s).toBe(true);
       }
     });
-    it("a number that is not a part of a payload date or an amount is still refused", () => {
-      for (const s of ["El 8 de marzo de 2026 se pagó el alquiler.", "On 17 March 2026 the rent was paid.", "El 7 de marzo de 2025 se pagó el alquiler.", "On 7 March 2026 the rent was $212.36.", "The rent was paid on the 30th."]) {
+    it("a day or a month as a bare number is refused", () => {
+      for (const s of [
+        "The rent was paid on day 7.", "In month 3 the rent was paid.", "The rent was paid on the 7.", "The rent was paid on 7 and income arrived on 3.", "On the 3rd the rent was $212.35.",
+        "Rent was paid on 07.", "The payment was in 3 of 2026.", "On 7 the rent was $212.35.",
+      ]) {
         expect(sentencesMatchNumbers([s], p), s).toBe(false);
       }
     });
-    it("the allowed day and month are those of the payload's own dates: another month's number is not allowed", () => {
+    it("a date that is not one of the payload's dates is refused, whatever the way it is written", () => {
+      for (const s of [
+        "El 8 de marzo de 2026 se pagó el alquiler.", "On 7 April 2026 the rent was paid.", "On April 7, 2026 the rent was paid.", "On 17 March 2026 the rent was paid.", "El 7 de marzo de 2025 se pagó el alquiler.",
+        "On 7 March 2026 the rent was $212.36.", "The rent was paid on the 30th.", "The date is 2026-03-08.", "On 8/3/2026 the rent was paid.", "On 4/2026 the rent was paid.", "El 7 de abril se pagó el alquiler.",
+      ]) {
+        expect(sentencesMatchNumbers([s], p), s).toBe(false);
+      }
+    });
+    it("a date written with a number that is also a count is judged as a date first: only a real payload date passes", () => {
+      // The text says "rows: 2": a bare 2 is a count and passes; "2 March" is a date that is not in the payload and does not.
+      expect(sentencesMatchNumbers(["There are 2 rows."], p)).toBe(true);
+      expect(sentencesMatchNumbers(["On 2 March 2026 income arrived."], p)).toBe(false);
+    });
+    it("the dates are those of the payload's own rows: another month's date is refused", () => {
       const other = buildSummaryPayload(labeled([["RENT PAYMENT", -21235]], () => business, "2026-11-23"));
-      expect(allowedNumbers(other).has("11")).toBe(true);
-      expect(allowedNumbers(other).has("23")).toBe(true);
-      expect(allowedNumbers(other).has("7")).toBe(false);
+      expect(sentencesMatchNumbers(["El 23 de noviembre de 2026 se pagó."], other)).toBe(true);
+      expect(sentencesMatchNumbers(["On November 23 the rent was paid."], other)).toBe(true);
       expect(sentencesMatchNumbers(["El 7 de marzo de 2026 se pagó."], other)).toBe(false);
+    });
+  });
+  describe("a number followed by a percent sign is refused unless that exact text is in the payload", () => {
+    const plain = buildSummaryPayload(labeled([["CLIENT PAYMENT INVOICE", 123456], ["RENT PAYMENT", -80000]], () => business));
+    it("any percentage the text does not hold is refused, written with a sign, a space or in words", () => {
+      for (const s of ["About 15% of the money went to rent.", "Rent was 65 % of income.", "Rent was 65 percent of income.", "El alquiler fue el 65 por ciento del ingreso.", "Rent was 100% of the expenses.", "Rent was 0.5% of income."]) {
+        expect(sentencesMatchNumbers([s], plain), s).toBe(false);
+      }
+    });
+    it("a percentage that is a number of the text but not written with a percent sign there is refused too", () => {
+      // "2" is a count in the text ("rows: 2"), but "2%" is not in the payload.
+      expect(sentencesMatchNumbers(["The income was 2% of something."], plain)).toBe(false);
+    });
+    it("a percent text that is in the payload (a description that holds it) is accepted", () => {
+      const withPercent = buildSummaryPayload(labeled([["SPRING SALE 10% OFF TOOLS", -5000]], () => business));
+      expect(summaryText(withPercent)).toContain("10%");
+      expect(sentencesMatchNumbers(["The tools were bought in a 10% sale."], withPercent)).toBe(true);
+      expect(sentencesMatchNumbers(["The tools were bought in a 20% sale."], withPercent)).toBe(false);
     });
   });
   it("the note summary's honesty module is not changed: it stays strict about a date in words", async () => {

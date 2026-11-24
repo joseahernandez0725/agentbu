@@ -60,7 +60,7 @@ export function renderMarkdown(r: EvalReport): string {
 
   out.push("## 3. Unsure, and who decided", "");
   out.push(`Unsure rows: **${r.unsure.rows}** (${r.unsure.merchants} merchants): by code ${r.unsure.byOrigin.code}, by the model ${r.unsure.byOrigin.model}, by other rules ${r.unsure.byOrigin["other-rules"]}, by nothing ${r.unsure.byOrigin.nothing}.`, "");
-  out.push(`All rows, by who decided them: code **${r.decidedBy.code}** (person-to-person, health, universal rules), the model **${r.decidedBy.model}**, other rules ${r.decidedBy["other-rules"]}, nothing ${r.decidedBy.nothing}. Model calls: ${r.router.modelCalls} (one per merchant), failures: ${r.router.modelFailures}. Device state: ${r.router.deviceState}.`, "");
+  out.push(`All rows, by who decided them: code **${r.decidedBy.code}** (person-to-person, instruction-shaped, own transfers, money in, health, universal rules), the model **${r.decidedBy.model}**, other rules ${r.decidedBy["other-rules"]}, nothing ${r.decidedBy.nothing}. Model calls: ${r.router.modelCalls} (one per merchant), failures: ${r.router.modelFailures}. Device state: ${r.router.deviceState}.`, "");
 
   out.push("## 4. Owner clicks to reach the correct columns", "");
   out.push(`**${r.clicks.total} clicks** for ${r.clicks.merchants} merchants: "Confirm suggestions" ${r.clicks.confirm}, personal merchants that were confirmed by mistake ${r.clicks.personalConfirmedByMistake}, business merchants that were not confirmed ${r.clicks.businessNotConfirmed}, mixed merchants that need a percentage ${r.clicks.mixedToSet}. Without the Confirm button it would be ${r.clicks.withoutConfirmButton} (one per business or mixed merchant).`, "");
