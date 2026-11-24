@@ -521,7 +521,7 @@ def test_d5_every_site_refuses_to_serve_config_files_source_maps_and_dotfiles():
 
 def test_d5_the_cache_rules_name_files_the_builds_really_produce():
     headers = {h["source"]: h["headers"][0]["value"] for h in SITES_BY_ID["contentbu"]["headers"]}
-    for source in ("/index.html", "/sw.js", "/manifest.json", "/private-capture/index.html"):
+    for source in ("/index.html", "/sw.js", "/manifest.json", "/private-capture/index.html", "/private-capture/transactions.html"):
         assert headers[source] == "no-cache"
     assert "immutable" in headers["/assets/**"] and "immutable" in headers["/private-capture/assets/**"]
     web = REPO / "apps/contentbu/web"
@@ -568,8 +568,11 @@ def _site(tmp_path, files: dict[str, str]):
 
 CLEAN = {
     "index.html": "<html></html>", "sw.js": "//", "manifest.json": "{}",
-    "private-capture/index.html": "<html></html>", "assets/app.js": 'const c={appCheck:{provider:"recaptcha-enterprise"}}',
+    "private-capture/index.html": "<html></html>", "private-capture/transactions.html": "<html></html>",
+    "assets/app.js": 'const c={appCheck:{provider:"recaptcha-enterprise"}}',
 }
+# The transactions page, as Vite writes it: a module script and a preloaded chunk, both under /private-capture/assets/.
+TX_PAGE = '<script type="module" src="/private-capture/assets/tx-a1.js"></script><link rel="modulepreload" href="/private-capture/assets/shared-b2.js">'
 
 
 def test_d6_a_clean_site_passes(tmp_path):
@@ -584,6 +587,12 @@ def test_d6_a_clean_site_passes(tmp_path):
         {"assets/app.js.map": "{}"},
         {".env": "A=1"},
         {"assets/x.js": "t={fakes:1};location.search+'?fakes=a'"},
+        # The fakes of the transactions page, and a script that points at a source map.
+        {"private-capture/assets/tx.js": 'const f=await import("./txFakes-a1.js")'},
+        {"private-capture/assets/tx.js": "x=fakeTransactionModel(p)"},
+        {"private-capture/assets/tx.js": "x=fakeTransactionSend(p)"},
+        {"private-capture/assets/tx.js": "x=fakeCloudSummary(p)"},
+        {"private-capture/assets/tx.js": "x=1;\n//# sourceMappingURL=tx.js.map\n"},
     ],
 )
 def test_d6_forbidden_files_and_test_code_are_found(tmp_path, extra):
@@ -611,12 +620,29 @@ def test_d6_code_that_only_compares_with_debug_is_not_a_finding(tmp_path):
 
 def test_d6_missing_required_files_are_named(tmp_path):
     problems = check_static.check_site(_site(tmp_path, {"index.html": "x"}), required=check_static.CONTENTBU_REQUIRED)
-    assert {"contentbu: missing private-capture/index.html", "contentbu: missing sw.js", "contentbu: missing manifest.json"} <= set(problems)
+    assert {
+        "contentbu: missing private-capture/index.html", "contentbu: missing private-capture/transactions.html",
+        "contentbu: missing sw.js", "contentbu: missing manifest.json",
+    } <= set(problems)
 
 
+def test_d6_the_transactions_page_must_reach_the_production_provider_through_its_own_scripts(tmp_path):
+    enterprise = 'x={appCheck:{provider:`recaptcha-enterprise`,siteKey:`k`}}'
+    capture = {**CLEAN, "assets/app.js": enterprise, "private-capture/assets/capture.js": enterprise}
+    # The folder has the provider (the capture page's chunk) but the transactions page loads a chunk that does not: a finding.
+    wrong = {**capture, "private-capture/transactions.html": TX_PAGE, "private-capture/assets/tx-a1.js": 'import{a}from"./shared-b2.js";x=a', "private-capture/assets/shared-b2.js": "export const a=1"}
+    problems = check_static.check_site(_site(tmp_path / "a", wrong), required=check_static.CONTENTBU_REQUIRED, production_provider=True)
+    assert any("private-capture/transactions.html loads no script with the recaptcha-enterprise" in p for p in problems)
+    # The provider in a chunk that the page imports (the usual Vite split) is found through the import.
+    right = {**wrong, "private-capture/assets/shared-b2.js": "export const a=1;export const c={appCheck:{provider:`recaptcha-enterprise`}}"}
+    assert check_static.check_site(_site(tmp_path / "b", right), required=check_static.CONTENTBU_REQUIRED, production_provider=True) == []
+    # A debug provider anywhere in the page's files is still refused.
+    debug = {**right, "private-capture/assets/tx-a1.js": 'import{a}from"./shared-b2.js";x={provider:"debug"}'}
+    assert any("debug provider" in p for p in check_static.check_site(_site(tmp_path / "c", debug), required=check_static.CONTENTBU_REQUIRED, production_provider=True))
 def test_d6_the_contentbu_site_must_carry_the_production_provider_in_both_bundles(tmp_path):
     enterprise = 'x={appCheck:{provider:`recaptcha-enterprise`,siteKey:`k`}}'
-    both = {**CLEAN, "assets/app.js": enterprise, "private-capture/assets/page.js": enterprise}
+    both = {**CLEAN, "assets/app.js": enterprise, "private-capture/assets/page.js": enterprise,
+            "private-capture/transactions.html": '<script type="module" src="/private-capture/assets/page.js"></script>'}
     assert check_static.check_site(_site(tmp_path, both), required=check_static.CONTENTBU_REQUIRED, production_provider=True) == []
     only_pwa = {**CLEAN, "assets/app.js": enterprise, "private-capture/assets/page.js": "x=1"}
     problems = check_static.check_site(_site(tmp_path / "b", only_pwa), required=check_static.CONTENTBU_REQUIRED, production_provider=True)
@@ -743,6 +769,7 @@ class _Site(BaseHTTPRequestHandler):
     writes_refused = True
     home = "<html><link rel='manifest' href='/manifest.json'></html>"
     page = "<html><title>Private capture</title></html>"
+    tx_page = "<html><title>Your bank statement</title></html>"
     seen: list = []
 
     def log_message(self, *args):  # silence
@@ -766,6 +793,8 @@ class _Site(BaseHTTPRequestHandler):
             self._send(200, "[]", "application/json")
         elif self.path == "/private-capture/":
             self._send(200, self.page)
+        elif self.path == "/private-capture/transactions.html":
+            self._send(200, self.tx_page)
         else:
             self._send(404, "no")
 
@@ -802,6 +831,16 @@ def test_smoke_check_names_each_failure():
     assert any("no demo business" in p for p in problems) and not any("no demo business" in p for p in lenient)
     assert any("without a token -> 201" in p for p in problems)
     assert any("/private-capture/" in p for p in problems)
+
+
+def test_smoke_check_finds_the_capture_page_served_in_place_of_the_transactions_page():
+    # When the file is missing, the /private-capture/** rewrite answers 200 with the capture page: that is not the transactions page.
+    server, _, url = _serve(demos=[{"id": str(uuid4()), "name": "Demo"}], tx_page="<html><title>Private capture</title></html>")
+    try:
+        problems = smoke_check.run_checks(url)
+    finally:
+        server.shutdown()
+    assert any("/private-capture/transactions.html" in p for p in problems)
 
 
 class _Hosting(BaseHTTPRequestHandler):

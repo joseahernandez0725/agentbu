@@ -11,6 +11,8 @@ export interface TxStrings {
   privacyNote: string;
   chooseFile: string;
   useExample: string;
+  exampleNote: string;
+  backToCapture: string;
   emptyState: string;
   loading: string;
   chooseAnother: string;
@@ -53,6 +55,9 @@ export interface TxStrings {
   stateDownloadable: string;
   stateDownloading: string;
   stateUnavailable: string;
+  /** Shown under `stateUnavailable`: the page still works, nothing is sent, and how to turn the model on in desktop Chrome. */
+  stateUnavailableWorks: string;
+  stateUnavailableHow: string;
   downloadButton: string;
   downloadProgress: (percent: number) => string;
   checkButton: string;
@@ -166,6 +171,8 @@ export const en: TxStrings = {
   privacyNote: "The file stays in this page's memory. It is not saved, and it is gone when you close the page.",
   chooseFile: "Choose a CSV file",
   useExample: "Use the example business",
+  exampleNote: "No file at hand? The example is one invented year of a fictional home-repair business. Nothing is uploaded.",
+  backToCapture: "Back to the note capture page",
   emptyState: "Choose a file, or try the example.",
   loading: "Reading the file...",
   chooseAnother: "Choose another file",
@@ -218,6 +225,8 @@ export const en: TxStrings = {
   stateDownloadable: "The model on this computer is not downloaded yet. Download it, or check with simple rules.",
   stateDownloading: "The model on this computer is still downloading. You can check with simple rules now.",
   stateUnavailable: "The model on this computer is not available here. Simple rules will check what they can, and you decide the rest.",
+  stateUnavailableWorks: "This page still works. Simple rules on this computer check the obvious rows and you decide the rest. Nothing is sent anywhere while you check, and later nothing is sent unless you click Send to my business or Summarize and accept.",
+  stateUnavailableHow: "To use the Gemini Nano model, open this page in desktop Chrome (Windows, macOS, Linux or a Chromebook Plus; not a phone or another browser). In Chrome, open chrome://settings/ai and turn on On-device AI, keep about 22 GB of free disk space, then restart Chrome and reload this page. chrome://on-device-internals shows the state of the model.",
   downloadButton: "Download the model",
   downloadProgress: (p) => `Downloading the model: ${p}%`,
   checkButton: "Check what stays on this computer",

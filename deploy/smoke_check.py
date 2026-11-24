@@ -6,7 +6,8 @@
 2. ``GET /api/demo-businesses`` answers 200 with a list; the list must not be empty unless ``--allow-no-demo`` (before seeding).
 3. ``GET /api/businesses/<demo id>/ideas`` answers 200 for the first demo business.
 4. A write without a token answers 401 (the request is refused before anything is read or stored).
-5. ``GET /private-capture/`` returns the page.
+5. ``GET /private-capture/`` returns the page, and ``GET /private-capture/transactions.html`` returns the transactions page (not the
+   capture page that the ``/private-capture/**`` rewrite would serve for a missing file).
 6. Cache-Control (``HEAD``) of the addresses people use: every HTML address is ``no-cache``, ``/sw.js`` and ``/manifest.json`` too, hashed
    assets stay ``public, max-age=31536000, immutable``, ``/logo.svg`` of agentbu is ``max-age=300``. The agentbu and supportbu sites are
    checked when ``--agentbu <url>`` and ``--supportbu <url>`` are given (``release.sh`` passes both). On supportbu that covers ``/``,
@@ -76,6 +77,9 @@ def run_checks(base: str, *, allow_no_demo: bool = False) -> list[str]:
     status, text = fetch(base, "/private-capture/")
     if status != 200 or "<html" not in text.lower() or "private capture" not in text.lower():
         problems.append(f"GET /private-capture/ -> {status}: not the page")
+    status, text = fetch(base, "/private-capture/transactions.html")
+    if status != 200 or "<html" not in text.lower() or "bank statement" not in text.lower():
+        problems.append(f"GET /private-capture/transactions.html -> {status}: not the page")
     return problems
 
 
@@ -88,14 +92,18 @@ SHORT = "max-age=300"
 HEADER_CHECKS: dict[str, list[tuple[str, str]]] = {
     "contentbu": [
         ("/", NO_CACHE), ("/index.html", NO_CACHE), ("/ideas", NO_CACHE), ("/capture/photo", NO_CACHE),
-        ("/private-capture/", NO_CACHE), ("/private-capture/index.html", NO_CACHE), ("/sw.js", NO_CACHE), ("/manifest.json", NO_CACHE),
+        ("/private-capture/", NO_CACHE), ("/private-capture/index.html", NO_CACHE), ("/private-capture/transactions.html", NO_CACHE),
+        ("/sw.js", NO_CACHE), ("/manifest.json", NO_CACHE),
     ],
     "agentbu": [("/", NO_CACHE), ("/index.html", NO_CACHE), ("/es/", NO_CACHE), ("/es/index.html", NO_CACHE), ("/logo.svg", SHORT)],
     "supportbu": [("/", NO_CACHE), ("/index.html", NO_CACHE), ("/owner/", NO_CACHE), ("/owner/index.html", NO_CACHE)],
 }
 # Headers that must be present (by name, lower case) and, when a value is given, equal. Cache-Control is not here: it has its own list.
 SECURITY_CHECKS: dict[str, list[tuple[str, dict[str, str | None]]]] = {
-    "contentbu": [("/private-capture/", {"content-security-policy": None, "referrer-policy": "no-referrer", "x-content-type-options": "nosniff"})],
+    "contentbu": [
+        ("/private-capture/", {"content-security-policy": None, "referrer-policy": "no-referrer", "x-content-type-options": "nosniff"}),
+        ("/private-capture/transactions.html", {"content-security-policy": None, "referrer-policy": "no-referrer", "x-content-type-options": "nosniff"}),
+    ],
 }
 # The pages of a site that carry a hashed asset, and the folder of that asset: one asset of each page is checked (immutable).
 ASSET_PAGES: dict[str, list[tuple[str, str]]] = {

@@ -157,7 +157,7 @@ warm for more than about three weeks. Rates: [Cloud Run pricing](https://cloud.g
 
 | Site id | Address | Content |
 |---|---|---|
-| `contentbu` | `https://contentbu.web.app` | the PWA, `/private-capture/`, and `/api/**` and `/mcp/**` forwarded to Cloud Run `contentbu-api` |
+| `contentbu` | `https://contentbu.web.app` | the PWA, `/private-capture/` (the capture page) and `/private-capture/transactions.html` (the bank-statement page, a second page of the same build), and `/api/**` and `/mcp/**` forwarded to Cloud Run `contentbu-api` |
 | `agentbu` | `https://agentbu.web.app` | a one-page landing in English and Spanish |
 | `supportbu` | `https://supportbu.web.app` | the SupportBu page (customers at `/`, the owner at `/owner/`), and `/api/**` forwarded to the same Cloud Run service |
 
@@ -181,6 +181,13 @@ The SupportBu page is built from `apps/supportbu/web` and needs its own git-igno
 `recaptcha-enterprise`). The build bundles only those four values, and stops without the file or with another provider. `deploy/sites/supportbu` stays
 in the repository (a web test reads it) but is not copied any more. `check_static.py` also requires `owner/index.html`, the provider and a site key in the
 customer bundle, and no Firebase SDK reachable from the owner page.
+
+**The transactions page** (`/private-capture/transactions.html`) is the second entry of the private-capture build (`apps/contentbu/private-capture/vite.page.config.ts`,
+entries in `build/pages.ts`), so it reads the same filtered production file as the capture page. `check_static.py` requires the file, requires the
+production provider in the scripts that page itself loads, and refuses its fakes, a source-map file and a source-map reference, like the capture page.
+`firebase.json` serves it with `no-cache` (its own rule) and with the `/private-capture/**` security headers; `smoke_check.py` reads it after a release.
+**The CSP of `/private-capture/**` did not change**: both pages load the same Firebase chunks and mention the same Google hosts, and the page's one call to the
+backend (`POST /api/transactions`, only on a click and with a token) goes to the same origin through the `/api/**` rewrite, which `'self'` allows.
 
 ## Seeding the real businesses (task 9, the owner runs it)
 

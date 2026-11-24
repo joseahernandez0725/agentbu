@@ -1,5 +1,6 @@
-// Entry of the transactions page (development: /page/transactions.html). The production build keeps its single entry for now; the
-// build for this page is decided at the checkpoint (task 5).
+// Entry of the transactions page (development: /page/transactions.html; hosted: /private-capture/transactions.html). It is a second
+// entry of the production build (vite.page.config.ts), so it reads the same filtered production configuration as the capture page. The
+// fakes below run only in `vite --mode fakes`: in a production build `import.meta.env.MODE` is "production" and the branch is dropped.
 import { parseConfig } from "../src/config";
 import { createFirebaseTransactionDevice } from "../src/firebase/transactionDevice";
 import { createFirebaseCloudSummary } from "../src/firebase/cloudSummary";

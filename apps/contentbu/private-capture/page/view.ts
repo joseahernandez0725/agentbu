@@ -76,7 +76,13 @@ export function mountApp(root: HTMLElement, deps: ViewDeps): { text: HTMLTextAre
     result,
     ledger,
     ...(settings ? [settings.node] : []),
-    h("footer", {}, h("p", { class: "muted" }, t.about)),
+    h("footer", {},
+      h("p", { class: "muted" }, t.about),
+      // The transactions page sits next to this one ("./transactions.html": /private-capture/ when hosted, /page/ in development).
+      h("p", { class: "muted", id: "to-transactions" },
+        h("a", { href: "./transactions.html?lang=en", lang: "en" }, t.transactionsLink), " · ",
+        h("a", { href: "./transactions.html?lang=es", lang: "es" }, t.transactionsLinkEs)),
+    ),
   );
 
   function buildSettings(storage: StoragePort) {

@@ -65,6 +65,9 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEl
 }
 
 function initialLanguage(storage: StoragePort): "en" | "es" {
+  // A link from the capture page can say which language to open in (`?lang=es`); the choice is then kept like a click on the buttons.
+  const asked = typeof location !== "undefined" ? new URLSearchParams(location.search).get("lang") : null;
+  if (asked === "en" || asked === "es") { storage.set(LANG_KEY, asked); return asked; }
   const saved = storage.get(LANG_KEY);
   if (saved === "en" || saved === "es") return saved;
   return typeof navigator !== "undefined" && /^es\b/i.test(navigator.language ?? "") ? "es" : "en";
@@ -130,7 +133,8 @@ export function mountTransactions(root: HTMLElement, deps: TransactionsDeps) {
   function render(state: IntakeState = intake.state): void {
     root.replaceChildren();
     root.lang = fixed ? "en" : lang;
-    root.append(header(), el("h1", {}, t().title));
+    // "./" is the capture page next to this one: /private-capture/ when hosted, /page/ on the development server.
+    root.append(header(), el("p", { class: "tx-note" }, el("a", { href: "./", id: "tx-to-capture" }, t().backToCapture)), el("h1", {}, t().title));
     if (status) root.append(el("p", { class: "tx-status", role: "status" }, status));
     if (checking) return renderChecking();
     if (rows) return renderColumns();
@@ -163,13 +167,41 @@ export function mountTransactions(root: HTMLElement, deps: TransactionsDeps) {
   function renderChoose(): void {
     const input = el("input", { type: "file", id: "tx-file", accept: ".csv,text/csv,text/plain" });
     input.addEventListener("change", () => { const f = input.files?.[0]; if (f) void chooseFile(f); });
+    // The example comes first: a visitor with no bank file (a judge) sees it before anything else. The model strip tells, before a file
+    // is chosen, whether the model on this computer can be used and, if not, that the page still works and how to turn it on.
     root.append(
       el("p", {}, t().intro),
-      el("label", { htmlFor: "tx-file" }, t().chooseFile), input,
       el("p", {}, el("button", { type: "button", id: "tx-example", onclick: () => { resetResults(); intake.loadExample(EXAMPLE); working = intake.state.kind === "mapping" ? intake.state.mapping : null; render(); } }, t().useExample)),
+      el("p", { class: "tx-note", id: "tx-example-note" }, t().exampleNote),
+      el("label", { htmlFor: "tx-file" }, t().chooseFile), input,
       el("p", { class: "tx-empty" }, t().emptyState),
+      ...modelStrip(),
       el("p", { class: "tx-note" }, t().privacyNote),
     );
+  }
+
+  /** The state of the model on this computer, the help when it is not available, and the download button when it can be downloaded. */
+  function modelStrip(): HTMLElement[] {
+    const s = t();
+    const ms = modelState;
+    const nodes: HTMLElement[] = [el("p", { class: "tx-model-state", id: "tx-model-state" }, ms === "available" ? s.stateAvailable : ms === "downloadable" ? s.stateDownloadable : ms === "downloading" ? s.stateDownloading : ms === "unavailable" ? s.stateUnavailable : "")];
+    if (ms === "unavailable") {
+      nodes.push(el("p", { class: "tx-note", id: "tx-model-works" }, s.stateUnavailableWorks), el("p", { class: "tx-note", id: "tx-model-how" }, s.stateUnavailableHow));
+    }
+    if (ms === "downloadable" && model) {
+      const dl = el("button", { type: "button", class: "secondary", id: "tx-download" }, downloadPercent === null ? s.downloadButton : s.downloadProgress(downloadPercent));
+      dl.addEventListener("click", async () => {
+        dl.disabled = true;
+        try {
+          await model.download((f) => { downloadPercent = Math.round(f * 100); dl.textContent = t().downloadProgress(downloadPercent); });
+        } catch { /* the state below says what is possible */ }
+        downloadPercent = null;
+        await refreshState();
+        render();
+      });
+      nodes.push(el("p", {}, dl));
+    }
+    return nodes;
   }
 
   function renderError(problem: keyof TxStrings["problems"]): void {
@@ -276,9 +308,11 @@ export function mountTransactions(root: HTMLElement, deps: TransactionsDeps) {
   }
 
   async function refreshState(): Promise<void> {
-    if (!model) { modelState = "unavailable"; return; }
-    try { modelState = await model.state(); } catch { modelState = "unavailable"; }
-    if (intake.state.kind === "ready" && !rows && !checking) render();
+    if (!model) modelState = "unavailable";
+    else {
+      try { modelState = await model.state(); } catch { modelState = "unavailable"; }
+    }
+    if ((intake.state.kind === "ready" || intake.state.kind === "choose") && !rows && !checking) render();
   }
 
   function renderReady(state: Extract<IntakeState, { kind: "ready" }>): void {
@@ -305,21 +339,7 @@ export function mountTransactions(root: HTMLElement, deps: TransactionsDeps) {
     );
 
     // The model on this computer.
-    const ms = modelState;
-    root.append(el("p", { class: "tx-model-state", id: "tx-model-state" }, ms === "available" ? s.stateAvailable : ms === "downloadable" ? s.stateDownloadable : ms === "downloading" ? s.stateDownloading : ms === "unavailable" ? s.stateUnavailable : ""));
-    if (ms === "downloadable" && model) {
-      const dl = el("button", { type: "button", class: "secondary", id: "tx-download" }, downloadPercent === null ? s.downloadButton : s.downloadProgress(downloadPercent));
-      dl.addEventListener("click", async () => {
-        dl.disabled = true;
-        try {
-          await model.download((f) => { downloadPercent = Math.round(f * 100); dl.textContent = t().downloadProgress(downloadPercent); });
-        } catch { /* the state below says what is possible */ }
-        downloadPercent = null;
-        await refreshState();
-        render();
-      });
-      root.append(el("p", {}, dl));
-    }
+    root.append(...modelStrip());
     root.append(
       el("p", {}, el("button", { type: "button", id: "tx-check", onclick: () => void runCheck(line.value) }, s.checkButton)),
       el("p", { class: "tx-note" }, s.privacyNote),
@@ -781,6 +801,8 @@ export function mountTransactions(root: HTMLElement, deps: TransactionsDeps) {
   }
 
   render();
+  // The state of the model is read once on opening (a browser check, no request and no model call), so the first screen can say it.
+  void refreshState();
   return {
     intake, render, chooseFile,
     /** For tests: the labeled rows and the rules the screen holds. */

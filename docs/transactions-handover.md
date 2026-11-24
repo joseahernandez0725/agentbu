@@ -12,12 +12,13 @@ database. The owner or the architect runs the steps below.
 | The demo year of Demo Home Repairs (`agentbu/industries/construction/businesses/demo-home-repairs/transactions.csv`, 216 business rows, 2025) and the seed that loads it | Written and tested, **not loaded in production** |
 | The module's example year (the same year plus personal and mixed rows, 414 rows) | In `apps/contentbu/private-capture`, used locally |
 | A route that **reads** transactions back, and the money facts | **Not built** (the money-facts task was cut). Nothing in production reads this table. |
-| The transactions page in the hosted build (`/private-capture/`) | **Not included.** The page runs from the development server only. |
+| The transactions page in the hosted build | **Included** since the hosted-demo change: `/private-capture/transactions.html`, a second page of the same production build. It goes live with the `hosting` step of a release (Step 2). It needs no migration and no route. |
 | A way to delete what was sent | Not built (spec task 13 is optional) |
 
 **Consequence to weigh before step 3.** Loading the demo year in production changes nothing a judge can see: no route or page reads
-it. The migration is needed for the new route to work at all; the seed is optional until something reads the table. Loading it later is
-the same command.
+it back. The hosted transactions page works from its own example year in the browser and needs neither the migration nor the seed. The
+migration is needed only for the route `POST /api/transactions` (a judge has no token, so nothing is sent from the demo); the seed is
+optional until something reads the table. Loading it later is the same command.
 
 ## Before you start
 
@@ -50,11 +51,14 @@ The last execution must show success. If it failed, nothing was promoted: read i
 ## Step 2. Promote
 
 ```
-deploy/release.sh promote smoke
+deploy/release.sh promote hosting smoke
 ```
 
-`promote` sends 100% of traffic to the candidate; `smoke` runs `deploy/smoke_check.py` against `https://contentbu.web.app`. The hosting step
-is not needed for this work (no web file changed in the hosted build); run `hosting` only if you want to rebuild the static sites anyway.
+`promote` sends 100% of traffic to the candidate; `hosting` builds the static sites (it needs the owner's two production config files, see
+`deploy/README.md`), checks them with `deploy/check_static.py` and runs `firebase deploy --only hosting --project contentbu-73210`, which is
+what publishes `/private-capture/transactions.html`; `smoke` runs `deploy/smoke_check.py` against `https://contentbu.web.app` and now also
+checks that page (200, the transactions page and not the capture page, `no-cache`, and the security headers). The `hosting` step does not
+depend on the migration: if you want the demo page up first, `deploy/release.sh hosting smoke` alone is enough.
 
 Roll back (traffic only; the table stays, it is harmless):
 

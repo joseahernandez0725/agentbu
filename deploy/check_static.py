@@ -4,12 +4,15 @@ Fails when a folder holds:
 
 * a Firebase configuration file (``firebase-config*.json``), a source map or an ``.env`` file;
 * the App Check debug provider (``provider: "debug"``, in any quoting a minifier produces);
-* test-only code of the private-capture page (the ``?fakes=`` switch);
-* (ContentBu site only) no production App Check provider: both the PWA bundle and the private-capture page must carry the
-  ``recaptcha-enterprise`` provider of the production configuration, so a build that silently found no configuration fails;
+* test-only code of the private-capture pages, the capture page and the transactions page (the ``?fakes=`` switch and the fakes of
+  both pages), and a reference to a source map in a script or a stylesheet;
+* (ContentBu site only) no production App Check provider: the PWA bundle, the private-capture page and the transactions page
+  (``private-capture/transactions.html``, by the scripts it loads) must each carry the ``recaptcha-enterprise`` provider of the
+  production configuration, so a build that silently found no configuration fails;
 * (SupportBu site only) no ``owner/index.html``; a customer bundle without the production provider and a build-time site key; an
   owner bundle that reaches the Firebase SDK (the owner's page loads no third-party script);
-* no ``index.html``, or, for the ContentBu site, no ``private-capture/index.html``, ``sw.js`` or ``manifest.json``;
+* no ``index.html``, or, for the ContentBu site, no ``private-capture/index.html``, ``private-capture/transactions.html``, ``sw.js`` or
+  ``manifest.json``;
 * (``main`` only) a Cache-Control rule in ``firebase.json`` that is missing, or conflicts, for an address of ``smoke_check.HEADER_CHECKS``, or a security header of ``smoke_check.SECURITY_CHECKS`` (the CSP of the private-capture
   page) that no rule sets.
 
@@ -29,9 +32,14 @@ TEXT_SUFFIXES = {".js", ".mjs", ".json", ".html", ".css", ".webmanifest", ".txt"
 # provider: "debug" / "provider":"debug" / provider:`debug` (what a minifier writes for the config object)
 DEBUG_PROVIDER = re.compile(r"""["'`]?provider["'`]?\s*:\s*["'`]debug["'`]""")
 ENTERPRISE_PROVIDER = re.compile(r"""["'`]?provider["'`]?\s*:\s*["'`]recaptcha-enterprise["'`]""")
-FAKES_SWITCH = re.compile(r"""\?fakes=|testFakes|fakesFor\b""")
+FAKES_SWITCH = re.compile(r"""\?fakes=|testFakes|fakesFor\b|txFakes|fakeTransaction(?:Model|Send)|fakeCloudSummary""")
+# A script or stylesheet that points at a source map (the .map file itself is refused by name).
+SOURCE_MAP_REFERENCE = re.compile(r"""(?m)^\s*(?://[#@]|/\*[#@])\s*sourceMappingURL=""")
+# Pages of the private-capture folder checked one by one, by the scripts they load. The capture page (index.html) is covered by the
+# folder-wide check above; the transactions page is a second entry of the same build and must reach the production provider itself.
+PRIVATE_CAPTURE_PAGES = ("private-capture/transactions.html",)
 SITES = ("contentbu", "agentbu", "supportbu")
-CONTENTBU_REQUIRED = ("index.html", "private-capture/index.html", "sw.js", "manifest.json")
+CONTENTBU_REQUIRED = ("index.html", "private-capture/index.html", "private-capture/transactions.html", "sw.js", "manifest.json")
 SUPPORTBU_REQUIRED = ("index.html", "owner/index.html")
 # In a SupportBu build the page's configuration is inlined by Vite as `VITE_RECAPTCHA_SITE_KEY:<value>` (any quoting).
 SITE_KEY = re.compile(r"""VITE_RECAPTCHA_SITE_KEY["'`]?\s*:\s*["'`][^"'`\s]+["'`]""")
@@ -54,6 +62,15 @@ def check_site(site_dir: Path, *, required: tuple[str, ...] = ("index.html",), p
     for rel in required:
         if not (site_dir / rel).is_file():
             problems.append(f"{site_dir.name}: missing {rel}")
+    if production_provider:
+        # Each private-capture page, by the scripts it really loads (and what those import), not only by the folder: a page that
+        # does not reach the production configuration would run on a missing or default one.
+        for page in PRIVATE_CAPTURE_PAGES:
+            if not (site_dir / page).is_file():
+                continue  # a missing page is named above
+            scripts = reachable_scripts(site_dir, page)
+            if not any(ENTERPRISE_PROVIDER.search(f.read_text(encoding="utf-8", errors="replace")) for f in scripts):
+                problems.append(f"{site_dir.name}: {page} loads no script with the recaptcha-enterprise App Check configuration")
     for path in sorted(p for p in site_dir.rglob("*") if p.is_file()):
         rel = path.relative_to(site_dir).as_posix()
         name = path.name
@@ -72,6 +89,8 @@ def check_site(site_dir: Path, *, required: tuple[str, ...] = ("index.html",), p
                 problems.append(f"{site_dir.name}/{rel}: contains the App Check debug provider")
             if FAKES_SWITCH.search(text):
                 problems.append(f"{site_dir.name}/{rel}: contains test-only code (the fakes switch)")
+            if path.suffix in {".js", ".mjs", ".css"} and SOURCE_MAP_REFERENCE.search(text):
+                problems.append(f"{site_dir.name}/{rel}: refers to a source map")
     return problems
 
 

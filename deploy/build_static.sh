@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Assemble the three Hosting folders under deploy/public/ (git-ignored):
-#   contentbu/   the PWA (apps/contentbu/web) and the private-capture page at /private-capture/
+#   contentbu/   the PWA (apps/contentbu/web) and the private-capture pages at /private-capture/ (the capture page, index.html, and the
+#                transactions page, transactions.html: two entries of one build, one filtered production configuration)
 #   agentbu/     deploy/sites/agentbu (a small landing page)
 #   supportbu/   the SupportBu page (apps/supportbu/web): the customer page at / and the owner's at /owner/
 # Then run deploy/check_static.py on the result. Nothing here talks to Google Cloud.

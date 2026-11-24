@@ -116,6 +116,20 @@ differs. The automated tests (`npm test`) and the fake-model evaluation (`npm ru
       merchant it is not sure about has Business, Personal and Mixed buttons.
 - [ ] Keyboard only: every control can be reached and used; the two columns are labelled lists.
 
+## 12. The hosted demo (after a release with the `hosting` step)
+
+Open `https://contentbu.web.app/private-capture/transactions.html` in a fresh browser profile.
+
+- [ ] The first screen shows **Use the example business** before the file chooser, and one line saying the example is invented.
+- [ ] With the model: the strip says "The model on this computer is ready". In a browser without Gemini Nano (another browser, or Chrome
+      with On-device AI off): the strip says the model is not available, that the page still works with simple rules and sends nothing,
+      and how to turn the model on in desktop Chrome (`chrome://settings/ai`).
+- [ ] The link at the top goes to the capture page (`/private-capture/`), and the footer of the capture page has the link back, in English and Spanish.
+      The Spanish link opens the transactions page in Spanish.
+- [ ] Network panel: the page's own files only, until you click Summarize or Send and accept. No request carries a description.
+- [ ] Response headers of the page: `Content-Security-Policy`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-cache`.
+- [ ] The Console shows no CSP violation while you use the example, with and without the model.
+
 ## What to send back
 
 The date, the browser and version, the operating system, whether the model was used, which boxes you could not tick and why, and for

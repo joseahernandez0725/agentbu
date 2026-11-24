@@ -93,6 +93,9 @@ export interface PageStrings {
   settingsSaved: string;
   settingsCleared: string;
   backendInvalid: string;
+  /** A link to the transactions page next to this one, in both languages (this page has English text only; the other page has both). */
+  transactionsLink: string;
+  transactionsLinkEs: string;
 }
 export type Strings = CoreStrings & PageStrings;
 
@@ -197,4 +200,6 @@ export const en: Strings = {
   settingsSaved: "Saved.",
   settingsCleared: "Cleared.",
   backendInvalid: "The address must start with http:// or https://.",
+  transactionsLink: "Try it on a bank statement: the transactions page",
+  transactionsLinkEs: "Pruébalo con un estado de cuenta: la página de transacciones",
 };

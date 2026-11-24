@@ -5,7 +5,9 @@ Personal text is dropped there and never sent. Only a business note you have rea
 
 Product line: *Personal things never leave your computer. Only what is about your business becomes content.*
 
-Live: **https://contentbu.web.app/private-capture/** (the stand-alone page) and inside the ContentBu PWA (the Capture screen).
+Live: **https://contentbu.web.app/private-capture/** (the stand-alone page) and inside the ContentBu PWA (the Capture screen). The bank-statement
+screen is next to it at **https://contentbu.web.app/private-capture/transactions.html** (it starts with "Use the example business", so it needs no
+file; each page links to the other, in English and Spanish).
 
 ## The problem, and who it is for
 
@@ -196,8 +198,10 @@ business of the token, plus when it was stored. Sending the same row again repla
 ### The limits
 
 - **Desktop Chrome with the model** (the hardware list above). In another browser the simple rules decide what they can and the owner
-  decides the rest. The screen is a page of this folder run from the development server (`npx vite --port 5192 --strictPort`); it is **not
-  part of the hosted build** of `/private-capture/` yet.
+  decides the rest. The screen is the page `page/transactions.html`: on the development server (`npx vite --port 5192 --strictPort`) and, since the
+  hosted demo, a second page of the production build, served at `https://contentbu.web.app/private-capture/transactions.html` next to the capture
+  page. It reads the same filtered production configuration (public fields only, the `recaptcha-enterprise` provider required, no debug
+  provider, no fakes). With no token in the capture page's settings, **Send to my business** cannot send anything.
 - **The model is wrong sometimes.** That is why it only suggests. See the numbers below.
 - **Nothing here is retracted.** There is no route to delete what was sent (spec task 13 is optional and not built), and no screen that
   reads the stored rows back (the money-facts task was cut).
