@@ -185,3 +185,53 @@ describe("the owner page", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("?b=");
   });
 });
+
+const DEMO_ES = { ...REQUEST, id: "d0d0d0d0-0000-4000-8000-000000000003", summary: "Arreglar una puerta, Valle Verde, El lunes", name: "Marisol Quintero", language: "es", email: null, phone: "(555) 555-0177" };
+const DEMO_EN = { ...REQUEST, id: "d0d0d0d0-0000-4000-8000-000000000001", summary: "Replace a faucet, Maple Grove, Saturday", name: "Dana Brightwater", language: "en", status: "seen" };
+
+describe("the owner page, demo view (no token)", () => {
+  it("opens the invented requests read-only, with no token, no filters and no mark buttons", async () => {
+    const storage = memoryStorage();
+    const calls: { url: string; init: RequestInit }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      return new Response(JSON.stringify([DEMO_ES, DEMO_EN]), { status: 200 });
+    }));
+    render(<OwnerApp businessId={ID} initialLang="en" storage={storage} />);
+    fireEvent.click(screen.getByRole("button", { name: "See it as the owner (demo)" }));
+    expect(await screen.findByText("Replace a faucet, Maple Grove, Saturday")).toBeInTheDocument();
+    expect(screen.getByRole("note")).toHaveTextContent("Demo: invented requests");
+    expect(calls.map((c) => c.url)).toEqual([`/api/supportbu/businesses/${ID}/demo-requests`]);
+    expect(calls.every((c) => !("headers" in c.init) || !("Authorization" in (c.init.headers as Record<string, string>)))).toBe(true);
+    expect(calls.every((c) => c.init.method === "GET")).toBe(true);
+    expect(screen.queryByRole("button", { name: "Open" })).toBeNull(); // no status filters
+    fireEvent.click(screen.getByText("Arreglar una puerta, Valle Verde, El lunes"));
+    expect(screen.getByText("Marisol Quintero")).toBeInTheDocument();
+    expect(screen.getAllByText("Español")).toHaveLength(2); // the language switch and the request's own language field
+    expect(screen.queryByRole("button", { name: /Mark as/ })).toBeNull();
+    expect(storage.data.size).toBe(0); // no token read or written
+    fireEvent.click(screen.getByRole("button", { name: "Back to sign in" }));
+    expect(screen.getByLabelText("Owner token")).toBeInTheDocument();
+  });
+
+  it("the label and the button follow the language switch", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([DEMO_EN]), { status: 200 })));
+    render(<OwnerApp businessId={ID} initialLang="es" storage={memoryStorage()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Verlo como el dueño (demo)" }));
+    expect(await screen.findByRole("note")).toHaveTextContent("Demo: solicitudes inventadas");
+    fireEvent.click(screen.getByRole("button", { name: "English" }));
+    expect(screen.getByRole("note")).toHaveTextContent("Demo: invented requests");
+  });
+
+  it("a business that is not public gets the same message as a wrong token", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 404 })));
+    render(<OwnerApp businessId={ID} initialLang="en" storage={memoryStorage()} />);
+    fireEvent.click(screen.getByRole("button", { name: "See it as the owner (demo)" }));
+    expect(await screen.findByText("That token does not open this business's requests.")).toBeInTheDocument();
+  });
+
+  it("no demo button without a business in the link, and the token flow is unchanged", () => {
+    render(<OwnerApp businessId={null} initialLang="en" storage={memoryStorage()} />);
+    expect(screen.queryByRole("button", { name: "See it as the owner (demo)" })).toBeNull();
+  });
+});

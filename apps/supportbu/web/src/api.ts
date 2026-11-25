@@ -71,6 +71,11 @@ export function converse(
   return call(fetcher, `${publicBase(businessId)}/conversation`, { method: "POST", headers: publicHeaders(headers), body: JSON.stringify(body) });
 }
 
+/** The tokenless demo view: four invented requests from the server's constants, never rows. No Authorization header, no cookie. */
+export function listDemoRequests(businessId: string, fetcher: typeof fetch = fetch): Promise<OwnerRequest[]> {
+  return call(fetcher, `/api/supportbu/businesses/${encodeURIComponent(businessId)}/demo-requests`, { method: "GET", credentials: "omit" });
+}
+
 const ownerBase = (businessId: string) => `/api/supportbu/businesses/${encodeURIComponent(businessId)}/requests`;
 const ownerHeaders = (token: string) => ({ Authorization: `Bearer ${token}` });
 

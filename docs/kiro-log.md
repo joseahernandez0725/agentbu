@@ -1424,3 +1424,44 @@ Date: 2026-11-23. Spec `business-data`, branch `business-data`. Nothing committe
 
   Each whole file once: base `test_public_facts_property.py` 9 passed, ContentBu `test_photo_privacy_property.py` 2 passed. **Not run:** the full base and ContentBu suites, and `derandomize=True` (the fixed seeds are the reproducible runs). I did not show the new oracles failing on a planted leak.
 - **Cleanup.** The temporary test files (old versions, probe, a 3,000-example copy) and a marker file in `agentbu/backend/` were deleted. Nothing on 8001, 5174, 5175 or 5191 was touched. Nothing committed.
+
+
+## lean-base, tasks 1 to 8 (19 Nov 2026, branch `esqueleto`)
+
+Built in the brief's order: baseline, the tools SupportBu needs, the new-app hook, the startup site. Stopped at Checkpoint 1.
+
+- **Baseline** (`docs/lean-base-baseline.md`): base 206, ContentBu 784 + 2 known Windows failures, web 306, private-capture 411 + 4 known
+  failures. The base suite has to be started from the ContentBu folder to find the settings; from its own folder 23 tests skip.
+- **Tools** (`agentbu/tools/`): never a price (`find_prices`, `guard_answer`, review stubbed in tests), public versus private facts
+  (allowlist projection, `public_info` in revision `0008`), the owner hand-off (`owner_handoffs`), public access (`public_router`,
+  limits per address and per business, App Check as a protocol with a fake, a `public_` budget group with its own cap), the judges'
+  code (`ModeDep`, only a hash is read) and ContentBu's minimal demo mode on `generate`.
+- **Found on the way:** `alembic check` was already reporting a pending change on a correct database (`default_languages` server
+  default missing from the model). Fixed in the model only; no DDL.
+- **New-app hook** (`.kiro/hooks/new-app.json`, `.kiro/steering/new-app.md`, `.kiro/templates/new-app/`, `new_app.py`, `verify_app.py`,
+  `agentbu.testing.app_shape`). The `new-industry` hook now names the Windows interpreter path too.
+- **Measured, throwaway app `zz-throwaway`:** from creating `APP.md` to a passing verification (shape, the app's own 3 tests, the base
+  guards) 9.7 s on this Windows computer, running the recipe's scripts by hand. The hook's agent run itself was not measured: a hook
+  fires on a file created in the IDE, and this session cannot watch one. The folder and its steering note were deleted afterwards.
+- **Startup site:** skeleton wording, "Build your agent on AgentBu", "and, soon, its money" removed, English and Spanish, checked at
+  390 and 1280 px with Edge (the downloaded Chromium is not installed here): no horizontal overflow, no external request.
+
+
+## SupportBu owner page: "See it as the owner (demo)" without a token (25 Nov)
+
+- **What it is.** A button on the signed-out card of `/owner/` opens the owner's list of Demo Home Repairs with no token, read-only. It shows four invented requests (two English, two Spanish, shown as written, each with its own language field) under the label "Demo: invented requests" / "Demo: solicitudes inventadas". The real owner's token flow is unchanged.
+- **Where the examples live.** Constants in `apps/supportbu/backend/supportbu/demo_requests.py` (invented names, `(555) 555-01xx` phones, `@example.com` emails, no brands; only `created_at` moves, as offsets from now). `GET /api/supportbu/businesses/{id}/demo-requests` returns them. The handler has no session, imports no hand-off repository and no model client. `OwnerRequestOut` fits, so it is reused unchanged (no new schema).
+- **A change from the design I proposed, and why.** I said the route would sit behind the base's `public_gate`. It cannot: that gate requires App Check (`PUBLIC_APP_CHECK` is only allowed `off` on a local database), and the owner page loads no Firebase by design (`boundaries.test.ts` enforces it). A call from the owner page would have been a 401 in the hosted demo. The route has its own gate in `supportbu/api/owner_demo.py` instead: the id must be in `PUBLIC_BUSINESS_IDS` (else the same 404 as an unknown business), no hash key gives 503 `public_closed`, one sliding hour per address and per business using the base's `PublicLimiter` with its own key prefix, and `Cache-Control: no-store`. **There is no App Check on this route.** I judged that acceptable because it returns constants and spends no model budget; the owner should confirm it. To go back to App Check, the owner page would have to load Firebase, which the boundary test forbids today.
+- **Not changed.** The base (K9), `PWA_AUTH`, `owner.py`, `OwnerRequestOut`, config, migrations, secrets, token types, ports.
+- **Files.** New: `demo_requests.py`, `api/owner_demo.py`, `tests/test_owner_demo.py`, `web/scripts/owner-demo-screens.mjs`. Edited: `plugin.py` (one router), `web/src/api.ts`, `web/src/owner/App.tsx`, `web/src/strings.ts` (5 keys, EN and ES), `web/src/pages.test.tsx`.
+- **Web behaviour.** In demo mode: no token read or written, no `Authorization` header, no status filters, no seen/done buttons, a "Back to sign in" button. A 404 shows the same message as a wrong token.
+- **What I ran (Windows, each as its own process).**
+  - SupportBu backend suite against the `*_test` database (`AGENTBU_ENV_FILE` pointing at the ContentBu `.env`): **143 passed, 0 skipped**, including 10 new tests and SupportBu's `test_agnostic_app.py`. The first run, without the database variable, skipped the database tests (48 skipped); I did not count that run.
+  - Base `tests/test_agnostic_base.py` (K9): 7 passed.
+  - Web: `tsc` typecheck clean; `vitest` 54 passed in 6 files, run after I added the 4 new demo-view tests and the string keys (the EN/ES key-parity test passed). I made no web edit after that run.
+  - The test that proves no database rows: it stores a stranger's request (name, phone, email) for the public business, replaces every `HandoffRepository` method with one that fails, uses a components factory and a `FakeNebiusClient` that fail if called, and asserts that the response holds none of the stranger's values, only the four fixed ids, `demo: true`, no client calls and no new `NebiusCallLog` row. Also tested: 404 for undeclared, malformed and unknown ids (same body as the public routes), 405 for POST/PUT/PATCH/DELETE with the stored row unchanged, no token needed and none read, 503 without the hash key, 429 with `Retry-After`, `no-store`, and a pattern check of the invented phones and emails.
+  - Playwright (installed Edge, 390 px, EN and ES) against the real backend with the fake model, on 5192 and 8101 only, with two seeded real-looking requests in the database: the demo view showed the 4 invented items, **0** of the seeded values, 0 mark buttons, 0 `Authorization` headers, no overflow, 0 page errors. Screenshots: `.local/screenshots-supportbu/owner-demo-{list,request}-{en,es}.png`; report: `report-owner-demo.txt`. I looked at the two list screenshots. In the Spanish page the invented requests keep their own language, as intended, so two titles appear in English.
+  - The seed was cleaned up after the screenshots (`support_check.py cleanup`, which also downgrades the `*_test` schema to empty, as that script always does).
+- **Not run.** The ContentBu backend suite and its `test_agnostic_app.py`, the base suite other than K9, the private-capture and ContentBu web suites, a production build, any hosted check. I did not test against the hosted deployment or check that `firebase.json` forwards `/api/supportbu/**` for the SupportBu site (the existing owner routes use the same prefix). I did not show the new test failing on a planted leak.
+- **Nothing committed. Nothing on 8001, 5174, 5175 or 5191 was touched.**
+

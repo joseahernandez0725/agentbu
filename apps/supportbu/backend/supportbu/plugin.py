@@ -22,6 +22,7 @@ from agentbu.plugin import AppContext
 from agentbu.tools.handoff import HandoffStoreError, InvalidHandoffTransition
 from supportbu.api.health import router as health_router
 from supportbu.api.owner import router as owner_router
+from supportbu.api.owner_demo import router as owner_demo_router
 from supportbu.api.public import CONVERSATION_PATH
 from supportbu.api.public import router as public_router
 from supportbu.components import ComponentFactory, nebius_components
@@ -48,6 +49,7 @@ class SupportbuPlugin:
         app.include_router(health_router)
         app.include_router(public_router)
         app.include_router(owner_router)
+        app.include_router(owner_demo_router)
         app.add_middleware(UploadLimit, max_bytes=MAX_BODY_BYTES, pattern=re.compile(CONVERSATION_PATH))
 
         @app.exception_handler(InvalidHandoffTransition)

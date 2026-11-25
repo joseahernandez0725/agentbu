@@ -1,10 +1,12 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import logoUrl from "@agentbu/kit/logo.svg";
-import { ApiFailure, type OwnerRequest, listRequests, markRequest } from "../api";
+import { ApiFailure, type OwnerRequest, listDemoRequests, listRequests, markRequest } from "../api";
 import { type Key, type Lang, t } from "../strings";
 
 // The owner's view of the quote requests. No Firebase and no third-party script here. The owner's `pwa` token is kept only in this
 // tab's sessionStorage (key `supportbu.token`) and sent as `Authorization: Bearer`. Customer text is rendered as text.
+// Demo mode ("See it as the owner (demo)"): no token, read-only, four invented requests from the server's constants. It never reads or
+// writes the token, never shows a seen/done button and never calls the owner's routes.
 
 export const TOKEN_KEY = "supportbu.token";
 type Filter = "all" | "open" | "seen" | "done";
@@ -24,18 +26,22 @@ export function OwnerApp({ businessId, initialLang, storage }: OwnerAppProps) {
   const [items, setItems] = useState<OwnerRequest[]>([]);
   const [open, setOpen] = useState<OwnerRequest | null>(null);
   const [busy, setBusy] = useState(false);
+  const [demo, setDemo] = useState(false);
 
   const load = useCallback(async () => {
-    if (!businessId || !token) return;
+    if (!businessId || (!demo && !token)) return;
     setStatus("loading");
     try {
-      setItems(await listRequests(businessId, token, filter === "all" ? null : filter));
+      setItems(demo ? await listDemoRequests(businessId) : await listRequests(businessId, token as string, filter === "all" ? null : filter));
       setStatus("ready");
     } catch (error) {
       const kind = error instanceof ApiFailure ? error.error.kind : "unavailable";
       setStatus(kind === "unauthorized" || kind === "not_found" ? "unauthorized" : "error");
     }
-  }, [businessId, token, filter]);
+  }, [businessId, token, filter, demo]);
+
+  const enterDemo = () => { setOpen(null); setItems([]); setDemo(true); setStatus("loading"); };
+  const exitDemo = () => { setDemo(false); setOpen(null); setItems([]); setStatus(token ? "loading" : "signed_out"); };
 
   useEffect(() => { void load(); }, [load]);
 
@@ -54,7 +60,7 @@ export function OwnerApp({ businessId, initialLang, storage }: OwnerAppProps) {
   };
 
   const move = async (item: OwnerRequest, next: "seen" | "done") => {
-    if (!businessId || !token) return;
+    if (!businessId || !token || demo) return;
     setBusy(true);
     try {
       const updated = await markRequest(businessId, token, item.id, next);
@@ -75,15 +81,30 @@ export function OwnerApp({ businessId, initialLang, storage }: OwnerAppProps) {
         <span className="brand"><img src={logoUrl} alt="" width={24} height={30} />{t(lang, "appName")}</span>
         <span className="spacer" />
         <button type="button" onClick={() => setLang(lang === "en" ? "es" : "en")}>{t(lang, "langSwitch")}</button>
-        {token && <button type="button" onClick={signOut}>{t(lang, "ownerSignOut")}</button>}
+        {demo && <button type="button" onClick={exitDemo}>{t(lang, "ownerDemoExit")}</button>}
+        {!demo && token && <button type="button" onClick={signOut}>{t(lang, "ownerSignOut")}</button>}
       </header>
       <main>
         <h1>{t(lang, "ownerTitle")}</h1>
-        <p className="muted small">{t(lang, "ownerRetention")}</p>
+        {demo ? (
+          <div className="banner" role="note">
+            <strong>{t(lang, "ownerDemoLabel")}</strong>
+            <p className="small">{t(lang, "ownerDemoNote")}</p>
+          </div>
+        ) : (
+          <p className="muted small">{t(lang, "ownerRetention")}</p>
+        )}
 
         {!businessId && <p className="problem" role="alert">{t(lang, "ownerNoBusiness")}</p>}
 
-        {businessId && status === "signed_out" && (
+        {businessId && status === "signed_out" && !demo && (
+          <section className="card">
+            <button type="button" onClick={enterDemo}>{t(lang, "ownerDemoButton")}</button>
+            <p className="small muted">{t(lang, "ownerDemoHint")}</p>
+          </section>
+        )}
+
+        {businessId && status === "signed_out" && !demo && (
           <form className="card" onSubmit={signIn}>
             <label htmlFor="token">{t(lang, "ownerTokenLabel")}</label>
             <p className="small muted">{t(lang, "ownerTokenHint")}</p>
@@ -100,7 +121,9 @@ export function OwnerApp({ businessId, initialLang, storage }: OwnerAppProps) {
         {status === "unauthorized" && (
           <div className="problem" role="alert">
             <p>{t(lang, "ownerUnauthorized")}</p>
-            <button type="button" onClick={signOut}>{t(lang, "ownerSignOut")}</button>
+            {demo
+              ? <button type="button" onClick={exitDemo}>{t(lang, "ownerDemoExit")}</button>
+              : <button type="button" onClick={signOut}>{t(lang, "ownerSignOut")}</button>}
           </div>
         )}
         {status === "error" && (
@@ -112,13 +135,15 @@ export function OwnerApp({ businessId, initialLang, storage }: OwnerAppProps) {
 
         {status === "ready" && !open && (
           <section className="card">
-            <div className="row" role="group" aria-label={t(lang, "ownerStatus")}>
-              {(Object.keys(FILTER_KEY) as Filter[]).map((f) => (
-                <button key={f} type="button" aria-pressed={filter === f} className={filter === f ? "primary" : ""} onClick={() => setFilter(f)}>
-                  {t(lang, FILTER_KEY[f])}
-                </button>
-              ))}
-            </div>
+            {!demo && (
+              <div className="row" role="group" aria-label={t(lang, "ownerStatus")}>
+                {(Object.keys(FILTER_KEY) as Filter[]).map((f) => (
+                  <button key={f} type="button" aria-pressed={filter === f} className={filter === f ? "primary" : ""} onClick={() => setFilter(f)}>
+                    {t(lang, FILTER_KEY[f])}
+                  </button>
+                ))}
+              </div>
+            )}
             {items.length === 0 ? (
               <p className="muted">{t(lang, "ownerEmpty")}</p>
             ) : (
@@ -153,10 +178,12 @@ export function OwnerApp({ businessId, initialLang, storage }: OwnerAppProps) {
               <dt>{t(lang, "ownerCreated")}</dt><dd>{when(open.created_at)}</dd>
               <dt>{t(lang, "ownerStatus")}</dt><dd>{t(lang, STATUS_KEY[open.status])}</dd>
             </dl>
-            <div className="row">
-              {open.status === "open" && <button type="button" disabled={busy} onClick={() => void move(open, "seen")}>{t(lang, "ownerMarkSeen")}</button>}
-              {open.status !== "done" && <button type="button" className="primary" disabled={busy} onClick={() => void move(open, "done")}>{t(lang, "ownerMarkDone")}</button>}
-            </div>
+            {!demo && (
+              <div className="row">
+                {open.status === "open" && <button type="button" disabled={busy} onClick={() => void move(open, "seen")}>{t(lang, "ownerMarkSeen")}</button>}
+                {open.status !== "done" && <button type="button" className="primary" disabled={busy} onClick={() => void move(open, "done")}>{t(lang, "ownerMarkDone")}</button>}
+              </div>
+            )}
           </section>
         )}
       </main>
