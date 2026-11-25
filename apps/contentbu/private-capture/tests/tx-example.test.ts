@@ -104,7 +104,7 @@ describe("the example year", () => {
   it.skipIf(!existsSync(SEED))("its business rows are the base's seed file, Row_Keys included (read as data, never imported)", () => {
     const { rows } = readyRows();
     const kinds = EXAMPLE_ROWS.map((r) => r.kind);
-    const seed = readFileSync(SEED, "utf-8").trimEnd().split("\n").slice(1).map((l) => l.split(","));
+    const seed = readFileSync(SEED, "utf-8").trimEnd().split(/\r?\n/).slice(1).map((l) => l.split(","));
     const business = rows.filter((_, i) => kinds[i] === "business");
     expect(seed).toHaveLength(business.length);
     business.forEach((r, i) => {
