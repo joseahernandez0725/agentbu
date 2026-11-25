@@ -8,7 +8,7 @@
       "matcher": "(^|[\\\\/])agentbu[\\\\/]backend[\\\\/]agentbu[\\\\/](privacy|transactions|seed|api[\\\\/]transactions)\\.py$",
       "action": {
         "type": "command",
-        "command": "cd apps/contentbu/backend && ../../../agentbu/backend/.venv/bin/python -m pytest ../../../agentbu/backend/tests/test_transactions.py ../../../agentbu/backend/tests/test_seed_transactions.py ../../../agentbu/backend/tests/test_seed.py -q -p no:cacheprovider",
+        "command": "node .kiro/scripts/run_hook.mjs pytest agentbu/backend apps/contentbu/backend ../../../agentbu/backend/tests/test_transactions.py ../../../agentbu/backend/tests/test_seed_transactions.py ../../../agentbu/backend/tests/test_seed.py -q -p no:cacheprovider",
         "timeout": 180
       }
     }

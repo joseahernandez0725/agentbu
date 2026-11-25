@@ -8,7 +8,7 @@
       "matcher": "(example-year\\.json|demo-home-repairs[\\\\/]transactions\\.csv)$",
       "action": {
         "type": "command",
-        "command": "cd apps/contentbu/private-capture && npx vitest --run tests/tx-example.test.ts tests/tx-intake.test.ts && cd ../backend && .venv/bin/python -m pytest tests/test_transactions_drift.py ../../../agentbu/backend/tests/test_seed_transactions.py -q -p no:cacheprovider",
+        "command": "node .kiro/scripts/run_hook.mjs vitest apps/contentbu/private-capture --run tests/tx-example.test.ts tests/tx-intake.test.ts + pytest apps/contentbu/backend apps/contentbu/backend tests/test_transactions_drift.py ../../../agentbu/backend/tests/test_seed_transactions.py -q -p no:cacheprovider",
         "timeout": 180
       }
     }

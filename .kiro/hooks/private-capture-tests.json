@@ -8,7 +8,7 @@
       "matcher": "(^|[\\\\/])apps[\\\\/]contentbu[\\\\/]private-capture[\\\\/]src[\\\\/].*\\.ts$",
       "action": {
         "type": "command",
-        "command": "cd apps/contentbu/private-capture && npx vitest --run",
+        "command": "node .kiro/scripts/run_hook.mjs vitest apps/contentbu/private-capture --run",
         "timeout": 180
       }
     }

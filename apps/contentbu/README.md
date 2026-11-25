@@ -42,6 +42,15 @@ cd ../private-capture && npx vitest --run
 
 Both Python suites use the same test database: run them one after the other.
 
+On Windows the interpreter is `.venv/Scripts/python.exe` and `npx` is `npx.cmd`. The Kiro hooks that run tests on
+save go through `node .kiro/scripts/run_hook.mjs`, which picks the right one on Windows, Linux and macOS (only Node is
+needed on PATH). For example, from the repository root:
+
+```
+node .kiro/scripts/run_hook.mjs vitest apps/contentbu/web --run src/i18n.test.tsx
+node .kiro/scripts/run_hook.mjs pytest apps/contentbu/backend apps/contentbu/backend tests/test_transactions_drift.py -q
+```
+
 ## Built before the shape, brought into it
 
 ContentBu came first. The base was extracted from it, and then the new-app hook's skeleton was extracted from it, so ContentBu was

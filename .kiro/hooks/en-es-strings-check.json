@@ -8,7 +8,7 @@
       "matcher": "(^|[\\\\/])apps[\\\\/]contentbu[\\\\/]web[\\\\/]src[\\\\/]i18n[\\\\/].*\\.ts$",
       "action": {
         "type": "command",
-        "command": "cd apps/contentbu/web && npx vitest --run src/i18n.test.tsx",
+        "command": "node .kiro/scripts/run_hook.mjs vitest apps/contentbu/web --run src/i18n.test.tsx",
         "timeout": 120
       }
     }
