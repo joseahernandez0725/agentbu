@@ -8,12 +8,10 @@ refuses the photo route.
 """
 from __future__ import annotations
 
-import re
-
 import httpx
 import pytest
 from capture_support import FakeComponents, bearer, issue_token
-from hypothesis import HealthCheck, given, settings
+from hypothesis import HealthCheck, example, given, settings
 from hypothesis import strategies as st
 from photo_support import make_image, temp_construction_business
 from sqlalchemy import func, select
@@ -45,6 +43,10 @@ _op = st.fixed_dictionaries(
 )
 
 
+def _discard(note: str, description: str) -> dict:
+    return {"note": note, "description": description, "label": Classification.PERSONAL, "override": False, "fail_commit": False}
+
+
 async def _counts(session, bid) -> tuple[int, int]:
     captures = await session.scalar(select(func.count()).select_from(Capture).where(Capture.business_id == bid))
     photos = await session.scalar(
@@ -57,6 +59,8 @@ async def _counts(session, bid) -> tuple[int, int]:
 # Feature: construction, Property K1
 @settings(max_examples=60, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
 @given(ops=st.lists(_op, min_size=1, max_size=5))
+# Discarded texts that are pieces or words of the fixed response; each one failed the old substring oracle.
+@example(ops=[_discard(note="", description="tru"), _discard(note="true", description="null"), _discard(note="idea", description="")])
 async def test_k1_privacy_boundary_for_photos(session_factory, ops):
     async with temp_construction_business(session_factory) as (repo, session, bid):
         expected_kept = 0
@@ -98,12 +102,14 @@ async def test_k1_privacy_boundary_for_photos(session_factory, ops):
                 assert result.idea is None
                 assert await _counts(session, bid) == before
                 assert await repo.get_discarded_count(bid) == discarded_before + 1
-                body = result.model_dump_json()
-                for secret in (op["note"].strip(), op["description"].strip()):
-                    if len(secret) >= 3:
-                        # Whole text, not a piece of a longer word: a generated "audie" is inside the field name "audience".
-                        assert not re.search(rf"(?<!\w){re.escape(secret)}(?!\w)", body), "a private text is in the response"
-                assert "/photo" not in body and "captures" not in body
+                # Exact oracle: the discard response is the counter and the override flag, nothing else. A substring search
+                # for the note or description here failed by chance whenever a generated text was a piece of the fixed JSON
+                # ("tru" in "true"; as a whole word, "true", "null" or "idea").
+                assert result.model_dump() == {
+                    "discarded_count": discarded_before + 1,
+                    "override_available": True,
+                    "idea": None,
+                }
             else:
                 expected_kept += 1
                 assert result.idea is not None

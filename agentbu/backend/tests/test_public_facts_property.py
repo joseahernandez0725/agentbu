@@ -5,7 +5,7 @@ import asyncio
 import string
 from types import SimpleNamespace
 
-from hypothesis import assume, given, settings
+from hypothesis import assume, example, given, settings
 from hypothesis import strategies as st
 
 from agentbu.checks import get_check
@@ -84,17 +84,33 @@ def test_an_answer_that_contains_a_private_value_never_leaves_the_guard(profile,
     assert not any(value in reason for reason in result.reasons)
 
 
+def _only(field_name: str, value: str) -> SimpleNamespace:
+    """A profile whose only private text is ``value`` in ``field_name`` (for the pinned examples)."""
+    fields = {name: [] for name in ("audience", "topics", "trusted_sources", "voice_samples", "hard_rules")}
+    profile = SimpleNamespace(name="AAAAA", business_facts={}, public_info={}, description=None, rule_data={}, **fields)
+    setattr(profile, field_name, value if field_name == "description" else [value])
+    return profile
+
+
 @given(profile=profiles())
+# Private values that are pieces of the field name the check reports; both failed the old substring oracle.
+@example(profile=_only("audience", "audie"))
+@example(profile=_only("description", "descr"))
 @settings(max_examples=100, deadline=None)
 def test_the_check_agrees_with_the_function(profile):
     assume(_independent(profile))
     private = private_values(profile)
     assume(private)
-    value = next(iter(private.values()))[0]
+    field_name, values = next(iter(private.items()))
+    value = values[0]
     context = CheckContext({}, ("en",), (), None, private_values=private, public_values=tuple(public_facts(profile).values()))
     result = get_check("no_private_facts").check(f"x {value} y", [], None, context)  # type: ignore[arg-type]
-    assert not result.passed and result.data["fields"]
-    assert value not in str(result.data) and value not in (result.reason or "")
+    assert not result.passed
+    # Exact oracle: the result holds field names and one fixed sentence, never a value. A substring search for the value
+    # failed by chance whenever the value was a piece of a field name ("audie" in "audience", "descr" in "description").
+    assert set(result.data) == {"fields"}
+    assert field_name in result.data["fields"] and set(result.data["fields"]) <= set(PRIVATE_CONTENT_FIELDS)
+    assert result.reason == "The text contains private information of the business."
     assert get_check("no_private_facts").check("nothing here", [], None, context).passed  # type: ignore[arg-type]
 
 

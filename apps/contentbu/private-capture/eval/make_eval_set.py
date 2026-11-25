@@ -1,9 +1,11 @@
 """Writes the invented Evaluation_Set of business-data (task 7.1): eval/set.csv, set.labels.json, set.planted.json,
 and a readable review table for the owner. Every value is invented. Run from the repository root:
 
-    python .local/business-data/make_eval_set.py
+    agentbu/backend/.venv/Scripts/python apps/contentbu/private-capture/eval/make_eval_set.py
 
-Deterministic (seeded). Not part of the product; git-ignored with .local/.
+(on Linux, `.venv/bin/python`). Deterministic (seeded): it rewrites set.csv, set.labels.json and set.planted.json
+byte for byte, so `git diff` on the eval folder must stay empty. It also writes the review table to the git-ignored
+`.local/business-data/`. See eval/README.md, "Regenerating the set".
 """
 import csv
 import json
