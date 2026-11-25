@@ -355,7 +355,9 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
       and no debug token.
     - _Requirements: 8.4, 8.7_
 
-  - [ ] 8.3 Owner step: App Check on the hosted site and deploy
+  - [x] 8.3 Owner step: App Check on the hosted site and deploy
+    - **Done (24 Nov, Team A):** App Check with reCAPTCHA Enterprise, the CSP in the root `firebase.json`, Remote Config v1, deployed at
+      https://contentbu.web.app/private-capture/. The text below is the original plan (it said reCAPTCHA v3; the deployment uses Enterprise).
     - **Handed over (20 Nov):** Team A deploys. The steps are in `docs/hybrid-capture-handover.md` (Enterprise key, App Check, production
       config, `deploy/build_static.sh`, deploy, token, report the URL), with a proposed CSP block for the root `firebase.json`. No cloud
       command was run. Pending: Team A's deploy and the URL.
@@ -385,7 +387,7 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
       screenshots in `.local/screenshots-hybrid/`.
     - _Requirements: 1.3, 1.7, 1.9, 6.4_
 
-- [ ] 10. Ready to hand over (10.1 to 10.3 and 10.6 done; 10.4 created, firing not yet seen; 10.5 pending)
+- [ ] 10. Ready to hand over (10.1 to 10.3, 10.5 and 10.6 done; 10.4 created, firing not yet seen: the owner checks it next)
   - [x] 10.1 README
     - **Done (20 Nov):** `apps/contentbu/private-capture/README.md` rewritten (it had only "Try the filter" and "Standalone"). It also
       documents the Remote Config region condition, which task 6.2 asked for and was missing.
@@ -412,8 +414,11 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
     - With `createHook`: trigger `PostFileSave`, matcher `skeleton/private-capture/src/.*\\.ts$`, command `cd skeleton/private-capture && npx vitest
       --run`. The existing `en-es-strings-check` hook already covers the PWA's tables.
     - _Requirements: 9.7_
-  - [ ] 10.5 Public URL in basic mode
-    - **Pending (20 Nov):** waits for Team A's deploy and URL (task 8.3, `docs/hybrid-capture-handover.md`). Recorded as pending in the log.
+  - [x] 10.5 Public URL in basic mode
+    - **Done (24 Nov):** https://contentbu.web.app/private-capture/ in the Playwright headless Chrome (no on-device model). A business text and a
+      personal text from `tests/examples.ts` worked in basic mode with nothing installed; the page made 4 requests (its own files) and none for
+      either text. Screenshots in `.local/screenshots-hybrid/10-5-*.png`; result in `docs/kiro-log.md`. Cloud summary, Send and Spanish not covered.
+    - _Was pending (20 Nov):_ waited for Team A's deploy and URL (task 8.3).
     - With the owner's deployed URL (task 8.3): open it in a browser without the on-device model (the Playwright headless Chrome; no local
       port is needed because the page is public), paste a business text and a personal text, confirm the page works with nothing installed, and record the
       result and a screenshot. If the URL is not deployed yet, write it as pending in the log.
@@ -424,15 +429,19 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
       and the answers to the Questions.
     - _Requirements: 9.6_
 
-- [ ] 11. Final checkpoint
-  - [ ] 11.1 Run everything
+- [x] 11. Final checkpoint (done 24 Nov; 10.4 still open, see 10)
+  - [x] 11.1 Run everything
+    - **Done (24 Nov), counts in `docs/kiro-log.md`:** module `tsc` clean, 1198 passed and 1 failed (CRLF in `transactions.csv` on this machine);
+      web `tsc` clean, 342 passed; i18n parity 14 passed; ContentBu backend 963 passed, 2 failed (symlink privilege and a Windows path
+      separator), 0 skipped. H5 and H6 did not time out in this run. No process of mine is left running; nothing on 8001, 5174, 5175 or 5191.
     - Module tests and typecheck, `skeleton/web` tests and typecheck, the backend suite, the i18n parity test; confirm H1 to H7 pass at 100 or
       more runs each; confirm no process this work started is still running and that nothing on 8001, 5174 or 5175 was touched.
-  - [ ] 11.2 Hand over
+  - [x] 11.2 Hand over
+    - **Done (24 Nov):** task 12 is cut by the owner; 10.4 stays unchecked for the owner to check. Nothing committed.
     - Tell the owner what was done, what the manual checklist covers, what is pending (deployment, billing decision from Question 3), and ask
       whether to start task 12.
 
-- [ ] 12. Chrome extension (optional, last; cut first if time runs short)
+- [-] 12. Chrome extension (CUT by the owner, 24 Nov, after the contests; not built. 12.1 to 12.3 below are left as written)
   - [ ] 12.1 Design check before code
     - Check, with a throwaway extension page and the owner's Chrome: `LanguageModel` in a popup or side panel; the Firebase hybrid SDK inside a
       Manifest V3 extension page; whether App Check's reCAPTCHA provider loads there (expected to fail: remote script). Decide, and update
