@@ -1465,3 +1465,40 @@ Built in the brief's order: baseline, the tools SupportBu needs, the new-app hoo
 - **Not run.** The ContentBu backend suite and its `test_agnostic_app.py`, the base suite other than K9, the private-capture and ContentBu web suites, a production build, any hosted check. I did not test against the hosted deployment or check that `firebase.json` forwards `/api/supportbu/**` for the SupportBu site (the existing owner routes use the same prefix). I did not show the new test failing on a planted leak.
 - **Nothing committed. Nothing on 8001, 5174, 5175 or 5191 was touched.**
 
+
+## Two hooks fired live: new-industry (restaurant) and EN/ES strings check (25 Nov, evidence for the video)
+
+Run in one chat session (`sess_7776c853-...`), times in Pacific (-08:00). The evidence is the session's own event log,
+`~/.kiro/sessions/<workspace>/<session>/messages.jsonl` (type `ContextualHookInvoked`), plus the build output. Nothing committed.
+
+### 1. new-industry hook (`.kiro/hooks/new-industry.json`)
+
+- **Trigger:** `PostFileCreate` on a file matching `agentbu/industries/<slug>/INDUSTRY.md`, action type agent (`askAgent`). It follows `.kiro/steering/new-industry.md`.
+- **What I did:** read the hook, then created `agentbu/industries/restaurant/INDUSTRY.md` with the file tool (the steering file says the hook only reacts to files the agent creates). Content: invented business "Cocina Ficticia", Instagram and Facebook, English and Spanish, one rule ("never present a dish, event or customer that is not real"). No real brand.
+- **Event:** `ContextualHookInvoked`, hook `new-industry.json#hook-0`, name "New industry from INDUSTRY.md", `hookActionType: askAgent`, `status: completed`, at 01:54:46.766. The file was created at 01:54:46.710. The hook's instruction (HOOK_INSTRUCTION) reached the agent at about 01:54:50.
+- **What it ran:** the agent built both halves from the recipe (9 files, plus the INDUSTRY.md I created; listed below), then ran the three verification commands. This was not a bare script: the agent turn that the hook started did the building.
+- **Results:** `verify_industry.py restaurant`: all checks passed (1.0 s). K9 tests (`test_agnostic_app.py`, `test_photo_privacy_property.py -k k9`): 3 passed, 1 deselected (36.1 s). `test_agnostic_base.py` + `test_style_loader.py`: 26 passed (15.2 s). No code or test was changed.
+- **Time, measured:** 01:54:46.7 (file created) to 01:57:12.3 (last verification finished) = **146 s**; the last restaurant file was written at about 01:56:15, so build alone = about **89 s**, verification = about **57 s**. This includes this chat's own reading and tool latency and one background-script wait. It is one run, not an average.
+- **Honest notes:** the steering file reserves `restaurant` for the demo, and the owner asked for it in this session, so I built it. The hook has no end event in the log: "completed" is logged when it is invoked, so the duration above is from file times and my own command timestamps, not from the hook.
+- **Files left in place, uncommitted** (the owner decides): `agentbu/industries/restaurant/{INDUSTRY.md, industry.py, README.md, businesses/cocina-ficticia/profile.json}` and `apps/contentbu/industries/restaurant/{pack.py, README.md, prompts/classification.j2, idea.j2, generation.j2, review.j2}`. Open questions are in the industry README (no required line, no allergen or price rule, no other networks, no language order). The example profile holds 4 `TODO(owner)` markers and must not be seeded as it is.
+
+### 2. EN/ES strings check hook (`.kiro/hooks/en-es-strings-check.json`)
+
+- **Trigger:** `PostFileSave` on `apps/contentbu/web/src/i18n/*.ts`. Action type command: `cd apps/contentbu/web && npx vitest --run src/i18n.test.tsx` (timeout 120 s). The test checks same keys, same kind of value, same placeholders, no owner-facing text outside the tables.
+- **Saves and events** (`ContextualHookInvoked`, name "EN/ES strings check", `runCommand`, `status: completed`):
+
+| Save | Event time | Content |
+|---|---|---|
+| `en.ts` | 02:03:19.714 | adds `demoNote: "Demo data"`. **Not planned as a separate step:** my first replace on `es.ts` had a typo and failed, so for about 9 s the tables were EN only |
+| `es.ts` | 02:03:28.004 | adds `demoNote: "Datos de demostración"` (balanced pair) |
+| `en.ts` | 02:10:48.406 | deliberate bad edit: adds `demoUnbalanced` in English only |
+| `en.ts` | 02:11:14.039 | the bad edit removed (reverted) |
+
+- **What I could not see:** the session log does not store the hook command's output, exit code or end time, and the agent was not shown any result. So I cannot say from the log whether the hook's own vitest run passed or failed on each save. I did not guess.
+- **What I ran myself, same command, after each state** (my runs, not the hook's): balanced pair 14 of 14 passed (4.4 s, 02:10:12); with the EN-only key **2 failed, 12 passed** (3.8 s, exit 1: "have the same keys" and "have strings of the same kind, none empty", naming `demoUnbalanced`); after the revert 14 of 14 passed (3.8 s). Vitest itself takes about 2.3 s; the rest is start-up. The hook's own duration is therefore expected to be about 4 s but is **not measured**.
+- **State left:** the bad edit is reverted. The balanced `demoNote` pair is still in `en.ts` and `es.ts` (uncommitted, 1 line each); nothing uses the key. Remove both lines if it is not wanted.
+
+### What the video can and cannot claim
+- Can: both hooks fired on the real file events, shown by the `ContextualHookInvoked` events with timestamps; the new-industry hook produced a verified industry in about 2.5 minutes; the parity test fails on an EN-only key.
+- Cannot: "29 s" or any hook duration from the log, nor the hook's own pass or fail on the i18n saves (not recorded). The nearest honest numbers are the ones above, labelled as mine.
+- Nothing on ports 8001, 5174, 5175 or 5191 was touched. The two ContentBu-side runs used vitest only (no server).
