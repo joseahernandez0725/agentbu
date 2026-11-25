@@ -387,7 +387,7 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
       screenshots in `.local/screenshots-hybrid/`.
     - _Requirements: 1.3, 1.7, 1.9, 6.4_
 
-- [ ] 10. Ready to hand over (10.1 to 10.3, 10.5 and 10.6 done; 10.4 created, firing not yet seen: the owner checks it next)
+- [x] 10. Ready to hand over (10.1 to 10.6 done; 10.4 proved on 24 Nov)
   - [x] 10.1 README
     - **Done (20 Nov):** `apps/contentbu/private-capture/README.md` rewritten (it had only "Try the filter" and "Standalone"). It also
       documents the Remote Config region condition, which task 6.2 asked for and was missing.
@@ -406,7 +406,9 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
     - Copy the repository's `LICENSE` to `skeleton/private-capture/LICENSE`; link the module from the repository README and from
       `skeleton/web/README.md`.
     - _Requirements: 1.8, 9.3_
-  - [ ] 10.4 Hook: run the module's tests on save
+  - [x] 10.4 Hook: run the module's tests on save
+    - **Done (24 Nov):** fired twice in a new session (ContextualHookInvoked, runCommand, completed, 11 s and 10 s after the save); evidence in
+      Kiro's session log; pass/fail of that run is not recorded there.
     - **Created (20 Nov):** `.kiro/hooks/private-capture-tests.json`, matcher `(^|[\\/])apps[\\/]contentbu[\\/]private-capture[\\/]src[\\/].*\.ts$`
       (Windows and Linux paths, like the other hooks), command `cd apps/contentbu/private-capture && npx vitest --run`. The matcher was
       checked on nine paths. **Pending:** proof that it fires once. Hooks load at session start; an edit of `src/config.ts` through Kiro's
@@ -429,7 +431,7 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
       and the answers to the Questions.
     - _Requirements: 9.6_
 
-- [x] 11. Final checkpoint (done 24 Nov; 10.4 still open, see 10)
+- [x] 11. Final checkpoint (done 24 Nov)
   - [x] 11.1 Run everything
     - **Done (24 Nov), counts in `docs/kiro-log.md`:** module `tsc` clean, 1198 passed and 1 failed (CRLF in `transactions.csv` on this machine);
       web `tsc` clean, 342 passed; i18n parity 14 passed; ContentBu backend 963 passed, 2 failed (symlink privilege and a Windows path
@@ -437,7 +439,7 @@ Do not start task 2 until the owner reports the result of task 1. Do not start t
     - Module tests and typecheck, `skeleton/web` tests and typecheck, the backend suite, the i18n parity test; confirm H1 to H7 pass at 100 or
       more runs each; confirm no process this work started is still running and that nothing on 8001, 5174 or 5175 was touched.
   - [x] 11.2 Hand over
-    - **Done (24 Nov):** task 12 is cut by the owner; 10.4 stays unchecked for the owner to check. Nothing committed.
+    - **Done (24 Nov):** task 12 is cut by the owner; 10.4 was proved afterwards the same day (see 10.4).
     - Tell the owner what was done, what the manual checklist covers, what is pending (deployment, billing decision from Question 3), and ask
       whether to start task 12.
 

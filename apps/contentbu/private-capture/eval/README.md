@@ -62,6 +62,11 @@ labels are reviewed).
 
 `npm run eval` goes through vitest because the module has no TypeScript runner and its imports have no file extensions.
 
+## Regenerating the set
+
+From the repository root: `agentbu/backend/.venv/Scripts/python apps/contentbu/private-capture/eval/make_eval_set.py` (on Linux, `.venv/bin/python`).
+It is seeded, so it rewrites `set.csv`, `set.labels.json` and `set.planted.json` byte for byte; `git diff` on this folder must stay empty. It also writes a review table to the git-ignored `.local/business-data/`.
+
 ## Running the real evaluation again (after run 1)
 
 Run 1 of the real model (23 Nov) is summarized, numbers only, in `docs/eval-transactions-real.md`. The code then changed in four ways (see
