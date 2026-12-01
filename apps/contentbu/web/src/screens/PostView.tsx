@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useLocation, useParams } from "react-router";
 import { useApi } from "../api/ApiContext";
 import { photoSrc } from "../api/client";
+import { useBusinesses } from "../BusinessProvider";
 import type { Capture, Claim, ContentPost, DroppedClaim } from "../api/types";
 import { PostedInfo, PublishPanel } from "../components/PublishPanel";
 import { Empty, ErrorState, Loading } from "../components/States";
@@ -88,7 +89,7 @@ function droppedReason(t: Strings, claim: DroppedClaim): string {
   if (claim.code === "search_query") return t.post.droppedSearchQuery;
   return t.post.droppedOther;
 }
-function AddSource({ captureId, onAdded }: { captureId: string; onAdded: () => void }) {
+function AddSource({ captureId, onAdded, disabled = false }: { captureId: string; onAdded: () => void; disabled?: boolean }) {
   const api = useApi();
   const t = useT();
   const [url, setUrl] = useState("");
@@ -108,8 +109,9 @@ function AddSource({ captureId, onAdded }: { captureId: string; onAdded: () => v
         value={url}
         onChange={(e) => setUrl(e.target.value)}
         placeholder="https://…"
+        disabled={disabled}
       />
-      <button type="button" disabled={add.isPending || !url.trim()} onClick={() => add.mutate()}>
+      <button type="button" disabled={disabled || add.isPending || !url.trim()} onClick={() => add.mutate()}>
         {add.isPending ? t.post.addingSource : t.post.addSource}
       </button>
       {add.isError && <ErrorState error={add.error} />}
@@ -140,6 +142,9 @@ function PostBody({ post, dropped }: { post: ContentPost; dropped: DroppedClaim[
   const queryClient = useQueryClient();
   const captures = useQuery({ queryKey: ["captures"], queryFn: () => api.listCaptures() });
   const t = useT();
+  // No token for this business: every write below would be refused by the server, so those actions are disabled (the notice at the
+  // top of the app says why) and the publish panel, which only writes, is not offered.
+  const { viewOnly } = useBusinesses();
   // The post's own languages, in its order. An older post has only `post_text`.
   const texts = post.texts && Object.keys(post.texts).length > 0 ? post.texts : { en: post.post_text };
   const languages = Object.keys(texts);
@@ -226,7 +231,7 @@ function PostBody({ post, dropped }: { post: ContentPost; dropped: DroppedClaim[
               <>
                 <blockquote className="post-text">{texts[language]}</blockquote>
                 {post.status !== "posted" && editing === null && (
-                  <button type="button" className="secondary" onClick={() => startEdit(language)}>
+                  <button type="button" className="secondary" disabled={viewOnly} onClick={() => startEdit(language)}>
                     {multi ? t.post.editLanguage(name) : t.post.edit}
                   </button>
                 )}
@@ -253,7 +258,7 @@ function PostBody({ post, dropped }: { post: ContentPost; dropped: DroppedClaim[
               {claim.source?.verified === false && (
                 <div className="notice" role="note">
                   <p>{t.post.unverifiedNote}</p>
-                  <AddSource captureId={claim.source_capture_id} onAdded={refresh} />
+                  <AddSource captureId={claim.source_capture_id} onAdded={refresh} disabled={viewOnly} />
                 </div>
               )}
             </li>
@@ -308,7 +313,7 @@ function PostBody({ post, dropped }: { post: ContentPost; dropped: DroppedClaim[
           <button
             type="button"
             className={editing === null ? "primary" : undefined}
-            disabled={approve.isPending || !post.deterministic_compliant}
+            disabled={viewOnly || approve.isPending || !post.deterministic_compliant}
             aria-describedby={post.deterministic_compliant ? undefined : "non-compliance"}
             onClick={() => approve.mutate()}
           >
@@ -318,6 +323,7 @@ function PostBody({ post, dropped }: { post: ContentPost; dropped: DroppedClaim[
       </div>
       {approve.isError && <ErrorState error={approve.error} />}
       {post.status === "approved" &&
+        !viewOnly &&
         (publishOffer(post) ? (
           <PublishPanel post={post} onPosted={update} />
         ) : (

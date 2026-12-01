@@ -282,6 +282,8 @@ export const es: Strings = {
     boardTitle: "Publicadas",
     loadingPosted: "Cargando publicaciones…",
     openPost: "Abrir publicación",
+    draftsTitle: "Borradores",
+    loadingDrafts: "Cargando borradores…",
   },
   businesses: {
     title: "Negocios en este dispositivo",

@@ -276,6 +276,8 @@ export const en = {
     boardTitle: "Posted",
     loadingPosted: "Loading posted posts…",
     openPost: "Open post",
+    draftsTitle: "Drafts",
+    loadingDrafts: "Loading drafts…",
   },
   businesses: {
     title: "Businesses on this device",

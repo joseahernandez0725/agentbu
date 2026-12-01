@@ -350,6 +350,10 @@ describe("in Spanish", () => {
 
 // -- Idea Board -------------------------------------------------------------------------------------------------------------
 
+/** `listPosts` that answers by status, as the server does: the Drafts and Posted sections each ask for their own. */
+const byStatus = (lists: { draft?: ContentPost[]; posted?: ContentPost[] }) =>
+  vi.fn(async (status?: string) => (status === "draft" ? lists.draft ?? [] : lists.posted ?? []));
+
 describe("Idea Board: Posted", () => {
   function renderBoard(api: Partial<Api>) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -367,7 +371,7 @@ describe("Idea Board: Posted", () => {
   it("lists the latest posted posts, newest first, with network, caption, date and link", async () => {
     const older = post({ id: "a", status: "posted", caption: "Older one", posted_at: "2026-11-01T10:00:00Z", posted_url: null });
     const newer = post({ id: "b", status: "posted", caption: "Newer one", posted_at: "2026-11-12T10:00:00Z", posted_url: "https://x.test/s/1" });
-    renderBoard({ listPosts: vi.fn().mockResolvedValue([older, newer]) });
+    renderBoard({ listPosts: byStatus({ posted: [older, newer] }) });
     expect(await screen.findByRole("heading", { name: "Posted" })).toBeInTheDocument();
     const items = screen.getAllByRole("listitem");
     expect(items[0]).toHaveTextContent("Newer one");
@@ -380,16 +384,18 @@ describe("Idea Board: Posted", () => {
 
   it("shows only the latest ten", async () => {
     const many = Array.from({ length: 12 }, (_, i) => post({ id: `p${i}`, status: "posted", caption: `Post ${i}`, posted_at: `2026-11-${String(i + 1).padStart(2, "0")}T10:00:00Z` }));
-    renderBoard({ listPosts: vi.fn().mockResolvedValue(many) });
+    renderBoard({ listPosts: byStatus({ posted: many }) });
     await screen.findByRole("heading", { name: "Posted" });
     expect(screen.getAllByText(/^Post \d+$/)).toHaveLength(10);
     expect(screen.queryByText("Post 0")).toBeNull();
   });
 
   it("draws no section when nothing is posted, and an error with Try again when it cannot be loaded", async () => {
-    const listPosts = vi.fn().mockResolvedValueOnce([]).mockRejectedValueOnce(new ApiError(0, "network")).mockResolvedValue([]);
+    // Posted is asked once empty, then once failing; the Drafts list (a separate request) is always empty.
+    const posted = vi.fn().mockResolvedValueOnce([]).mockRejectedValueOnce(new ApiError(0, "network")).mockResolvedValue([]);
+    const listPosts = vi.fn(async (status?: string) => (status === "draft" ? [] : posted()));
     const first = renderBoard({ listPosts });
-    await waitFor(() => expect(listPosts).toHaveBeenCalled());
+    await waitFor(() => expect(posted).toHaveBeenCalled());
     await act(async () => {});
     expect(screen.queryByRole("heading", { name: "Posted" })).toBeNull();
     first.unmount();

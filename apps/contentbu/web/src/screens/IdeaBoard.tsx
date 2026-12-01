@@ -172,20 +172,24 @@ function IdeaCard({ idea, networks }: { idea: Idea; networks: Network[] | undefi
   );
 }
 
-/** The latest posts the owner marked as posted: network, the start of the Caption, the date and the link. */
-function PostedList({ networks }: { networks: Network[] | undefined }) {
+/**
+ * The latest posts of one status (at most 10, newest first): network, the start of the Caption and the link. "posted" (the default)
+ * also shows its date and link; "draft" is how a generated post is reached once its idea has left the board.
+ */
+function PostedList({ networks, status = "posted" }: { networks: Network[] | undefined; status?: "posted" | "draft" }) {
   const api = useApi();
   const t = useT();
-  const posted = useQuery({ queryKey: ["posts", "posted"], queryFn: () => api.listPosts("posted") });
-  if (posted.isPending) return <Loading label={t.publish.loadingPosted} />;
+  const isDraft = status === "draft";
+  const posted = useQuery({ queryKey: ["posts", status], queryFn: () => api.listPosts(status) });
+  if (posted.isPending) return <Loading label={isDraft ? t.publish.loadingDrafts : t.publish.loadingPosted} />;
   if (posted.isError) return <ErrorState error={posted.error} onRetry={() => void posted.refetch()} />;
   const latest = [...posted.data]
     .sort((a: ContentPost, b: ContentPost) => (b.posted_at ?? b.updated_at).localeCompare(a.posted_at ?? a.updated_at))
     .slice(0, 10);
   if (latest.length === 0) return null;
   return (
-    <section aria-labelledby="posted-title">
-      <h3 id="posted-title">{t.publish.boardTitle}</h3>
+    <section aria-labelledby={`${status}-title`}>
+      <h3 id={`${status}-title`}>{isDraft ? t.publish.draftsTitle : t.publish.boardTitle}</h3>
       <ul className="list">
         {latest.map((post) => (
           <li key={post.id} className="card">
@@ -193,7 +197,7 @@ function PostedList({ networks }: { networks: Network[] | undefined }) {
               <span className="badge status-posted">{networks?.find((n) => n.slug === post.network)?.display_name ?? post.network}</span>
             </p>
             <p className="idea-summary">{snippet(post.caption, 100)}</p>
-            <PostedInfo post={post} />
+            {!isDraft && <PostedInfo post={post} />}
             <Link to={`/posts/${post.id}`}>{t.publish.openPost}</Link>
           </li>
         ))}
@@ -244,6 +248,7 @@ export function IdeaBoard() {
           ))}
         </ul>
       )}
+      <PostedList networks={networks.data} status="draft" />
       <PostedList networks={networks.data} />
     </section>
   );
