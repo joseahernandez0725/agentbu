@@ -118,7 +118,7 @@ def test_the_public_demo_list_is_demo_home_repairs_only():
     env = check_config.parse_env_file((DEPLOY / "service.env.yaml").read_text("utf-8"))
     ids = [i.strip() for i in env["PUBLIC_DEMO_BUSINESS_IDS"].split(",") if i.strip()]
     assert ids == ["a082d7db-af20-4f70-9c64-59213254d5bf"]
-    # The SupportBu demo is the same business.
+    # The public routes serve the same demo business.
     assert env["PUBLIC_BUSINESS_IDS"] == ids[0]
 
 
