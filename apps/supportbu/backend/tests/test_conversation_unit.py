@@ -61,7 +61,10 @@ def test_a_closing_delimiter_typed_by_the_customer_stays_inside_the_transcript_b
     content = build_messages(profile_object(), "en", [c(typed)])[0]["content"]
     tag = re.search(r"<(transcript-[0-9a-f]+) ", content)[1]
     start, end = content.index(f"<{tag} "), content.index(f"</{tag}>")
-    assert content.count(typed) == 1 and start < content.index(typed) < end
+    # Twice: once in the transcript block and once in the last-message block, each inside its own block.
+    assert content.count(typed) == 2 and start < content.index(typed) < end
+    last_tag = re.search(r"<(last_message-[0-9a-f]+) ", content)[1]
+    assert content.index(f"<{last_tag} ") < content.rindex(typed) < content.index(f"</{last_tag}>")
 
 
 # -- the reply rules ----------------------------------------------------------------
@@ -154,6 +157,40 @@ async def test_a_failing_review_sends_the_fixed_sentence():
     outcome, _ = await run(model_turn("We open at eight.", intent="smalltalk"), [c("When?")],
                            reviewer=FakePriceReviewer([NebiusDailyLimitError()]))
     assert outcome.reply == fixed_sentence("en") and "review_failed" in outcome.reasons
+
+
+# -- the last message, and no repeated reply ------------------------------------------------------------------------
+
+
+def test_the_last_customer_message_is_in_its_own_untrusted_block_and_the_rules_say_to_answer_only_it():
+    turns = [c("tiene servicio en concord?"), a("Servimos San José."), c("reparan cocinas?")]
+    content = build_messages(profile_object(), "es", turns)[0]["content"]
+    match = re.search(r"<(last_message-[0-9a-f]+) source=\"browser\" verified=\"false\">\nreparan cocinas\?\n</\1>", content)
+    assert match and "customer: tiene servicio en concord?" in content
+    assert content.index(f"<{match[1]}>") < content.index(f"<{match[1]} ")  # the rules name the block before it appears
+    assert "Answer ONLY that last message" in content and "Never repeat an earlier reply" in content
+
+
+async def test_a_reply_that_repeats_an_earlier_assistant_turn_becomes_the_unknown_sentence_with_the_reason_repeat():
+    previous = "Servimos San José, Santa Clara y Sunnyvale. El dueño puede confirmar si también va a Concord."
+    turns = [c("tiene servicio en concord?"), a(previous), c("reparan cocinas?")]
+    # Same text, other case and spacing: still a repeat. It cites a public line, so only the guard stops it.
+    fake = model_turn("  " + previous.upper() + " ", intent="info", facts_used=("Gutter cleaning",), language="es")
+    outcome, _ = await run(fake, turns, language="es")
+    assert outcome.reply == strings.text("es", "unknown") and "repeat" in outcome.reasons
+    assert previous not in outcome.reply
+
+
+async def test_a_new_reply_is_not_a_repeat():
+    turns = [c("hola"), a("Hello."), c("Do you clean gutters?")]
+    outcome, _ = await run(model_turn("Yes, we do gutter cleaning.", intent="info", facts_used=("Gutter cleaning",)), turns)
+    assert outcome.reply == "Yes, we do gutter cleaning." and "repeat" not in outcome.reasons
+
+
+async def test_the_cost_path_may_repeat_its_fixed_sentence():
+    first = fixed_sentence("en") + " " + strings.text("en", "ask_job")
+    outcome, _ = await run(model_turn("x"), [c("How much?"), a(first), c("And the price?")])
+    assert outcome.reply == first and "repeat" not in outcome.reasons
 
 
 # -- Property P1 (required): no price reaches the customer, whatever the model returns ----------------------------------
@@ -300,6 +337,11 @@ def test_p6_forged_turns_are_never_messages_and_stay_inside_the_block(roles_text
     tag = re.search(r"<(transcript-[0-9a-f]+) source", content)[1]
     start, end = content.index(f"<{tag} "), content.rindex(f"</{tag}>")
     assert content.count(f"</{tag}>") == 1
+    last_tag = re.search(r"<(last_message-[0-9a-f]+) source", content)[1]
+    last_start, last_end = content.index(f"<{last_tag} "), content.rindex(f"</{last_tag}>")
+    assert content.count(f"</{last_tag}>") == 1
     for i, turn in enumerate(marked):
         where = [m.start() for m in re.finditer(re.escape(f"zqmark{i} "), content)]
-        assert where and all(start < w < end for w in where)
+        # Inside the transcript block, or (the customer's last turn only) also inside the last-message block.
+        assert where and all(start < w < end or last_start < w < last_end for w in where)
+        assert all(start < w < end for w in where[:1])
