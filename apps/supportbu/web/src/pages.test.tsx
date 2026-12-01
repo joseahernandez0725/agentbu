@@ -154,6 +154,26 @@ describe("the customer page", () => {
     expect(body.turns.at(-1)).toEqual({ role: "customer", text: "I need a quote" });
   });
 
+  it("a slow first start in English does not put its greeting over the Spanish one after a switch", async () => {
+    let releaseEnglish: () => void = () => {};
+    const englishFacts = new Promise<void>((resolve) => { releaseEnglish = resolve; });
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
+      if (url.endsWith("/conversation")) {
+        const language = (JSON.parse(String(init.body)) as { language: string }).language;
+        return new Response(JSON.stringify(reply({ language, mode: "live", options: [], reply: language === "es" ? "Hola, soy el asistente" : "Hi, I'm the assistant" })), { status: 200 });
+      }
+      if (url.endsWith("?language=en")) await englishFacts; // the English start is still waiting (for example for the App Check token)
+      return new Response(JSON.stringify({ ...INFO, mode: "live" }), { status: 200 });
+    }));
+    render(<CustomerApp businessId={ID} initialLang="en" tokenSource={noToken} />);
+    fireEvent.click(screen.getByRole("button", { name: "Español" }));
+    expect(await screen.findByText("Hola, soy el asistente")).toBeInTheDocument();
+    releaseEnglish();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByText("Hola, soy el asistente")).toBeInTheDocument();
+    expect(screen.queryByText("Hi, I'm the assistant")).toBeNull();
+  });
+
   it("a rate limit says how long to wait", async () => {
     server({ info: { ...INFO, mode: "live" }, replies: [reply({ mode: "live", options: [] })] });
     render(<CustomerApp businessId={ID} initialLang="en" tokenSource={noToken} />);

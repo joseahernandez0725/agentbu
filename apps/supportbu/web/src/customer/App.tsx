@@ -43,6 +43,7 @@ export function CustomerApp({ businessId, initialLang, tokenSource, demoBusiness
   const [code, setCode] = useState<string | null>(null);
   const [codeRejected, setCodeRejected] = useState(false);
   const logEnd = useRef<HTMLLIElement | null>(null);
+  const startCount = useRef(0);
 
   const headers = useCallback(async (): Promise<PublicHeaders> => ({ appCheckToken: await tokenSource(), judgesCode: code }), [tokenSource, code]);
 
@@ -54,21 +55,27 @@ export function CustomerApp({ businessId, initialLang, tokenSource, demoBusiness
 
   const start = useCallback(async (language: Lang) => {
     if (!businessId) return;
+    // Only the newest start may fill the page: a slower, older one (another language, or before the code was entered) must not
+    // put its greeting over the newer one.
+    const mine = ++startCount.current;
     setStatus("loading");
     setProblem(null);
     setShown([]); setTurns([]); setChoices([]); setOptions([]); setPreview(null); setDone(false); setSent(null);
     try {
       const h = await headers();
       const facts = await getInfo(businessId, language, h);
+      if (mine !== startCount.current) return;
       setInfo(facts);
       setCodeRejected(Boolean(code) && facts.mode === "demo");
       const first = await converse(businessId, { language, turns: [], choices: [] }, h);
+      if (mine !== startCount.current) return;
       setShown([{ role: "assistant", text: first.reply }]);
       setTurns(facts.mode === "live" ? [{ role: "assistant", text: first.reply }] : []);
       setOptions(first.options);
       setTurnsLeft(first.turns_left);
       setStatus("ready");
     } catch (error) {
+      if (mine !== startCount.current) return;
       setStatus("error");
       fail(error);
     }

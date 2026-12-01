@@ -171,6 +171,23 @@ def test_the_last_customer_message_is_in_its_own_untrusted_block_and_the_rules_s
     assert "Answer ONLY that last message" in content and "Never repeat an earlier reply" in content
 
 
+def test_the_rules_forbid_inventing_a_no_a_category_or_a_service_and_ask_for_informal_spanish():
+    content = build_messages(profile_object(), "es", [c("reparas cocinas?")])[0]["content"]
+    # No invented negative, area refusal or category; the way out is "not published" plus what is published plus the owner.
+    assert "Never say that the business does NOT do something, does NOT serve an area, or is a kind of business" in content
+    assert 'Never start such an answer with a flat "No"' in content
+    assert "it is not in what the business has published, name what IS published" in content
+    assert "and say the owner can tell them" in content
+    assert "Do not say anything that contradicts what you just said" in content
+    # Only the facts' own words.
+    assert "only with the words of the public facts" in content and "Do not summarize it into a category" in content
+    assert "do not add services, areas or details that the facts do not list" in content
+    # Informal Spanish.
+    assert 'address the customer as "tú" (informal)' in content and 'never "usted"' in content
+    # The rule that names the facts block names the real, tagged block (no unformatted placeholder is left).
+    assert "{" not in content.split("<public_facts-")[0]
+
+
 async def test_a_reply_that_repeats_an_earlier_assistant_turn_becomes_the_unknown_sentence_with_the_reason_repeat():
     previous = "Servimos San José, Santa Clara y Sunnyvale. El dueño puede confirmar si también va a Concord."
     turns = [c("tiene servicio en concord?"), a(previous), c("reparan cocinas?")]
