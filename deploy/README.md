@@ -157,7 +157,7 @@ warm for more than about three weeks. Rates: [Cloud Run pricing](https://cloud.g
 
 | Site id | Address | Content |
 |---|---|---|
-| `contentbu` | `https://contentbu.web.app` | the PWA, `/private-capture/` (the capture page) and `/private-capture/transactions.html` (the bank-statement page, a second page of the same build), and `/api/**` and `/mcp/**` forwarded to Cloud Run `contentbu-api` |
+| `contentbu` | `https://contentbu.web.app` | the PWA, and `/api/**` and `/mcp/**` forwarded to Cloud Run `contentbu-api`. `/private-capture` and `/private-capture/**` answer a 301 to `https://filterbu.web.app` (see below) |
 | `agentbu` | `https://agentbu.web.app` | a one-page landing in English and Spanish |
 | `supportbu` | `https://supportbu.web.app` | the SupportBu page (customers at `/`, the owner at `/owner/`), and `/api/**` forwarded to the same Cloud Run service |
 
@@ -169,25 +169,25 @@ default site `contentbu-73210.web.app`, which cannot be deleted.
 `X-Forwarded-Host`. The MCP SDK checks `Host`, so `MCP_ALLOWED_HOSTS` must hold the service's `run.app` host name (task 9 reads it from the deployed
 service), not `contentbu.web.app`. The secret path still authenticates every call. Task 9 proves it with a real `/mcp/<secret>` call through Hosting.
 
-**Build.** `deploy/build_static.sh` builds the three web pages (PWA, private-capture, SupportBu) and assembles `deploy/public/{contentbu,agentbu,supportbu}`. It needs the owner's
+**Build.** `deploy/build_static.sh` builds two web apps (the PWA and SupportBu), copies the landing page and assembles `deploy/public/{contentbu,agentbu,supportbu}`. It needs the owner's
 `apps/contentbu/private-capture/firebase-config.local.json` (git-ignored) with the production Firebase web config and
 `"appCheck": {"provider": "recaptcha-enterprise", "siteKey": "<score-based reCAPTCHA Enterprise key>"}`. Google marks reCAPTCHA Classic (v3) as
 deprecated, so the web app is registered with Fraud Defense (reCAPTCHA Enterprise). The production builds read
 `apps/contentbu/private-capture/firebase-config.production.json` (git-ignored, public values only) where the source says `firebase-config.local.json`, which stays
 on the debug provider for localhost. The script stops if the production file is missing, and `check_static.py` fails when a bundle holds the debug provider
-or lacks the `recaptcha-enterprise` configuration. The PWA is built with `VITE_BUSINESS_ID` empty, so no id from a local `.env` is baked in.
+or lacks the `recaptcha-enterprise` configuration. The PWA bundles the private-capture module from source for its capture screen, which is why the module's production file is still needed. The PWA is built with `VITE_BUSINESS_ID` empty, so no id from a local `.env` is baked in.
 The SupportBu page is built from `apps/supportbu/web` and needs its own git-ignored file, `apps/supportbu/web/firebase-config.production.json` (copy
 `firebase-config.production.example.json`, fill in the public values: `firebase.apiKey`, `appId`, `projectId` and `appCheck.siteKey`, with provider
 `recaptcha-enterprise`). The build bundles only those four values, and stops without the file or with another provider. `deploy/sites/supportbu` stays
 in the repository (a web test reads it) but is not copied any more. `check_static.py` also requires `owner/index.html`, the provider and a site key in the
 customer bundle, and no Firebase SDK reachable from the owner page.
 
-**The transactions page** (`/private-capture/transactions.html`) is the second entry of the private-capture build (`apps/contentbu/private-capture/vite.page.config.ts`,
-entries in `build/pages.ts`), so it reads the same filtered production file as the capture page. `check_static.py` requires the file, requires the
-production provider in the scripts that page itself loads, and refuses its fakes, a source-map file and a source-map reference, like the capture page.
-`firebase.json` serves it with `no-cache` (its own rule) and with the `/private-capture/**` security headers; `smoke_check.py` reads it after a release.
-**The CSP of `/private-capture/**` did not change**: both pages load the same Firebase chunks and mention the same Google hosts, and the page's one call to the
-backend (`POST /api/transactions`, only on a click and with a token) goes to the same origin through the `/api/**` rewrite, which `'self'` allows.
+**The old standalone pages are retired** (`/private-capture/` and `/private-capture/transactions.html`). The bank-statement module is now its own site,
+`https://filterbu.web.app`. `build_static.sh` no longer builds or copies those pages. `firebase.json` (site `contentbu`) has two 301 redirects, from
+`/private-capture` and `/private-capture/**` to `https://filterbu.web.app`, and no rewrite or header rule for those paths (the CSP block served only those pages).
+`check_static.py` fails when the redirects are missing or wrong, when a rule for those paths is left behind, or when the built `contentbu` folder holds a
+`private-capture/` folder. `smoke_check.py` asks the three old addresses after a release without following the redirect and expects the 301 to filterbu.
+`apps/contentbu/private-capture/` itself is unchanged and still feeds the PWA's capture screen.
 
 ## Seeding the real businesses (task 9, the owner runs it)
 

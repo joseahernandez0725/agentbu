@@ -304,7 +304,10 @@ export const es: Strings = {
     addBusiness: "Agregar un negocio",
     viewOnlyNotice: "Solo lectura. Agrega el token de este negocio en Ajustes para hacer cambios.",
     noBusinessTitle: "Agrega tu negocio",
-    noBusinessHelp: "Pega el token de acceso de tu negocio para empezar.",
+    noBusinessAbout:
+      "ContentBu convierte lo que ya investigas en publicaciones educativas para tus clientes, con tu voz y cada afirmación enlazada a su fuente.",
+    noBusinessHelp:
+      "Pega el token de acceso de tu negocio para empezar. Te lo da quien configuró ContentBu para tu negocio.",
     demosTitle: "O mira un negocio de demostración",
     demosHelp: "Puedes leer un negocio de demostración, pero no cambiarlo.",
   },

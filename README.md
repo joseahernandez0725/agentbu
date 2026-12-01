@@ -6,7 +6,7 @@
 |---|---|---|
 | **AgentBu** (the base) | Memory per business, tokens and rate limits, honesty checks, industries, one FastAPI server that apps register on | [`agentbu/`](agentbu/) |
 | **ContentBu** (exists) | Turns what the owner researches and photographs into educational posts for the public, every claim linked to its source | [`apps/contentbu/`](apps/contentbu/) |
-| **SupportBu** (next) | Talks to one prospective customer, gathers what the owner needs to prepare a quote, hands it to the owner. It never gives prices. | [`apps/supportbu/`](apps/supportbu/) |
+| **SupportBu** (exists) | Talks to one prospective customer, gathers what the owner needs to prepare a quote, hands it to the owner. It never gives prices. | [`apps/supportbu/`](apps/supportbu/) |
 
 Industries (construction, professional services) are shared: each has a half in `agentbu/industries/<industry>/` (rule
 data, languages, example business) and, for ContentBu, a half in `apps/contentbu/industries/<industry>/` (prompts,
@@ -18,7 +18,7 @@ networks, rules).
 |---|---|
 | ContentBu (the PWA, `/private-capture/`, the API and the MCP connector) | https://contentbu.web.app |
 | AgentBu | https://agentbu.web.app |
-| SupportBu (coming soon) | https://supportbu.web.app |
+| SupportBu (the customer page, `/owner/` for the owner, and its API) | https://supportbu.web.app |
 
 The backend runs on Cloud Run (`us-west1`) with Neon PostgreSQL; how it is built, released and rolled back is in [`deploy/README.md`](deploy/README.md).
 
@@ -28,7 +28,7 @@ The backend runs on Cloud Run (`us-west1`) with Neon PostgreSQL; how it is built
 agentbu/        the base: backend/ (Python package agentbu) and industries/
 apps/
   contentbu/    backend/, web/ (PWA), private-capture/, industries/, scripts/
-  supportbu/    placeholder
+  supportbu/    backend/, web/ (customer and owner pages)
 .kiro/          specs, steering, hooks, agents (the build is documented here)
 docs/           briefs and the build log
 ```

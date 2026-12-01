@@ -468,7 +468,7 @@ def test_d5_the_contentbu_site_forwards_api_and_mcp_to_the_service_and_falls_bac
     }
     sources = [r["source"] for r in rewrites]
     assert sources[-1] == "**" and rewrites[-1]["destination"] == "/index.html"
-    assert sources.index("/private-capture/**") < sources.index("**")
+    assert not any(s.startswith("/private-capture") for s in sources)  # the standalone pages are redirected, not rewritten
     assert sources.index("/api/**") < sources.index("**") and sources.index("/mcp/**") < sources.index("**")
 
 
@@ -490,26 +490,36 @@ def test_d5_every_site_puts_the_no_cache_rule_first_and_hashed_assets_immutable(
     other = {h["source"]: h["headers"][0]["value"] for h in SITES_BY_ID[OTHER_APP]["headers"]}
     assert other["/index.html"] == "no-cache" and other["/owner/index.html"] == "no-cache"
     assert other["/assets/**"] == "public, max-age=31536000, immutable"
-def test_d5_the_private_capture_page_has_its_security_headers_and_no_cache_rule_changed():
-    rules = [r for r in SITES_BY_ID["contentbu"]["headers"] if r["source"] == "/private-capture/**"]
-    assert len(rules) == 1
-    headers = {h["key"]: h["value"] for h in rules[0]["headers"]}
-    assert set(headers) == {"Content-Security-Policy", "Referrer-Policy", "X-Content-Type-Options"}  # no Cache-Control in this block
-    assert headers["Referrer-Policy"] == "no-referrer" and headers["X-Content-Type-Options"] == "nosniff"
-    csp = headers["Content-Security-Policy"]
-    for directive in ("default-src 'self'", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'", "worker-src 'none'"):
-        assert directive in csp
-    # The same block the handover note proposed (the only copy of the policy outside the module's own firebase.json).
-    assert csp in (REPO / "docs/hybrid-capture-handover.md").read_text("utf-8")
+def test_d5_the_old_private_capture_pages_are_redirected_with_a_301_to_filterbu():
+    redirects = SITES_BY_ID["contentbu"]["redirects"]
+    assert {r["source"]: (r["type"], r["destination"]) for r in redirects} == {
+        "/private-capture": (301, "https://filterbu.web.app"),
+        "/private-capture/**": (301, "https://filterbu.web.app"),
+    }
+    # Nothing is left that would serve the old pages: no rewrite, and no header rule (the CSP block belonged to them).
+    assert not any(str(r["source"]).startswith("/private-capture") for r in SITES_BY_ID["contentbu"]["headers"])
+    assert not any("redirects" in entry for site, entry in SITES_BY_ID.items() if site != "contentbu")
     assert check_static.check_firebase_headers(FIREBASE) == []
-def test_d5_the_header_check_finds_a_missing_security_header_and_a_missing_other_app_rule():
+    assert check_static.check_firebase_redirects(FIREBASE) == []
+def test_d5_the_redirect_check_finds_a_missing_wrong_or_leftover_rule():
+    def broken(change):
+        config = json.loads(json.dumps(FIREBASE))
+        change(next(e for e in config["hosting"] if e["site"] == "contentbu"))
+        return check_static.check_firebase_redirects(config)
+    assert any("no redirect for /private-capture/**" in p for p in broken(lambda e: e["redirects"].pop()))
+    assert any("no redirect for /private-capture" in p for p in broken(lambda e: e.pop("redirects")))
+    assert any("301" in p for p in broken(lambda e: e["redirects"][0].update(type=302)))
+    assert any("https://filterbu.web.app" in p for p in broken(lambda e: e["redirects"][1].update(destination="https://example.com")))
+    assert any("rewrite rule" in p for p in broken(lambda e: e["rewrites"].insert(0, {"source": "/private-capture/**", "destination": "/x"})))
+    assert any("header rule" in p for p in broken(lambda e: e["headers"].append({"source": "/private-capture/**", "headers": []})))
+def test_d5_the_header_check_finds_a_missing_rule_of_each_site():
     broken = json.loads(json.dumps(FIREBASE))
     contentbu = next(e for e in broken["hosting"] if e["site"] == "contentbu")
-    contentbu["headers"] = [r for r in contentbu["headers"] if r["source"] != "/private-capture/**"]
+    contentbu["headers"] = [r for r in contentbu["headers"] if r["source"] != "/assets/**"]
     other = next(e for e in broken["hosting"] if e["site"] == OTHER_APP)
     other["headers"] = [r for r in other["headers"] if r["source"] != "/assets/**"]
     problems = check_static.check_firebase_headers(broken)
-    assert any("content-security-policy" in p for p in problems)
+    assert any("[contentbu]" in p and "/assets/" in p for p in problems)
     assert any(f"[{OTHER_APP}]" in p and "/assets/" in p for p in problems)
 def test_d5_every_site_refuses_to_serve_config_files_source_maps_and_dotfiles():
     for entry in FIREBASE["hosting"]:
@@ -521,9 +531,9 @@ def test_d5_every_site_refuses_to_serve_config_files_source_maps_and_dotfiles():
 
 def test_d5_the_cache_rules_name_files_the_builds_really_produce():
     headers = {h["source"]: h["headers"][0]["value"] for h in SITES_BY_ID["contentbu"]["headers"]}
-    for source in ("/index.html", "/sw.js", "/manifest.json", "/private-capture/index.html", "/private-capture/transactions.html"):
+    for source in ("/index.html", "/sw.js", "/manifest.json"):
         assert headers[source] == "no-cache"
-    assert "immutable" in headers["/assets/**"] and "immutable" in headers["/private-capture/assets/**"]
+    assert "immutable" in headers["/assets/**"]
     web = REPO / "apps/contentbu/web"
     assert (web / "public/sw.js").is_file() and (web / "public/manifest.json").is_file()  # copied to the site root by Vite
     assert "/manifest.json" in (web / "index.html").read_text("utf-8")
@@ -553,6 +563,12 @@ def test_d5_the_build_script_makes_the_three_folders_and_runs_the_check():
         assert f"$OUT/{site}" in script
     assert 'VITE_BUSINESS_ID=""' in script  # a local .env must not reach the production bundle
     assert script.rstrip().endswith('check_static.py" "$OUT"')  # the last step
+    # The standalone private-capture pages are no longer built or copied (the PWA still bundles the module from source, and its
+    # production file is still required), and the PWA build is still there.
+    commands = "\n".join(line for line in script.splitlines() if not line.lstrip().startswith("#"))
+    assert "private-capture && npm run build" not in commands and "$OUT/contentbu/private-capture" not in commands
+    assert 'apps/contentbu/web" && VITE_BUSINESS_ID=""' in commands and 'cp -R "$ROOT/apps/contentbu/web/dist/." "$OUT/contentbu/"' in commands
+    assert "apps/contentbu/private-capture/firebase-config.production.json" in commands
     for site in OTHER_SITES:
         assert (DEPLOY / "sites" / site / "index.html").is_file()
 
@@ -568,11 +584,8 @@ def _site(tmp_path, files: dict[str, str]):
 
 CLEAN = {
     "index.html": "<html></html>", "sw.js": "//", "manifest.json": "{}",
-    "private-capture/index.html": "<html></html>", "private-capture/transactions.html": "<html></html>",
     "assets/app.js": 'const c={appCheck:{provider:"recaptcha-enterprise"}}',
 }
-# The transactions page, as Vite writes it: a module script and a preloaded chunk, both under /private-capture/assets/.
-TX_PAGE = '<script type="module" src="/private-capture/assets/tx-a1.js"></script><link rel="modulepreload" href="/private-capture/assets/shared-b2.js">'
 
 
 def test_d6_a_clean_site_passes(tmp_path):
@@ -583,16 +596,16 @@ def test_d6_a_clean_site_passes(tmp_path):
     "extra",
     [
         {"firebase-config.local.json": "{}"},
-        {"private-capture/firebase-config.example.json": "{}"},
+        {"assets/firebase-config.example.json": "{}"},
         {"assets/app.js.map": "{}"},
         {".env": "A=1"},
         {"assets/x.js": "t={fakes:1};location.search+'?fakes=a'"},
-        # The fakes of the transactions page, and a script that points at a source map.
-        {"private-capture/assets/tx.js": 'const f=await import("./txFakes-a1.js")'},
-        {"private-capture/assets/tx.js": "x=fakeTransactionModel(p)"},
-        {"private-capture/assets/tx.js": "x=fakeTransactionSend(p)"},
-        {"private-capture/assets/tx.js": "x=fakeCloudSummary(p)"},
-        {"private-capture/assets/tx.js": "x=1;\n//# sourceMappingURL=tx.js.map\n"},
+        # The fakes of the private-capture module (bundled in the PWA), and a script that points at a source map.
+        {"assets/tx.js": 'const f=await import("./txFakes-a1.js")'},
+        {"assets/tx.js": "x=fakeTransactionModel(p)"},
+        {"assets/tx.js": "x=fakeTransactionSend(p)"},
+        {"assets/tx.js": "x=fakeCloudSummary(p)"},
+        {"assets/tx.js": "x=1;\n//# sourceMappingURL=tx.js.map\n"},
     ],
 )
 def test_d6_forbidden_files_and_test_code_are_found(tmp_path, extra):
@@ -620,35 +633,24 @@ def test_d6_code_that_only_compares_with_debug_is_not_a_finding(tmp_path):
 
 def test_d6_missing_required_files_are_named(tmp_path):
     problems = check_static.check_site(_site(tmp_path, {"index.html": "x"}), required=check_static.CONTENTBU_REQUIRED)
-    assert {
-        "contentbu: missing private-capture/index.html", "contentbu: missing private-capture/transactions.html",
-        "contentbu: missing sw.js", "contentbu: missing manifest.json",
-    } <= set(problems)
+    assert {"contentbu: missing sw.js", "contentbu: missing manifest.json"} <= set(problems)
+    assert not any("private-capture" in p for p in problems)  # the retired pages are no longer required
 
 
-def test_d6_the_transactions_page_must_reach_the_production_provider_through_its_own_scripts(tmp_path):
+def test_d6_the_contentbu_site_must_carry_the_production_provider_in_the_pwa_bundle(tmp_path):
     enterprise = 'x={appCheck:{provider:`recaptcha-enterprise`,siteKey:`k`}}'
-    capture = {**CLEAN, "assets/app.js": enterprise, "private-capture/assets/capture.js": enterprise}
-    # The folder has the provider (the capture page's chunk) but the transactions page loads a chunk that does not: a finding.
-    wrong = {**capture, "private-capture/transactions.html": TX_PAGE, "private-capture/assets/tx-a1.js": 'import{a}from"./shared-b2.js";x=a', "private-capture/assets/shared-b2.js": "export const a=1"}
-    problems = check_static.check_site(_site(tmp_path / "a", wrong), required=check_static.CONTENTBU_REQUIRED, production_provider=True)
-    assert any("private-capture/transactions.html loads no script with the recaptcha-enterprise" in p for p in problems)
-    # The provider in a chunk that the page imports (the usual Vite split) is found through the import.
-    right = {**wrong, "private-capture/assets/shared-b2.js": "export const a=1;export const c={appCheck:{provider:`recaptcha-enterprise`}}"}
-    assert check_static.check_site(_site(tmp_path / "b", right), required=check_static.CONTENTBU_REQUIRED, production_provider=True) == []
-    # A debug provider anywhere in the page's files is still refused.
-    debug = {**right, "private-capture/assets/tx-a1.js": 'import{a}from"./shared-b2.js";x={provider:"debug"}'}
-    assert any("debug provider" in p for p in check_static.check_site(_site(tmp_path / "c", debug), required=check_static.CONTENTBU_REQUIRED, production_provider=True))
-def test_d6_the_contentbu_site_must_carry_the_production_provider_in_both_bundles(tmp_path):
-    enterprise = 'x={appCheck:{provider:`recaptcha-enterprise`,siteKey:`k`}}'
-    both = {**CLEAN, "assets/app.js": enterprise, "private-capture/assets/page.js": enterprise,
-            "private-capture/transactions.html": '<script type="module" src="/private-capture/assets/page.js"></script>'}
-    assert check_static.check_site(_site(tmp_path, both), required=check_static.CONTENTBU_REQUIRED, production_provider=True) == []
-    only_pwa = {**CLEAN, "assets/app.js": enterprise, "private-capture/assets/page.js": "x=1"}
-    problems = check_static.check_site(_site(tmp_path / "b", only_pwa), required=check_static.CONTENTBU_REQUIRED, production_provider=True)
-    assert any("private-capture has no recaptcha-enterprise" in p for p in problems)
+    assert check_static.check_site(_site(tmp_path, {**CLEAN, "assets/app.js": enterprise}), required=check_static.CONTENTBU_REQUIRED, production_provider=True) == []
     none = check_static.check_site(_site(tmp_path / "c", {**CLEAN, "assets/app.js": "x=1"}), required=check_static.CONTENTBU_REQUIRED, production_provider=True)
     assert any("the PWA has no recaptcha-enterprise" in p for p in none)
+
+
+def test_d6_a_private_capture_folder_in_the_contentbu_site_is_refused(tmp_path):
+    enterprise = 'x={appCheck:{provider:`recaptcha-enterprise`,siteKey:`k`}}'
+    stale = {**CLEAN, "assets/app.js": enterprise, "private-capture/index.html": "<html></html>"}
+    problems = check_static.check_site(_site(tmp_path, stale), required=check_static.CONTENTBU_REQUIRED, production_provider=True)
+    assert any("private-capture/ must not be served" in p for p in problems)
+    # Only the contentbu site is checked this way: another site may have a folder of that name.
+    assert not any("private-capture/ must not" in p for p in check_static.check_site(_site(tmp_path / "b", stale), required=check_static.CONTENTBU_REQUIRED))
 
 
 SUPPORT_CLEAN = {
@@ -768,8 +770,8 @@ class _Site(BaseHTTPRequestHandler):
     demos: list = []
     writes_refused = True
     home = "<html><link rel='manifest' href='/manifest.json'></html>"
-    page = "<html><title>Private capture</title></html>"
-    tx_page = "<html><title>Your bank statement</title></html>"
+    retired_status = 301  # what the retired pages answer; 200 stands for a page that is still served
+    retired_location = "https://filterbu.web.app"
     seen: list = []
 
     def log_message(self, *args):  # silence
@@ -791,10 +793,14 @@ class _Site(BaseHTTPRequestHandler):
             self._send(200, json.dumps(self.demos), "application/json")
         elif self.path.endswith("/ideas"):
             self._send(200, "[]", "application/json")
-        elif self.path == "/private-capture/":
-            self._send(200, self.page)
-        elif self.path == "/private-capture/transactions.html":
-            self._send(200, self.tx_page)
+        elif self.path in ("/private-capture", "/private-capture/", "/private-capture/transactions.html"):
+            raw = b"moved"
+            self.send_response(self.retired_status)
+            if self.retired_status == 301:
+                self.send_header("Location", self.retired_location)
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
         else:
             self._send(404, "no")
 
@@ -822,7 +828,7 @@ def test_smoke_check_passes_on_a_good_site_and_only_reads_or_posts_without_a_tok
 
 
 def test_smoke_check_names_each_failure():
-    server, _, url = _serve(demos=[], writes_refused=False, page="<html>other</html>")
+    server, _, url = _serve(demos=[], writes_refused=False, retired_status=200)
     try:
         problems = smoke_check.run_checks(url)
         lenient = smoke_check.run_checks(url, allow_no_demo=True)
@@ -830,24 +836,30 @@ def test_smoke_check_names_each_failure():
         server.shutdown()
     assert any("no demo business" in p for p in problems) and not any("no demo business" in p for p in lenient)
     assert any("without a token -> 201" in p for p in problems)
-    assert any("/private-capture/" in p for p in problems)
+    assert any("GET /private-capture/ -> 200" in p for p in problems)
 
 
-def test_smoke_check_finds_the_capture_page_served_in_place_of_the_transactions_page():
-    # When the file is missing, the /private-capture/** rewrite answers 200 with the capture page: that is not the transactions page.
-    server, _, url = _serve(demos=[{"id": str(uuid4()), "name": "Demo"}], tx_page="<html><title>Private capture</title></html>")
+def test_smoke_check_finds_a_retired_page_that_is_still_served_or_redirected_elsewhere():
+    demos = [{"id": str(uuid4()), "name": "Demo"}]
+    served, _, url = _serve(demos=demos, retired_status=200)  # the old page is back
     try:
-        problems = smoke_check.run_checks(url)
+        still_served = smoke_check.run_checks(url)
     finally:
-        server.shutdown()
-    assert any("/private-capture/transactions.html" in p for p in problems)
+        served.shutdown()
+    assert [p for p in still_served if "/private-capture" in p] and all("expected a 301 to https://filterbu.web.app" in p for p in still_served if "/private-capture" in p)
+    assert len([p for p in still_served if "/private-capture" in p]) == 3  # all three addresses are named
+    wrong, _, url = _serve(demos=demos, retired_location="https://example.com")  # a 301 to some other place
+    try:
+        elsewhere = smoke_check.run_checks(url)
+    finally:
+        wrong.shutdown()
+    assert len([p for p in elsewhere if "https://example.com" in p]) == 3
 
 
 class _Hosting(BaseHTTPRequestHandler):
     """A stand-in for the two sites: pages with a hashed asset, headers, and the health answer."""
     health = json.dumps({"app": OTHER_APP, "ok": True})
     health_status = 200
-    csp = True
     def log_message(self, *args):
         pass
     def _send(self, status, body="", headers=None, head=False):
@@ -870,11 +882,6 @@ class _Hosting(BaseHTTPRequestHandler):
             self._send(200, "<html></html>", no_cache, head)
         elif path.startswith("/assets/"):
             self._send(200, "x", {"Cache-Control": "public, max-age=31536000, immutable"}, head)
-        elif path == "/private-capture/":
-            headers = {**no_cache, "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff"}
-            if self.csp:
-                headers["Content-Security-Policy"] = "default-src 'self'"
-            self._send(200, "<html></html>", headers, head)
         elif path == f"/api/{OTHER_APP}/health":
             self._send(self.health_status, self.health, {"Content-Type": "application/json"}, head)
         else:
@@ -895,15 +902,14 @@ def test_smoke_check_other_app_headers_assets_and_health_pass_on_a_good_site():
     finally:
         server.shutdown()
     assert [path for path, _ in smoke_check.HEADER_CHECKS[OTHER_APP]] == ["/", "/index.html", "/owner/", "/owner/index.html"]
-def test_smoke_check_names_a_wrong_health_answer_and_a_missing_csp():
-    server, url = _hosting(health=json.dumps({"app": "contentbu", "ok": True}), csp=False)
+def test_smoke_check_names_a_wrong_health_answer():
+    server, url = _hosting(health=json.dumps({"app": "contentbu", "ok": True}))
     try:
         health = OTHER_HEALTH(url)
-        headers = smoke_check.run_header_checks("contentbu", url)
     finally:
         server.shutdown()
     assert health and f"/api/{OTHER_APP}/health" in health[0]
-    assert any("content-security-policy header is missing" in p for p in headers)
+    assert smoke_check.SECURITY_CHECKS == {} and all("/private-capture" not in p for p, _ in smoke_check.HEADER_CHECKS["contentbu"])
     down, url = _hosting(health_status=503, health="{}")
     try:
         assert OTHER_HEALTH(url)

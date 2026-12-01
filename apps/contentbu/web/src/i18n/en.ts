@@ -298,7 +298,10 @@ export const en = {
     addBusiness: "Add a business",
     viewOnlyNotice: "View only. Add this business's token in Settings to make changes.",
     noBusinessTitle: "Add your business",
-    noBusinessHelp: "Paste the access token of your business to begin.",
+    noBusinessAbout:
+      "ContentBu turns what you already research into educational posts for your customers, in your voice, with every claim linked to its source.",
+    noBusinessHelp:
+      "Paste the access token of your business to begin. It comes from whoever set up ContentBu for your business.",
     demosTitle: "Or look around a demo",
     demosHelp: "You can read a demo business but not change it.",
   },

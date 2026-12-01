@@ -4,17 +4,17 @@ Fails when a folder holds:
 
 * a Firebase configuration file (``firebase-config*.json``), a source map or an ``.env`` file;
 * the App Check debug provider (``provider: "debug"``, in any quoting a minifier produces);
-* test-only code of the private-capture pages, the capture page and the transactions page (the ``?fakes=`` switch and the fakes of
-  both pages), and a reference to a source map in a script or a stylesheet;
-* (ContentBu site only) no production App Check provider: the PWA bundle, the private-capture page and the transactions page
-  (``private-capture/transactions.html``, by the scripts it loads) must each carry the ``recaptcha-enterprise`` provider of the
-  production configuration, so a build that silently found no configuration fails;
+* test-only code of the private-capture module (the ``?fakes=`` switch and its fakes, which the PWA bundles), and a reference to a
+  source map in a script or a stylesheet;
+* (ContentBu site only) no production App Check provider: the PWA bundle must carry the ``recaptcha-enterprise`` provider of the
+  production configuration, so a build that silently found no configuration fails; a ``private-capture/`` folder (the old
+  standalone pages are retired and redirected, they must not be served again);
 * (SupportBu site only) no ``owner/index.html``; a customer bundle without the production provider and a build-time site key; an
   owner bundle that reaches the Firebase SDK (the owner's page loads no third-party script);
-* no ``index.html``, or, for the ContentBu site, no ``private-capture/index.html``, ``private-capture/transactions.html``, ``sw.js`` or
-  ``manifest.json``;
-* (``main`` only) a Cache-Control rule in ``firebase.json`` that is missing, or conflicts, for an address of ``smoke_check.HEADER_CHECKS``, or a security header of ``smoke_check.SECURITY_CHECKS`` (the CSP of the private-capture
-  page) that no rule sets.
+* no ``index.html``, or, for the ContentBu site, no ``sw.js`` or ``manifest.json``;
+* (``main`` only) a Cache-Control rule in ``firebase.json`` that is missing, or conflicts, for an address of ``smoke_check.HEADER_CHECKS``, or a security header of ``smoke_check.SECURITY_CHECKS`` that no rule sets;
+* (``main`` only) the contentbu site of ``firebase.json`` without a 301 redirect from ``/private-capture`` and ``/private-capture/**`` to
+  https://filterbu.web.app, or with a rewrite or header rule that still serves those paths.
 
 Messages name the file and the rule, never file content.
 
@@ -35,11 +35,11 @@ ENTERPRISE_PROVIDER = re.compile(r"""["'`]?provider["'`]?\s*:\s*["'`]recaptcha-e
 FAKES_SWITCH = re.compile(r"""\?fakes=|testFakes|fakesFor\b|txFakes|fakeTransaction(?:Model|Send)|fakeCloudSummary""")
 # A script or stylesheet that points at a source map (the .map file itself is refused by name).
 SOURCE_MAP_REFERENCE = re.compile(r"""(?m)^\s*(?://[#@]|/\*[#@])\s*sourceMappingURL=""")
-# Pages of the private-capture folder checked one by one, by the scripts they load. The capture page (index.html) is covered by the
-# folder-wide check above; the transactions page is a second entry of the same build and must reach the production provider itself.
-PRIVATE_CAPTURE_PAGES = ("private-capture/transactions.html",)
 SITES = ("contentbu", "agentbu", "supportbu")
-CONTENTBU_REQUIRED = ("index.html", "private-capture/index.html", "private-capture/transactions.html", "sw.js", "manifest.json")
+CONTENTBU_REQUIRED = ("index.html", "sw.js", "manifest.json")
+# The retired standalone pages: firebase.json must redirect these (301) and nothing may serve them.
+RETIRED_SOURCES = ("/private-capture", "/private-capture/**")
+RETIRED_DESTINATION = "https://filterbu.web.app"
 SUPPORTBU_REQUIRED = ("index.html", "owner/index.html")
 # In a SupportBu build the page's configuration is inlined by Vite as `VITE_RECAPTCHA_SITE_KEY:<value>` (any quoting).
 SITE_KEY = re.compile(r"""VITE_RECAPTCHA_SITE_KEY["'`]?\s*:\s*["'`][^"'`\s]+["'`]""")
@@ -52,25 +52,13 @@ JS_IMPORTS = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(?\s*)["'`](\.{1,2}/[^"'`]+
 def check_site(site_dir: Path, *, required: tuple[str, ...] = ("index.html",), production_provider: bool = False) -> list[str]:
     problems: list[str] = []
     if production_provider:
-        groups = {"the PWA": [], "private-capture": []}
-        for path in site_dir.rglob("*.js"):
-            rel = path.relative_to(site_dir).as_posix()
-            groups["private-capture" if rel.startswith("private-capture/") else "the PWA"].append(path)
-        for name, files in groups.items():
-            if not any(ENTERPRISE_PROVIDER.search(f.read_text(encoding="utf-8", errors="replace")) for f in files):
-                problems.append(f"{site_dir.name}: {name} has no recaptcha-enterprise App Check configuration (production file missing or not used)")
+        if not any(ENTERPRISE_PROVIDER.search(f.read_text(encoding="utf-8", errors="replace")) for f in site_dir.rglob("*.js")):
+            problems.append(f"{site_dir.name}: the PWA has no recaptcha-enterprise App Check configuration (production file missing or not used)")
+        if (site_dir / "private-capture").exists():
+            problems.append(f"{site_dir.name}: private-capture/ must not be served (the standalone pages are retired and redirected)")
     for rel in required:
         if not (site_dir / rel).is_file():
             problems.append(f"{site_dir.name}: missing {rel}")
-    if production_provider:
-        # Each private-capture page, by the scripts it really loads (and what those import), not only by the folder: a page that
-        # does not reach the production configuration would run on a missing or default one.
-        for page in PRIVATE_CAPTURE_PAGES:
-            if not (site_dir / page).is_file():
-                continue  # a missing page is named above
-            scripts = reachable_scripts(site_dir, page)
-            if not any(ENTERPRISE_PROVIDER.search(f.read_text(encoding="utf-8", errors="replace")) for f in scripts):
-                problems.append(f"{site_dir.name}: {page} loads no script with the recaptcha-enterprise App Check configuration")
     for path in sorted(p for p in site_dir.rglob("*") if p.is_file()):
         rel = path.relative_to(site_dir).as_posix()
         name = path.name
@@ -189,13 +177,33 @@ def check_firebase_headers(config: dict) -> list[str]:
     return problems
 
 
+def check_firebase_redirects(config: dict) -> list[str]:
+    """The contentbu site must send ``/private-capture`` and ``/private-capture/**`` to filterbu with a 301, and nothing in its rewrites or
+    headers may still serve those paths (a rewrite or header rule left behind would be dead config that hides a broken redirect)."""
+    problems: list[str] = []
+    site = next((e for e in config.get("hosting", []) if e.get("site") == "contentbu"), {})
+    redirects = {r.get("source"): r for r in site.get("redirects", [])}
+    for source in RETIRED_SOURCES:
+        rule = redirects.get(source)
+        if rule is None:
+            problems.append(f"firebase.json [contentbu]: no redirect for {source}")
+        elif rule.get("type") != 301 or rule.get("destination") != RETIRED_DESTINATION:
+            problems.append(f"firebase.json [contentbu]: {source} must redirect with 301 to {RETIRED_DESTINATION}, found {rule.get('type')} to {rule.get('destination')}")
+    for kind in ("rewrites", "headers"):
+        for rule in site.get(kind, []):
+            if str(rule.get("source", "")).startswith("/private-capture"):
+                problems.append(f"firebase.json [contentbu]: a {kind[:-1]} rule for {rule['source']} is left behind")
+    return problems
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     root = Path(args[0]) if args else DEFAULT_ROOT
     problems = check_public(root)
     config_path = Path(__file__).resolve().parents[1] / "firebase.json"
     if config_path.is_file():
-        problems += check_firebase_headers(json.loads(config_path.read_text(encoding="utf-8")))
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+        problems += check_firebase_headers(config) + check_firebase_redirects(config)
     for problem in problems:
         print(f"check_static: {problem}", file=sys.stderr)
     if not problems:

@@ -16,6 +16,7 @@ export function NoBusiness() {
       <main>
         <section aria-labelledby="no-business-title">
           <h2 id="no-business-title">{t.businesses.noBusinessTitle}</h2>
+          <p>{t.businesses.noBusinessAbout}</p>
           <p className="muted">{t.businesses.noBusinessHelp}</p>
           <AddBusinessForm />
         </section>
