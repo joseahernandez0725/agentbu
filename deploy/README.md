@@ -178,7 +178,9 @@ on the debug provider for localhost. The script stops if the production file is 
 or lacks the `recaptcha-enterprise` configuration. The PWA bundles the private-capture module from source for its capture screen, which is why the module's production file is still needed. The PWA is built with `VITE_BUSINESS_ID` empty, so no id from a local `.env` is baked in.
 The SupportBu page is built from `apps/supportbu/web` and needs its own git-ignored file, `apps/supportbu/web/firebase-config.production.json` (copy
 `firebase-config.production.example.json`, fill in the public values: `firebase.apiKey`, `appId`, `projectId` and `appCheck.siteKey`, with provider
-`recaptcha-enterprise`). The build bundles only those four values, and stops without the file or with another provider. `deploy/sites/supportbu` stays
+`recaptcha-enterprise`). The build bundles only those four values, and stops without the file or with another provider. Without `?b=`, both pages show
+what SupportBu does and a button to the public demo; `build_static.sh` reads that business from the first id of `PUBLIC_BUSINESS_IDS` in `deploy/service.env.yaml`
+and passes it as `VITE_DEMO_BUSINESS_ID` (never written in the source; with no valid id the pages show the line without the button). `deploy/sites/supportbu` stays
 in the repository (a web test reads it) but is not copied any more. `check_static.py` also requires `owner/index.html`, the provider and a site key in the
 customer bundle, and no Firebase SDK reachable from the owner page.
 

@@ -40,7 +40,14 @@ echo "== PWA"
 cp -R "$ROOT/apps/contentbu/web/dist/." "$OUT/contentbu/"
 
 echo "== SupportBu page"
-(cd "$ROOT/apps/supportbu/web" && npm run build)
+# The public demo business of the entry shown without ?b=: the first id of PUBLIC_BUSINESS_IDS in deploy/service.env.yaml (public, committed;
+# the id is never written in the source). Not an id or no value: the build gets an empty value and the pages show their line without the button.
+DEMO_ID="$(sed -n 's/^PUBLIC_BUSINESS_IDS:[[:space:]]*"\{0,1\}\([^",[:space:]]*\).*/\1/p' "$ROOT/deploy/service.env.yaml" | head -n 1)"
+if ! printf '%s' "$DEMO_ID" | grep -Eq '^[0-9a-fA-F-]{36}$'; then
+  echo "build_static: no demo business id in PUBLIC_BUSINESS_IDS; the SupportBu entry will have no demo button" >&2
+  DEMO_ID=""
+fi
+(cd "$ROOT/apps/supportbu/web" && VITE_DEMO_BUSINESS_ID="$DEMO_ID" npm run build)
 cp -R "$ROOT/apps/supportbu/web/dist/." "$OUT/supportbu/"
 echo "== landing page"
 cp -R "$ROOT/deploy/sites/agentbu/." "$OUT/agentbu/"

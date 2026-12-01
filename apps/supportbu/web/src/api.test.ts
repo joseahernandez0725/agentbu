@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiFailure, businessFromLocation, converse, getInfo, publicHeaders } from "./api";
+import { ApiFailure, businessFromLocation, converse, demoBusinessFromEnv, getInfo, publicHeaders } from "./api";
 
 const ID = "2a8a8c7e-a1b2-450a-a8b6-5ad026cc0f85";
 
@@ -45,5 +45,11 @@ describe("the API client", () => {
     expect(businessFromLocation(`?b=${ID}`)).toBe(ID);
     expect(businessFromLocation("?b=../../admin")).toBeNull();
     expect(businessFromLocation("")).toBeNull();
+  });
+
+  it("takes the build's demo business id only when it is an id", () => {
+    expect(demoBusinessFromEnv(ID)).toBe(ID);
+    expect(demoBusinessFromEnv(` ${ID}\n`)).toBe(ID);
+    for (const bad of [undefined, "", "   ", "not-an-id", "../../admin", `${ID},${ID}`]) expect(demoBusinessFromEnv(bad)).toBeNull();
   });
 });

@@ -14,6 +14,8 @@ export interface CustomerAppProps {
   businessId: string | null;
   initialLang: Lang;
   tokenSource: () => Promise<string | null>;
+  /** The public demo business of this build (see `demoBusinessFromEnv`); with none, the entry shows its line without the button. */
+  demoBusinessId?: string | null;
 }
 
 interface Shown { role: "customer" | "assistant"; text: string }
@@ -22,7 +24,7 @@ function contactOf(info: BusinessInfo | null): string {
   return info?.phone || info?.email || info?.website || "";
 }
 
-export function CustomerApp({ businessId, initialLang, tokenSource }: CustomerAppProps) {
+export function CustomerApp({ businessId, initialLang, tokenSource, demoBusinessId = null }: CustomerAppProps) {
   const [lang, setLang] = useState<Lang>(initialLang);
   const [status, setStatus] = useState<Status>(businessId ? "loading" : "not_found");
   const [info, setInfo] = useState<BusinessInfo | null>(null);
@@ -154,7 +156,15 @@ export function CustomerApp({ businessId, initialLang, tokenSource }: CustomerAp
         <button type="button" onClick={switchLang} lang={lang === "en" ? "es" : "en"}>{t(lang, "langSwitch")}</button>
       </header>
 
-      {status === "not_found" && (
+      {status === "not_found" && !businessId && (
+        <main className="card">
+          <h1>{t(lang, "appName")}</h1>
+          <p>{t(lang, "entryLine")}</p>
+          {demoBusinessId && <a className="button primary" href={`/?b=${encodeURIComponent(demoBusinessId)}`}>{t(lang, "entryDemoButton")}</a>}
+        </main>
+      )}
+
+      {status === "not_found" && businessId && (
         <main className="card" role="alert">
           <h1>{t(lang, "notAvailable")}</h1>
           <p className="muted">{t(lang, "notAvailableHint")}</p>

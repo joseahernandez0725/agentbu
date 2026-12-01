@@ -88,6 +88,15 @@ export function markRequest(businessId: string, token: string, id: string, statu
   return call(fetcher, `${ownerBase(businessId)}/${encodeURIComponent(id)}/${status}`, { method: "POST", headers: ownerHeaders(token) });
 }
 
+/**
+ * The public demo business the build was given (`VITE_DEMO_BUSINESS_ID`, read by `deploy/build_static.sh` from `PUBLIC_BUSINESS_IDS`
+ * in `deploy/service.env.yaml`), or null when there is none or it is not an id. The id is never written in the source.
+ */
+export function demoBusinessFromEnv(value: string | undefined): string | null {
+  const id = (value ?? "").trim();
+  return /^[0-9a-fA-F-]{36}$/.test(id) ? id : null;
+}
+
 /** The business id of the link (`?b=<id>`), or null. Only the shape is checked here; the server answers 404 for anything not public. */
 export function businessFromLocation(search: string): string | null {
   const value = new URLSearchParams(search).get("b");

@@ -12,12 +12,18 @@ export const TOKEN_KEY = "supportbu.token";
 type Filter = "all" | "open" | "seen" | "done";
 type Status = "signed_out" | "loading" | "ready" | "unauthorized" | "error";
 
-export interface OwnerAppProps { businessId: string | null; initialLang: Lang; storage: Pick<Storage, "getItem" | "setItem" | "removeItem"> }
+export interface OwnerAppProps {
+  businessId: string | null;
+  initialLang: Lang;
+  storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
+  /** The public demo business of this build (see `demoBusinessFromEnv`); with none, the entry shows its line without the button. */
+  demoBusinessId?: string | null;
+}
 
 const STATUS_KEY: Record<OwnerRequest["status"], Key> = { open: "statusOpen", seen: "statusSeen", done: "statusDone" };
 const FILTER_KEY: Record<Filter, Key> = { all: "ownerFilterAll", open: "ownerFilterOpen", seen: "ownerFilterSeen", done: "ownerFilterDone" };
 
-export function OwnerApp({ businessId, initialLang, storage }: OwnerAppProps) {
+export function OwnerApp({ businessId, initialLang, storage, demoBusinessId = null }: OwnerAppProps) {
   const [lang, setLang] = useState<Lang>(initialLang);
   const [token, setToken] = useState<string | null>(() => storage.getItem(TOKEN_KEY));
   const [draft, setDraft] = useState("");
@@ -95,6 +101,12 @@ export function OwnerApp({ businessId, initialLang, storage }: OwnerAppProps) {
           <p className="muted small">{t(lang, "ownerRetention")}</p>
         )}
 
+        {!businessId && (
+          <section className="card">
+            <p>{t(lang, "entryLine")}</p>
+            {demoBusinessId && <a className="button primary" href={`/owner/?b=${encodeURIComponent(demoBusinessId)}`}>{t(lang, "entryDemoButton")}</a>}
+          </section>
+        )}
         {!businessId && <p className="problem" role="alert">{t(lang, "ownerNoBusiness")}</p>}
 
         {businessId && status === "signed_out" && !demo && (

@@ -35,7 +35,8 @@ button, .button {
   font: inherit; min-height: 44px; padding: 0.5rem 0.9rem; border-radius: var(--radius); cursor: pointer;
   background: transparent; color: var(--text); border: 1px solid var(--edge);
 }
-button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
+button.primary, a.button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
+a.button { display: inline-flex; align-items: center; text-decoration: none; }
 button:disabled { cursor: not-allowed; opacity: 0.6; }
 .composer { display: flex; gap: 0.5rem; margin-top: 0.75rem; align-items: flex-end; }
 textarea, input[type="text"], input[type="password"] {

@@ -2,7 +2,7 @@ import "@agentbu/kit/tokens.css";
 import "../styles.css";
 import logoUrl from "@agentbu/kit/logo.svg";
 import { createRoot } from "react-dom/client";
-import { businessFromLocation } from "../api";
+import { businessFromLocation, demoBusinessFromEnv } from "../api";
 import { initialLang } from "../strings";
 import { CustomerApp } from "./App";
 import { configFromEnv, startAppCheck } from "./appCheck";
@@ -21,5 +21,10 @@ const tokenSource = async () => {
 };
 
 createRoot(document.getElementById("root")!).render(
-  <CustomerApp businessId={businessFromLocation(location.search)} initialLang={initialLang(navigator.language)} tokenSource={tokenSource} />,
+  <CustomerApp
+    businessId={businessFromLocation(location.search)}
+    initialLang={initialLang(navigator.language)}
+    tokenSource={tokenSource}
+    demoBusinessId={demoBusinessFromEnv(import.meta.env.VITE_DEMO_BUSINESS_ID)}
+  />,
 );

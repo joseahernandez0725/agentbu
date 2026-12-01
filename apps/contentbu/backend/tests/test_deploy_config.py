@@ -542,7 +542,7 @@ def test_d5_the_cache_rules_name_files_the_builds_really_produce():
 
 def test_d5_the_other_app_site_is_built_from_the_web_app_not_copied_from_the_placeholder():
     script = (DEPLOY / "build_static.sh").read_text("utf-8")
-    assert f'cd "$ROOT/apps/{OTHER_APP}/web" && npm run build' in script
+    assert f'cd "$ROOT/apps/{OTHER_APP}/web" && VITE_DEMO_BUSINESS_ID="$DEMO_ID" npm run build' in script
     assert f'cp -R "$ROOT/apps/{OTHER_APP}/web/dist/." "$OUT/{OTHER_APP}/"' in script
     assert f"deploy/sites/{OTHER_APP}" not in script.replace("# ", "#").split("set -euo")[1]  # no longer copied (the folder stays for a web test)
     assert f"apps/{OTHER_APP}/web/firebase-config.production.json" in script  # refuses to run without it, like private-capture's file
@@ -551,6 +551,52 @@ def test_d5_the_other_app_site_is_built_from_the_web_app_not_copied_from_the_pla
     example = json.loads((REPO / f"apps/{OTHER_APP}/web/firebase-config.production.example.json").read_text("utf-8"))
     assert example["appCheck"]["provider"] == "recaptcha-enterprise"
     assert all(str(v).startswith("PLACEHOLDER") for v in [*example["firebase"].values(), example["appCheck"]["siteKey"]])
+def _demo_id_block() -> str:
+    script = (DEPLOY / "build_static.sh").read_text("utf-8")
+    start = script.index('DEMO_ID="$(sed')
+    return script[start:script.index("(cd ", start)]
+
+
+def test_d5_the_other_app_build_gets_the_demo_id_from_the_public_ids_and_the_source_never_holds_it():
+    block = _demo_id_block()
+    assert "PUBLIC_BUSINESS_IDS" in block and "deploy/service.env.yaml" in block
+    # The id is read at build time: it is in no source file of the page (the point of reading it from the deployment's public ids).
+    demo_id = re.search(r'^PUBLIC_BUSINESS_IDS:\s*"([0-9a-f-]{36})', (DEPLOY / "service.env.yaml").read_text("utf-8"), re.M).group(1)
+    web = REPO / f"apps/{OTHER_APP}/web"
+    for path in [*web.glob("src/**/*.ts*"), *web.glob("*.html"), *web.glob("owner/*.html"), web / "vite.config.ts"]:
+        assert demo_id not in path.read_text("utf-8"), path
+
+
+def _bash():
+    from pathlib import Path
+
+    found = shutil.which("bash")
+    git_bash = Path("C:/Program Files/Git/bin/bash.exe")
+    # On Windows `bash` on PATH may be WSL's, which does not read Windows paths: prefer Git's.
+    return str(git_bash) if git_bash.is_file() else found
+
+
+@pytest.mark.skipif(_bash() is None, reason="no bash on this computer")
+@pytest.mark.parametrize(
+    "line, expected",
+    [
+        ('PUBLIC_BUSINESS_IDS: "a082d7db-af20-4f70-9c64-59213254d5bf"', "a082d7db-af20-4f70-9c64-59213254d5bf"),
+        ('PUBLIC_BUSINESS_IDS: "a082d7db-af20-4f70-9c64-59213254d5bf,8c652a9f-6966-4960-8d07-a29226347064"', "a082d7db-af20-4f70-9c64-59213254d5bf"),
+        ('PUBLIC_BUSINESS_IDS: ""', ""),
+        ('PUBLIC_BUSINESS_IDS: "<placeholder>"', ""),
+        ("OTHER: 1", ""),
+    ],
+)
+def test_d5_the_demo_id_block_of_the_build_script_picks_the_first_id_or_nothing(tmp_path, line, expected):
+    (tmp_path / "deploy").mkdir()
+    (tmp_path / "deploy/service.env.yaml").write_text(f"A: 1\n{line}\nB: 2\n", "utf-8")
+    import subprocess
+
+    script = f'ROOT="{tmp_path.as_posix()}"\n{_demo_id_block()}\nprintf "%s" "$DEMO_ID"'
+    done = subprocess.run([_bash(), "-c", script], capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0 and done.stdout == expected, (done.stdout, done.stderr)
+
+
 def test_d6_the_other_app_build_reads_the_production_file_and_refuses_to_run_without_it():
     plugin = (REPO / f"apps/{OTHER_APP}/web/build-config/publicConfig.ts").read_text("utf-8")
     assert 'apply: "build"' in plugin and "existsSync" in plugin and "throw new Error" in plugin  # dev and tests are untouched

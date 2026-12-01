@@ -30,6 +30,8 @@ function server(routes: { info?: unknown; infoStatus?: number; replies?: unknown
 }
 
 const noToken = async () => null;
+const ENTRY_EN = "SupportBu answers one customer's questions with public information, collects what the owner needs for a quote, and never gives prices.";
+const ENTRY_ES = "SupportBu responde a un cliente con información pública, reúne lo que el dueño necesita para cotizar y nunca da precios.";
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("the customer page", () => {
@@ -74,11 +76,39 @@ describe("the customer page", () => {
     expect(await screen.findByText("Esta página no está disponible.")).toBeInTheDocument();
   });
 
-  it("no business in the link is the not-available page, with no request", () => {
+  it("no business in the link shows what SupportBu does and, with a demo id, a button to the demo; no request is made", () => {
+    const calls = server({});
+    render(<CustomerApp businessId={null} initialLang="en" tokenSource={noToken} demoBusinessId={ID} />);
+    expect(screen.getByText(ENTRY_EN)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Try the demo (Demo Home Repairs)" })).toHaveAttribute("href", `/?b=${ID}`);
+    expect(screen.queryByText("This page is not available.")).toBeNull(); // there is no link to be wrong
+    expect(calls).toHaveLength(0);
+  });
+
+  it("without a demo id the entry has its line and no button", () => {
     const calls = server({});
     render(<CustomerApp businessId={null} initialLang="en" tokenSource={noToken} />);
-    expect(screen.getByText("This page is not available.")).toBeInTheDocument();
+    expect(screen.getByText(ENTRY_EN)).toBeInTheDocument();
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByRole("button", { name: /demo/i })).toBeNull();
     expect(calls).toHaveLength(0);
+  });
+
+  it("the entry follows the language switch", () => {
+    server({});
+    render(<CustomerApp businessId={null} initialLang="es" tokenSource={noToken} demoBusinessId={ID} />);
+    expect(screen.getByText(ENTRY_ES)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Probar la demo (Demo Home Repairs)" })).toHaveAttribute("href", `/?b=${ID}`);
+    fireEvent.click(screen.getByRole("button", { name: "English" }));
+    expect(screen.getByText(ENTRY_EN)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Try the demo (Demo Home Repairs)" })).toBeInTheDocument();
+  });
+
+  it("a link with a business that is not public keeps the not-available page and no demo button", async () => {
+    server({ infoStatus: 404 });
+    render(<CustomerApp businessId={ID} initialLang="en" tokenSource={noToken} demoBusinessId={ID} />);
+    expect(await screen.findByText("This page is not available.")).toBeInTheDocument();
+    expect(screen.queryByRole("link")).toBeNull();
   });
 
   it("an outage after the facts loaded shows the business's contact; before, a plain retry", async () => {
@@ -183,6 +213,35 @@ describe("the owner page", () => {
   it("without a business in the link, it says how to open it", () => {
     render(<OwnerApp businessId={null} initialLang="en" storage={memoryStorage()} />);
     expect(screen.getByRole("alert")).toHaveTextContent("?b=");
+  });
+
+  it("without a business in the link, the entry has its line and, with a demo id, a button to the owner demo", () => {
+    const fetcher = vi.fn();
+    vi.stubGlobal("fetch", fetcher);
+    render(<OwnerApp businessId={null} initialLang="en" storage={memoryStorage()} demoBusinessId={ID} />);
+    expect(screen.getByText(ENTRY_EN)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Try the demo (Demo Home Repairs)" })).toHaveAttribute("href", `/owner/?b=${ID}`);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("without a business and without a demo id, the entry has its line and no button", () => {
+    render(<OwnerApp businessId={null} initialLang="es" storage={memoryStorage()} />);
+    expect(screen.getByText(ENTRY_ES)).toBeInTheDocument();
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent("?b="); // the old hint stays
+  });
+
+  it("the owner entry follows the language switch", () => {
+    render(<OwnerApp businessId={null} initialLang="es" storage={memoryStorage()} demoBusinessId={ID} />);
+    expect(screen.getByRole("link", { name: "Probar la demo (Demo Home Repairs)" })).toHaveAttribute("href", `/owner/?b=${ID}`);
+    fireEvent.click(screen.getByRole("button", { name: "English" }));
+    expect(screen.getByRole("link", { name: "Try the demo (Demo Home Repairs)" })).toBeInTheDocument();
+  });
+
+  it("with a business in the link the entry is not shown", () => {
+    render(<OwnerApp businessId={ID} initialLang="en" storage={memoryStorage()} demoBusinessId={ID} />);
+    expect(screen.queryByText(ENTRY_EN)).toBeNull();
+    expect(screen.queryByRole("link")).toBeNull();
   });
 });
 
