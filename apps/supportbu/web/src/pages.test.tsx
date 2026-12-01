@@ -32,14 +32,28 @@ function server(routes: { info?: unknown; infoStatus?: number; replies?: unknown
 const noToken = async () => null;
 const ENTRY_EN = "SupportBu answers one customer's questions with public information, collects what the owner needs for a quote, and never gives prices.";
 const ENTRY_ES = "SupportBu responde a un cliente con información pública, reúne lo que el dueño necesita para cotizar y nunca da precios.";
+const DEMO_NOTICE_EN = "This is a demo: nothing you tap is saved and no AI is used. Use made-up contact details if you try it live.";
+const DEMO_NOTICE_ES = "Esto es una demostración: nada de lo que toques se guarda y no se usa IA. Usa datos de contacto inventados si lo pruebas en vivo.";
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("the customer page", () => {
+  it.each([["en", DEMO_NOTICE_EN, "Demo: nothing you tap"], ["es", DEMO_NOTICE_ES, "Demostración: nada de lo que toques"]])(
+    "says the demo notice once (%s): the full text, in the banner's place, and not again in the card",
+    async (lang, full, oldBanner) => {
+      server({});
+      render(<CustomerApp businessId={ID} initialLang={lang as "en" | "es"} tokenSource={noToken} />);
+      await screen.findByRole("heading", { name: "Demo Business" });
+      expect(screen.getByRole("note")).toHaveTextContent(full);
+      expect(screen.getAllByText(full)).toHaveLength(1);
+      expect(document.body.textContent).not.toContain(oldBanner);
+    },
+  );
+
   it("shows the public facts and the demo banner, and a tap sends only the choice id", async () => {
     const calls = server({ replies: [reply(), reply({ reply: "Services: Gutter cleaning" })] });
     render(<CustomerApp businessId={ID} initialLang="en" tokenSource={noToken} />);
     expect(await screen.findByRole("heading", { name: "Demo Business" })).toBeInTheDocument();
-    expect(screen.getByRole("note")).toHaveTextContent("Demo");
+    expect(screen.getByRole("note")).toHaveTextContent(DEMO_NOTICE_EN);
     fireEvent.click(screen.getByRole("button", { name: "What do you do?" }));
     expect(await screen.findByText("Services: Gutter cleaning")).toBeInTheDocument();
     const last = JSON.parse(String(calls.at(-1)!.init.body));
@@ -81,6 +95,10 @@ describe("the customer page", () => {
     render(<CustomerApp businessId={null} initialLang="en" tokenSource={noToken} demoBusinessId={ID} />);
     expect(screen.getByText(ENTRY_EN)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Try the demo (Demo Home Repairs)" })).toHaveAttribute("href", `/?b=${ID}`);
+    // A second, secondary link reaches the read-only owner view of the same demo business.
+    const owner = screen.getByRole("link", { name: "See it as the owner (demo)" });
+    expect(owner).toHaveAttribute("href", `/owner/?b=${ID}`);
+    expect(owner).not.toHaveClass("primary");
     expect(screen.queryByText("This page is not available.")).toBeNull(); // there is no link to be wrong
     expect(calls).toHaveLength(0);
   });
@@ -89,7 +107,7 @@ describe("the customer page", () => {
     const calls = server({});
     render(<CustomerApp businessId={null} initialLang="en" tokenSource={noToken} />);
     expect(screen.getByText(ENTRY_EN)).toBeInTheDocument();
-    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByRole("link")).toBeNull(); // neither the demo link nor the owner link
     expect(screen.queryByRole("button", { name: /demo/i })).toBeNull();
     expect(calls).toHaveLength(0);
   });
@@ -99,9 +117,11 @@ describe("the customer page", () => {
     render(<CustomerApp businessId={null} initialLang="es" tokenSource={noToken} demoBusinessId={ID} />);
     expect(screen.getByText(ENTRY_ES)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Probar la demo (Demo Home Repairs)" })).toHaveAttribute("href", `/?b=${ID}`);
+    expect(screen.getByRole("link", { name: "Ver como el dueño (demo)" })).toHaveAttribute("href", `/owner/?b=${ID}`);
     fireEvent.click(screen.getByRole("button", { name: "English" }));
     expect(screen.getByText(ENTRY_EN)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Try the demo (Demo Home Repairs)" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "See it as the owner (demo)" })).toBeInTheDocument();
   });
 
   it("a link with a business that is not public keeps the not-available page and no demo button", async () => {

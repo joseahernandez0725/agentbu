@@ -215,8 +215,8 @@ unset DATABASE_URL AGENTBU_ENV_FILE NEBIUS_API_KEY
 ```
 
 `NEBIUS_API_KEY` is set to a dummy because the base's settings class requires the variable even though the seed never calls Nebius, and
-`AGENTBU_ENV_FILE=/dev/null` keeps a local `.env` from being read. The same two lines apply to `.venv/bin/python -m agentbu.token issue`. The seed is idempotent: running it again updates the same rows. The public demo list is ContaBu and Demo Home Repairs (a fictional contractor with an
-example license number `0000000`). The ids are printed by the seed and go into `PUBLIC_DEMO_BUSINESS_IDS`.
+`AGENTBU_ENV_FILE=/dev/null` keeps a local `.env` from being read. The same two lines apply to `.venv/bin/python -m agentbu.token issue`. The seed is idempotent: running it again updates the same rows. The public demo list is Demo Home Repairs only (a fictional contractor with an
+example license number `0000000`); ContaBu is seeded but not listed, because it has no ideas to show a view-only visitor. The id of Demo Home Repairs, printed by the seed, goes into `PUBLIC_DEMO_BUSINESS_IDS`.
 
 ## First-time setup (done on 17 Nov 2026)
 

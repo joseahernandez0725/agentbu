@@ -160,7 +160,12 @@ export function CustomerApp({ businessId, initialLang, tokenSource, demoBusiness
         <main className="card">
           <h1>{t(lang, "appName")}</h1>
           <p>{t(lang, "entryLine")}</p>
-          {demoBusinessId && <a className="button primary" href={`/?b=${encodeURIComponent(demoBusinessId)}`}>{t(lang, "entryDemoButton")}</a>}
+          {demoBusinessId && (
+            <div className="row">
+              <a className="button primary" href={`/?b=${encodeURIComponent(demoBusinessId)}`}>{t(lang, "entryDemoButton")}</a>
+              <a className="button" href={`/owner/?b=${encodeURIComponent(demoBusinessId)}`}>{t(lang, "entryOwnerButton")}</a>
+            </div>
+          )}
         </main>
       )}
 
@@ -189,11 +194,11 @@ export function CustomerApp({ businessId, initialLang, tokenSource, demoBusiness
         <main>
           <h1>{info.name}</h1>
           <p className="muted">{t(lang, "intro")}</p>
-          {mode === "demo" && <p className="banner" role="note">{t(lang, "demoBanner")}</p>}
+          {mode === "demo" && <p className="banner" role="note">{t(lang, "noticeDemo")}</p>}
 
           <details className="notice card">
-            <summary>{mode === "demo" ? t(lang, "noticeDemo") : t(lang, "notice")}</summary>
-            <p className="small">{t(lang, "notice")}</p>
+            <summary>{t(lang, "notice")}</summary>
+            {mode !== "demo" && <p className="small">{t(lang, "notice")}</p>}
             <p className="small">{t(lang, "noticeRetention")}</p>
           </details>
 

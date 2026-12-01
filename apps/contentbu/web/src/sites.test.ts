@@ -62,6 +62,21 @@ describe("the site pages", () => {
     for (const [stroke] of [["#7BC79A"], ["#B3AA95"]]) expect(contrast(stroke, pwa["--surface"])).toBeGreaterThanOrEqual(3);
   });
 
+  it("draw the two built apps' ribs solid and only the invitation to a new app dashed, saying so in the title and the text", () => {
+    for (const [html, solid, dashed] of [
+      [agentbuEn, /solid rib[^<]*ContentBu and SupportBu[^<]*dashed rib for your app/, /The dashed rib is your app/],
+      [agentbuEs, /costilla sólida[^<]*ContentBu y SupportBu[^<]*costilla punteada para tu app/, /La costilla punteada es tu app/],
+    ] as const) {
+      const svg = /<svg\b[\s\S]*?<\/svg>/.exec(html)![0];
+      expect(svg).toMatch(solid);
+      expect(html).toMatch(dashed);
+      const ribs = svg.match(/<path\b[^>]*>/g) ?? [];
+      expect(ribs).toHaveLength(6);
+      // Two ribs (a pair) for each app: the first four solid, the last two dashed.
+      expect(ribs.map((r) => r.includes("stroke-dasharray"))).toEqual([false, false, false, false, true, true]);
+    }
+  });
+
   it("each site has an index.html (what check_static.py requires)", () => {
     expect(agentbuEn.length).toBeGreaterThan(0);
     expect(supportbu.length).toBeGreaterThan(0);

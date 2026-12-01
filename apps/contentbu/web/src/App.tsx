@@ -16,6 +16,9 @@ import { BRAND_IDS, BRANDS, brandFor, type BusinessBrand } from "./theme/brand";
 /** `/` opens the first capture screen the industry offers: text stays here, photo redirects to its screen. */
 function CaptureHome() {
   const { capture_inputs: inputs } = useAppSetup();
+  const { viewOnly } = useBusinesses();
+  // A view-only visitor cannot capture: land on the Idea board, which they can read.
+  if (viewOnly) return <Navigate to="/ideas" replace />;
   return inputs[0] === "photo" ? <Navigate to="/capture/photo" replace /> : <SubmitCapture />;
 }
 

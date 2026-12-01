@@ -180,6 +180,8 @@ export const es: Strings = {
     emptyBefore: "Todavía no hay ideas. ",
     emptyLink: "Envía una captura",
     emptyAfter: " para empezar.",
+    emptyViewOnly: "Todavía no hay ideas que mostrar.",
+    viewOnlyActions: "Solo lectura: Generar publicación y Enterrar necesitan el token de este negocio.",
     photoAlt: "Foto del trabajo",
     postLanguages: "Idiomas de la publicación",
     thumbnailFor: (title) => `Foto de «${title}»`,

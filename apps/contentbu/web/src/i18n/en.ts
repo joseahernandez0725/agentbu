@@ -175,6 +175,8 @@ export const en = {
     emptyBefore: "No ideas yet. ",
     emptyLink: "Submit a capture",
     emptyAfter: " to get started.",
+    emptyViewOnly: "There are no ideas to show yet.",
+    viewOnlyActions: "View only: Generate post and Bury need this business's token.",
     photoAlt: "Photo of the job",
     postLanguages: "Post languages",
     thumbnailFor: (title: string) => `Photo for “${title}”`,

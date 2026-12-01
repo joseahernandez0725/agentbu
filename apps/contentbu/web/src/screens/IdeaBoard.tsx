@@ -5,6 +5,7 @@ import { useApi } from "../api/ApiContext";
 import { photoSrc } from "../api/client";
 import type { ContentPost, Idea, Network } from "../api/types";
 import { useAppSetup } from "../AppSetup";
+import { useBusinesses } from "../BusinessProvider";
 import { AddResearch } from "../components/AddResearch";
 import { initialLanguages, LanguageChoice } from "../components/LanguageChoice";
 import { PostedInfo } from "../components/PublishPanel";
@@ -14,6 +15,8 @@ import { snippet } from "../format";
 import { provenanceLine } from "../provenance";
 import { ideaPhoto, ideaResearch } from "../research";
 
+const VIEW_ONLY_NOTE_ID = "view-only-actions";
+
 function IdeaCard({ idea, networks }: { idea: Idea; networks: Network[] | undefined }) {
   const api = useApi();
   const navigate = useNavigate();
@@ -21,6 +24,8 @@ function IdeaCard({ idea, networks }: { idea: Idea; networks: Network[] | undefi
   const t = useT();
   const { locale } = useLocale();
   const { languages, default_languages: defaults } = useAppSetup();
+  // No token for this business: the server would refuse these actions, so they are shown disabled (the board says why).
+  const { viewOnly } = useBusinesses();
   const [chosen, setChosen] = useState<string | undefined>();
   // Only an industry with several languages asks; the choice starts at the business's default.
   const [postLanguages, setPostLanguages] = useState<string[]>(() => initialLanguages(languages, defaults));
@@ -92,7 +97,7 @@ function IdeaCard({ idea, networks }: { idea: Idea; networks: Network[] | undefi
       ) : (
         <p className="origin">{provenanceLine(idea.captures, new Date(), locale)}</p>
       )}
-      {photo && <AddResearch idea={idea} disabled={busy} />}
+      {photo && <AddResearch idea={idea} disabled={busy || viewOnly} />}
       {asking ? (
         <div
           className="bury-ask"
@@ -138,10 +143,23 @@ function IdeaCard({ idea, networks }: { idea: Idea; networks: Network[] | undefi
               label={t.ideas.postLanguages}
             />
           )}
-          <button type="button" className="primary" disabled={busy || !network} onClick={() => generate.mutate()}>
+          <button
+            type="button"
+            className="primary"
+            disabled={busy || !network || viewOnly}
+            aria-describedby={viewOnly ? VIEW_ONLY_NOTE_ID : undefined}
+            onClick={() => generate.mutate()}
+          >
             {generate.isPending ? t.ideas.generating : t.ideas.generate}
           </button>
-          <button type="button" className="secondary" ref={buryRef} disabled={busy} onClick={() => setAsking(true)}>
+          <button
+            type="button"
+            className="secondary"
+            ref={buryRef}
+            disabled={busy || viewOnly}
+            aria-describedby={viewOnly ? VIEW_ONLY_NOTE_ID : undefined}
+            onClick={() => setAsking(true)}
+          >
             {t.ideas.bury}
           </button>
         </div>
@@ -187,6 +205,7 @@ function PostedList({ networks }: { networks: Network[] | undefined }) {
 export function IdeaBoard() {
   const api = useApi();
   const t = useT();
+  const { viewOnly } = useBusinesses();
   const ideas = useQuery({ queryKey: ["ideas", "new"], queryFn: () => api.listIdeas("new") });
   // Networks come from the business's style pack; one request shared by every card.
   const networks = useQuery({ queryKey: ["networks"], queryFn: () => api.listNetworks() });
@@ -202,10 +221,21 @@ export function IdeaBoard() {
       )}
       {ideas.isSuccess && ideas.data.length === 0 && (
         <Empty>
-          {t.ideas.emptyBefore}
-          <Link to="/">{t.ideas.emptyLink}</Link>
-          {t.ideas.emptyAfter}
+          {viewOnly ? (
+            t.ideas.emptyViewOnly
+          ) : (
+            <>
+              {t.ideas.emptyBefore}
+              <Link to="/">{t.ideas.emptyLink}</Link>
+              {t.ideas.emptyAfter}
+            </>
+          )}
         </Empty>
+      )}
+      {ideas.isSuccess && ideas.data.length > 0 && viewOnly && (
+        <p id={VIEW_ONLY_NOTE_ID} className="origin">
+          {t.ideas.viewOnlyActions}
+        </p>
       )}
       {ideas.isSuccess && ideas.data.length > 0 && (
         <ul className="list">
