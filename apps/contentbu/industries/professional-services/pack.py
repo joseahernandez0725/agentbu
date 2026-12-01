@@ -38,7 +38,7 @@ NETWORKS: dict[str, Network] = {
 }
 
 # Declared by slug; resolved lazily through the check registry.
-CHECK_SLUGS: tuple[str, ...] = ("length_limit", "number_coverage")
+CHECK_SLUGS: tuple[str, ...] = ("length_limit", "number_coverage", "never_a_price", "no_offer")
 
 ADVISORY_RULES: tuple[AdvisoryRule, ...] = (
     AdvisoryRule(

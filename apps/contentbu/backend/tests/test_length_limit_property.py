@@ -87,6 +87,8 @@ def test_professional_services_pack_networks_enforce_limit(slug, base, delta, at
     over = len(text) > network.max_length
     assert (_LENGTH in [f.check_slug for f in report.failures]) == over
     # Only length can fail: the text has no digits, so number coverage always passes.
-    assert report.compliant == (not over)
-    assert all(f.check_slug == _LENGTH for f in report.failures)
+    # (a currency sign in the random text may also fail "never_a_price"; that is not what this test is about)
+    others = [f for f in report.failures if f.check_slug != "never_a_price"]
+    assert (not others) == (not over)
+    assert all(f.check_slug == _LENGTH for f in others)
     assert all(f.reason for f in report.failures)

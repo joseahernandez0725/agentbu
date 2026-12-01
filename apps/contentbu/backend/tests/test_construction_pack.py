@@ -93,7 +93,9 @@ def test_construction_pack_loads_by_path_with_its_declarations():
     assert {n.slug: n.max_length for n in pack.networks().values()} == {"instagram": 2200, "facebook": 63206}
     assert pack_languages(pack) == ("en", "es")
     assert pack_capture_inputs(pack) == ("photo", "text")
-    assert [c.slug for c in pack.deterministic_checks] == ["length_limit", "number_coverage", "required_lines", "own_voice"]
+    assert [c.slug for c in pack.deterministic_checks] == [
+        "length_limit", "number_coverage", "required_lines", "own_voice", "never_a_price", "no_offer",
+    ]
     assert [r.slug for r in pack.advisory_rules] == [
         "real_projects_only",
         "no_unsourced_claims_about_work_or_prices",

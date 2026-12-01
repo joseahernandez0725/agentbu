@@ -63,13 +63,13 @@ def test_professional_services_real_checks():
     pack = load_style_pack("professional-services")
     checker = RuleChecker(pack.deterministic_checks)
     linkedin = pack.network("linkedin")
-    ok_claims = [RetainedClaim(text="Rate is 5%", source_capture_id=uuid4())]
+    ok_claims = [RetainedClaim(text="Inflation reached 5%", source_capture_id=uuid4())]
 
-    good = checker.check("Rate is 5% today.", ok_claims, linkedin)
+    good = checker.check("Inflation reached 5% today.", ok_claims, linkedin)
     assert good.compliant is True
 
     # Uncovered number only -> number_coverage fails.
-    uncovered = checker.check("Rate is 7% today.", ok_claims, linkedin)
+    uncovered = checker.check("Inflation reached 7% today.", ok_claims, linkedin)
     assert uncovered.compliant is False
     assert [f.check_slug for f in uncovered.failures] == ["number_coverage"]
 

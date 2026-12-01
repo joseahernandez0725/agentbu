@@ -47,6 +47,10 @@ def _text(draw):
     return "".join(parts)
 
 
+def _number_checks(pack):
+    return [c for c in pack.deterministic_checks if c.slug in ("length_limit", "number_coverage")]
+
+
 def _reason_numbers(reason: str) -> list[str]:
     assert reason.startswith(_PREFIX)
     return reason[len(_PREFIX):].split(", ")
@@ -70,7 +74,8 @@ def _assert_matches_oracle(post: str, claim_texts: list[str]) -> None:
     pack = load_style_pack("professional-services")
     network = pack.network("linkedin")
     assert len(post) <= network.max_length
-    report = RuleChecker(pack.deterministic_checks).check(post, claims, network)
+    # The number check and the length check only: random text can look like a price or an offer to the others.
+    report = RuleChecker(_number_checks(pack)).check(post, claims, network)
     assert report.compliant == (not expected)
     assert [f.check_slug for f in report.failures] == ([_SLUG] if expected else [])
     if expected:
@@ -117,7 +122,7 @@ def test_dropped_claims_do_not_cover_numbers(post, claim_specs, bad_ids):
     assert [c.text for c in dropped] == [t for t, ok in claim_specs if not ok]
 
     network = load_style_pack("professional-services").network("linkedin")
-    report = RuleChecker(load_style_pack("professional-services").deterministic_checks).check(
+    report = RuleChecker(_number_checks(load_style_pack("professional-services"))).check(
         post, retained, network
     )
     # Numbers covered only by dropped claims must be reported as uncovered.

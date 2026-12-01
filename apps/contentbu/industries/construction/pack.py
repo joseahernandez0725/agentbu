@@ -49,7 +49,14 @@ NETWORKS: dict[str, Network] = {
 CAPTURE_INPUTS: tuple[str, ...] = ("photo", "text")
 
 # Declared by slug; resolved lazily through the check registry.
-CHECK_SLUGS: tuple[str, ...] = ("length_limit", "number_coverage", "required_lines", "own_voice")
+CHECK_SLUGS: tuple[str, ...] = (
+    "length_limit",
+    "number_coverage",
+    "required_lines",
+    "own_voice",
+    "never_a_price",
+    "no_offer",
+)
 
 # Words that make a sentence speak as the owner, per language (the generic ``own_voice`` check reads them). A claim
 # with one of these words must cite the owner's own capture (a photo, a note, a manual capture with no link), never

@@ -32,6 +32,15 @@ from agentbu.timeutil import today_in
 
 GENERATION_PURPOSE = "generation"
 
+# Sent with every business's hard rules, whatever the industry. The "no_offer" and "never_a_price" checks enforce the
+# first one after the answer; the second one is only asked of the model (no check can compare versions of a claim).
+UNIVERSAL_HARD_RULES: tuple[str, ...] = (
+    "Never add an offer, a promotion, a discount, anything \"free\" (a free estimate, a free quote, a free visit) or a "
+    "price. A call to action may only invite the reader to contact the business.",
+    "Every language version must keep each claim's numbers and units exactly as the claim states them: never reword "
+    "a figure such as \"10 drips per minute\" into something vaguer.",
+)
+
 
 def multi_language_schema(languages: tuple[str, ...]) -> dict[str, object]:
     """JSON schema of a post with one required text per language, plus the claims.
@@ -97,7 +106,9 @@ class NebiusGenerator:
     ) -> RawPost:
         # Industry rules first (the pack may drop one the owner turned off), then the business's own.
         hard_rules = list(
-            dict.fromkeys([*pack_hard_rules(style_pack, profile.rule_data), *profile.hard_rules])
+            dict.fromkeys(
+                [*pack_hard_rules(style_pack, profile.rule_data), *profile.hard_rules, *UNIVERSAL_HARD_RULES]
+            )
         )
         # The post's languages: the caller's, else the business's default, else the pack's.
         languages = resolve_post_languages(style_pack, languages, profile.default_languages)
@@ -162,4 +173,4 @@ class NebiusGenerator:
         return parsed if isinstance(parsed, RawPost) else RawPost.model_validate(parsed)
 
 
-__all__ = ["GENERATION_PURPOSE", "NebiusGenerator"]
+__all__ = ["GENERATION_PURPOSE", "UNIVERSAL_HARD_RULES", "NebiusGenerator"]

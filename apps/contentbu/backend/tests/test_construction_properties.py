@@ -186,8 +186,9 @@ def test_k4_every_written_number_is_covered_or_the_post_is_not_compliant(en, es,
         assert set(reported) == expected
         assert all(n in caption for n in reported)  # reported verbatim, as written
         assert reported == [n for n in oracle_written(outside_the_line) if n in expected]
-    # The license line itself never fails the number check, whatever its digits are.
-    assert report.compliant == (not expected)
+    # The license line itself never fails the number check, whatever its digits are. Besides the number check,
+    # only the price and offer checks may fail (random text can look like a price).
+    assert set(_failed_slugs(report)) - {"never_a_price", "no_offer"} == ({"number_coverage"} if expected else set())
 
 
 @settings(max_examples=100)

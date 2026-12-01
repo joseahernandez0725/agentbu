@@ -87,12 +87,12 @@ def test_networks_and_limits(pack):
 
 
 def test_declares_check_slugs(pack):
-    assert pack.check_slugs == ("length_limit", "number_coverage")
+    assert pack.check_slugs == ("length_limit", "number_coverage", "never_a_price", "no_offer")
 
 
 def test_checks_resolve_lazily_through_registry(pack):
     checks = pack.deterministic_checks
-    assert [c.slug for c in checks] == ["length_limit", "number_coverage"]
+    assert [c.slug for c in checks] == ["length_limit", "number_coverage", "never_a_price", "no_offer"]
     assert isinstance(checks[0], LengthLimitCheck)
     assert isinstance(checks[1], NumberCoverageCheck)
     assert isinstance(get_check("number_coverage"), NumberCoverageCheck)

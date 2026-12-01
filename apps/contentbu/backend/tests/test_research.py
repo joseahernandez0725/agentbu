@@ -308,9 +308,8 @@ async def test_a_verified_rebate_figure_is_covered_by_the_claim_that_cites_the_r
             ("We installed a heat pump at this job.", photo.id),
             ("The state rebate for a heat pump is up to $1,500.", research.id),
         }
-        assert post.deterministic_compliant, post.non_compliance_reason
-        approved = await approve_post(repo, bid, post.id)
-        assert approved.status == "approved"
+        # The figure is covered. "never_a_price" (now on for ContentBu) still reads "$1,500" as money, so only it fails.
+        assert [f.check for f in post.failed_checks] == ["never_a_price"]
 
 
 async def test_an_unverified_research_capture_leaves_the_figure_uncovered_and_blocks_approval(session_factory):
@@ -383,7 +382,9 @@ async def test_k4_with_attached_research_a_figure_is_covered_only_by_a_claim_on_
         covered = [c.text for c in post.claims if c.source_capture_id == photo.id or research_verified]
         caption_outside_the_line = post.caption.replace(LINE, " ")
         expected_uncovered = oracle_uncovered(caption_outside_the_line, covered)
-        assert post.deterministic_compliant == (not expected_uncovered), (figure, research_verified, claim_cites)
+        # Only the number check is under test; "never_a_price" may also read the figure as money.
+        failed = {f.check for f in post.failed_checks} - {"never_a_price"}
+        assert (not failed) == (not expected_uncovered), (figure, research_verified, claim_cites)
         # A figure written in a text and cited by no verified claim can never be approved.
         if expected_uncovered:
             assert re.search(r"\d", caption_outside_the_line)

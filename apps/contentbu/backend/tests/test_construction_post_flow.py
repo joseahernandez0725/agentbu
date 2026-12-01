@@ -589,11 +589,11 @@ async def test_k2_approval_follows_the_line_setting(env, line_on, en_has, es_has
 async def test_a_stored_phone_may_end_a_post_and_any_other_number_still_blocks_it(env):
     repo, bid, cap_id, idea_id = env
     await repo.update_profile(bid, _profile(business_facts={"phone": PHONE}))
-    en, es = f"FREE estimate. Call {PHONE}.\n{LINE}", f"Presupuesto GRATIS. Llame al {PHONE}.\n{LINE}"
+    en, es = f"Valve repair. Call {PHONE}.\n{LINE}", f"Reparamos válvulas. Llame al {PHONE}.\n{LINE}"
     ok = (await _generate_in(repo, bid, idea_id, _generator(cap_id, en=en, es=es))).post
     assert ok.deterministic_compliant, ok.non_compliance_reason
     idea2 = await repo.add_idea(bid, IdeaInput(title="Pipes", capture_ids=(cap_id,)))
-    wrong = f"FREE estimate. Call (555) 010-0198.\n{LINE}"
+    wrong = f"Valve repair. Call (555) 010-0198.\n{LINE}"
     bad = (await _generate_in(repo, bid, idea2.id, _generator(cap_id, en=wrong, es=es))).post
     assert not bad.deterministic_compliant
     assert next(f for f in bad.failed_checks if f.check == "number_coverage").data["numbers"] == ["555", "010", "0198"]

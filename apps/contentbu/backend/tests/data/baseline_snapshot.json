@@ -23,7 +23,9 @@
     "length_limit",
     "number_coverage",
     "required_lines",
-    "own_voice"
+    "own_voice",
+    "never_a_price",
+    "no_offer"
    ],
    "default": [
     "en",
@@ -185,7 +187,9 @@
    ],
    "checks": [
     "length_limit",
-    "number_coverage"
+    "number_coverage",
+    "never_a_price",
+    "no_offer"
    ],
    "default": [
     "en"
