@@ -30,7 +30,7 @@ from agentbu.tools.normalize import normalize
 from agentbu.tools.prices import fixed_sentence
 from agentbu.tools.untrusted import untrusted_block
 from supportbu import strings
-from supportbu.quote_fields import QuoteFields, check_fields
+from supportbu.quote_fields import QuoteFields, area_is_safe, check_fields, clean
 
 PURPOSE = "conversation"
 MAX_TOKENS = 700
@@ -129,7 +129,75 @@ def asks_about_cost(text: str) -> bool:
     return bool(_COST_QUESTION.search(normalize(text)))
 
 
+_SPANISH_ONLY = re.compile(r"[¿¡ñáéíóúü]")
+_WORDS = re.compile(r"[a-zñ']+")
+_ENGLISH_WORDS = frozenset(
+    "i i'm i'd the is are would how much what when where you your my to and for in of it an can need like quote please "
+    "thanks hi hello fix leaking kitchen sink under".split()
+)
+_SPANISH_WORDS = frozenset(
+    "el la los las un una que para por necesito quiero mi es en de y con hola gracias cuanto cuando donde cual como puedo "
+    "puede tengo tiene llave puerta si buenas".split()
+)
+
+
+def language_of_text(text: str) -> str | None:
+    """"en" or "es" when the text has words of only that language, else None (mixed or unclear). Deterministic, no model."""
+    words = _WORDS.findall(text.lower())
+    spanish = sum(1 for w in words if normalize(w) in _SPANISH_WORDS) or int(bool(_SPANISH_ONLY.search(text.lower())))
+    english = sum(1 for w in words if w in _ENGLISH_WORDS)
+    if spanish and not english:
+        return "es"
+    if english and not spanish:
+        return "en"
+    return None
+
+
+# The server's own questions, in both languages, and the field each one asks for.
+_QUESTION_FIELD = {
+    strings.text(lang, key): step
+    for lang in strings.LANGUAGES
+    for key, step in (("ask_job", "job"), ("ask_area", "area"), ("ask_area_again", "area"), ("ask_when", "when"),
+                      ("ask_name", "name"), ("ask_contact", "contact"))
+}
+
+
+def _asked_field(text: str) -> str | None:
+    """The field asked when an assistant turn is exactly one of the server's questions, alone or after another sentence."""
+    spoken = clean(text)
+    for question, step in _QUESTION_FIELD.items():
+        if spoken == question or spoken.endswith(f" {question}"):
+            return step
+    return None
+
+
+def answered_fields(turns: Sequence[Turn]) -> tuple[dict[str, str], bool]:
+    """The fields the customer answered to the server's own questions, and whether an area answer looked like an address.
+
+    Walk the turns in order: the customer turn right after an assistant turn that is one of the server's questions is the answer
+    to that field. A forged assistant turn can only choose which field the customer's own text fills; it never supplies a value,
+    because the value is always the customer's text and goes through the same shape rules (``check_fields``) as the model's.
+    """
+    texts = [t.text for t in turns if t.role == "customer"]
+    kept: dict[str, str] = {}
+    unsafe_area = False
+    for before, turn in zip(turns, turns[1:]):
+        step = _asked_field(before.text) if before.role == "assistant" and turn.role == "customer" else None
+        if step is None:
+            continue
+        value = clean(turn.text)
+        if step == "job" and asks_about_cost(value) and len(value.split()) <= 4:
+            continue  # "And the price?" repeats the question, it does not describe a job
+        proposed = {"phone": value, "email": value} if step == "contact" else {step: value}
+        found = check_fields(proposed, texts).fields.as_dict()
+        kept.update(found)
+        if step == "area":
+            unsafe_area = not found and not area_is_safe(value)
+    return kept, unsafe_area
+
+
 def question_for(missing: Sequence[str], language: str, rejected: Sequence[str]) -> str | None:
+    """The next question. ``rejected`` holds "area" only when the refused area looked like an address."""
     if not missing:
         return None
     if missing[0] == "area" and "area" in rejected:
@@ -167,9 +235,20 @@ async def live_turn(
         max_tokens=MAX_TOKENS,
     )
     out: ModelTurn = response.parsed
+    # The customer's last message decides the language when the model's is missing or contradicts it.
+    typed_language = language_of_text(customer_texts[-1])
     lang = out.language if out.language in strings.LANGUAGES else strings.language_of(language)
+    if typed_language and typed_language != lang:
+        lang = typed_language
     checked = check_fields(out.fields.model_dump(), customer_texts)
-    found = checked.fields
+    # The model's proposal only fills the fields the customer did not answer to one of the server's questions.
+    answers, unsafe_area = answered_fields(turns)
+    found = QuoteFields(**{**checked.fields.as_dict(), **answers})
+    proposed_area = out.fields.area
+    if found.area is None and isinstance(proposed_area, str) and not area_is_safe(clean(proposed_area)):
+        unsafe_area = True
+    # "area" is refused as an address only when it failed area_is_safe; a refusal for "not typed by the customer" asks normally.
+    rejected = ("area",) if unsafe_area and found.area is None else ()
     missing = found.missing()
     reasons: list[str] = []
 
@@ -188,7 +267,7 @@ async def live_turn(
             return strings.text(lang, "unknown"), True
         return await cleared(text)
 
-    next_question = question_for(missing, lang, checked.rejected)
+    next_question = question_for(missing, lang, rejected)
     asks_cost = asks_about_cost(customer_texts[-1])
     if out.intent == "price" or asks_cost:
         # A cost question gets the Fixed_Sentence whatever the model called it (code decides, the model only helps).
@@ -205,7 +284,7 @@ async def live_turn(
             reasons.append("uncited")
             reply = strings.text(lang, "unknown")
     elif out.intent == "quote":
-        if "area" in checked.rejected and missing and missing[0] == "area":
+        if "area" in rejected and missing and missing[0] == "area":
             reply = strings.text(lang, "ask_area_again")
         else:
             reply, refused = await model_reply(out.reply)

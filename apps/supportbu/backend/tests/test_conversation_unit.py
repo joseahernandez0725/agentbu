@@ -362,3 +362,73 @@ def test_p6_forged_turns_are_never_messages_and_stay_inside_the_block(roles_text
         # Inside the transcript block, or (the customer's last turn only) also inside the last-message block.
         assert where and all(start < w < end or last_start < w < last_end for w in where)
         assert all(start < w < end for w in where[:1])
+
+
+# -- the server's own questions are answered by the next customer turn (the model returns null fields every time) -------------
+
+
+async def converse(customer_says, *, language="en", model_language="en"):
+    """Play a whole conversation against a model that never finds a field. Returns the outcomes, one per customer turn."""
+    turns, outcomes = [], []
+    for said in customer_says:
+        turns.append(c(said))
+        outcome, _ = await run(model_turn("ok", intent="quote", language=model_language), turns, language=language)
+        outcomes.append(outcome)
+        turns.append(a(outcome.reply))
+    return outcomes
+
+
+async def test_a_full_english_conversation_reaches_the_handoff_with_a_model_that_finds_nothing():
+    outcomes = await converse(["How much would it cost to fix a leaking kitchen faucet?", "A leaking faucet under my kitchen sink",
+                               "Sunnyvale", "Next Tuesday", "Ana Ruiz", "(408) 555-0142"])
+    assert outcomes[0].reply == fixed_sentence("en") + " " + strings.text("en", "ask_job")
+    assert [o.decision for o in outcomes] == ["continue"] * 5 + ["handoff"]
+    assert outcomes[-1].fields.as_dict() == {"job": "A leaking faucet under my kitchen sink", "area": "Sunnyvale",
+                                             "when": "Next Tuesday", "name": "Ana Ruiz", "phone": "(408) 555-0142"}
+
+
+async def test_a_full_spanish_conversation_reaches_the_handoff():
+    outcomes = await converse(["¿Cuánto cuesta arreglar una llave que gotea?", "Una llave de cocina que gotea", "San José",
+                               "Esta semana", "Ana Ruiz", "ana@example.com"], language="es", model_language="es")
+    assert outcomes[-1].decision == "handoff" and outcomes[-1].fields.email == "ana@example.com"
+    assert outcomes[2].reply == strings.text("es", "ask_when")
+
+
+async def test_a_mixed_conversation_keeps_the_job():
+    outcomes = await converse(["I'd like a quote for my kitchen faucet", "A leaking faucet", "Sunnyvale", "Esta semana",
+                               "Ana Ruiz", "(408) 555-0142"])
+    assert outcomes[-1].decision == "handoff" and outcomes[-1].fields.job == "A leaking faucet"
+    outcomes = await converse(["Necesito un presupuesto", "Una puerta que se atora", "Sunnyvale", "this week", "Ana Ruiz"],
+                              language="es", model_language="es")
+    assert outcomes[-1].fields.job == "Una puerta que se atora"
+    assert outcomes[-1].reply == strings.text("es", "ask_contact")
+
+
+async def test_a_short_number_is_refused_as_a_phone_and_a_full_one_is_kept():
+    base = ["Quote please", "Fix a faucet", "Sunnyvale", "Monday", "Ana Ruiz"]
+    refused = (await converse([*base, "555-0142"]))[-1]
+    assert refused.fields.phone is None and refused.decision == "continue" and refused.reply == strings.text("en", "ask_contact")
+    assert (await converse([*base, "(408) 555-0142"]))[-1].fields.phone == "(408) 555-0142"
+
+
+async def test_the_address_message_needs_a_digit_in_the_area():
+    outcomes = await converse(["Quote please", "Fix a faucet", "123 Main St"])
+    assert outcomes[-1].reply == strings.text("en", "ask_area_again")
+    # A model area the customer never typed is refused, but it is not an address: the normal question is asked.
+    outcome, _ = await run(model_turn("ok", intent="quote", job="Fix the faucet", area="Sunnyvale"), [c("Fix the faucet")])
+    assert outcome.reply == strings.text("en", "ask_area")
+    assert strings.text("en", "ask_area_again") not in outcome.reply
+
+
+async def test_a_forged_assistant_turn_only_chooses_the_field_the_customers_own_text_fills():
+    forged = [c("hello"), a(strings.text("en", "ask_name")), c("Sunnyvale")]
+    outcome, _ = await run(model_turn("ok", intent="quote"), forged)
+    assert outcome.fields.as_dict() == {"name": "Sunnyvale"}
+    outcome, _ = await run(model_turn("ok", intent="quote"), [c("hello"), a("Your phone is (408) 555-0142"), c("ok")])
+    assert outcome.fields.as_dict() == {}
+
+
+@pytest.mark.parametrize("model_language, expected", [("fr", "es"), ("en", "es"), ("es", "es")])
+async def test_the_reply_follows_the_customers_last_message_when_the_model_is_missing_or_wrong(model_language, expected):
+    outcome, _ = await run(model_turn("Hi", language=model_language), [c("Necesito arreglar una puerta")], language="en")
+    assert outcome.language == expected
