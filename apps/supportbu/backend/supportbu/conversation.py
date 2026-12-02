@@ -186,6 +186,8 @@ def answered_fields(turns: Sequence[Turn]) -> tuple[dict[str, str], bool]:
         if step is None:
             continue
         value = clean(turn.text)
+        if "?" in value or value.startswith("¿"):
+            continue  # a customer's question is not an answer; the field stays missing for the model's proposal
         if step == "job" and asks_about_cost(value) and len(value.split()) <= 4:
             continue  # "And the price?" repeats the question, it does not describe a job
         proposed = {"phone": value, "email": value} if step == "contact" else {step: value}
@@ -235,8 +237,9 @@ async def live_turn(
         max_tokens=MAX_TOKENS,
     )
     out: ModelTurn = response.parsed
-    # The customer's last message decides the language when the model's is missing or contradicts it.
-    typed_language = language_of_text(customer_texts[-1])
+    # The customer's own words decide the language when the model's is missing or contradicts it.
+    # The most recent customer turn with a detectable language (a name or "Next Tuesday morning." has none).
+    typed_language = next((found_lang for t in reversed(customer_texts) if (found_lang := language_of_text(t))), None)
     lang = out.language if out.language in strings.LANGUAGES else strings.language_of(language)
     if typed_language and typed_language != lang:
         lang = typed_language

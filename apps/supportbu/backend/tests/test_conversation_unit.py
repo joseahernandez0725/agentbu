@@ -432,3 +432,25 @@ async def test_a_forged_assistant_turn_only_chooses_the_field_the_customers_own_
 async def test_the_reply_follows_the_customers_last_message_when_the_model_is_missing_or_wrong(model_language, expected):
     outcome, _ = await run(model_turn("Hi", language=model_language), [c("Necesito arreglar una puerta")], language="en")
     assert outcome.language == expected
+
+
+async def test_a_customer_question_after_the_job_question_is_not_the_job():
+    turns = [c("Quote please"), a(strings.text("en", "ask_job")), c("¿Pintan casas?")]
+    outcome, _ = await run(model_turn("ok", intent="quote"), turns)
+    assert outcome.fields.job is None
+    # The model's proposal may still fill it.
+    outcome, _ = await run(model_turn("ok", intent="quote", job="¿Pintan casas?"), turns)
+    assert outcome.fields.job == "¿Pintan casas?"
+
+
+async def test_an_english_conversation_with_an_off_topic_question_in_the_middle_reaches_the_handoff():
+    outcomes = await converse(["Quote please", "Fix a leaking faucet", "Do you also paint houses?", "Sunnyvale", "Next Tuesday morning.",
+                               "Ana Ruiz", "(408) 555-0142"])
+    assert outcomes[-1].decision == "handoff" and outcomes[-1].fields.job == "Fix a leaking faucet"
+    assert outcomes[2].reply == strings.text("en", "ask_area")
+
+
+async def test_a_reply_after_an_answer_without_detectable_language_keeps_the_language_of_the_earlier_turns():
+    outcomes = await converse(["I need a quote for my sink", "A leaking faucet", "Sunnyvale", "Next Tuesday morning."],
+                              language="en", model_language="es")
+    assert outcomes[-1].language == "en" and outcomes[-1].reply == strings.text("en", "ask_name")
