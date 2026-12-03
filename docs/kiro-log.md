@@ -1607,3 +1607,40 @@ A generated post is a draft and its idea becomes `used`, so no draft could be re
 - **Tests (fake model, no real call)** in `test_conversation_unit.py`: "¿Pintan casas?" after `ask_job` leaves the job missing (and a model proposal can still fill it); a full EN conversation with an off-topic question in the middle reaches "handoff" and keeps the job; "Next Tuesday morning." after English turns is answered in English even when the model says Spanish.
 - **What I ran** (Linux). `apps/supportbu/backend`: 112 passed, 48 skipped (they need `TEST_DATABASE_URL`; I was not allowed to read a `.env`, so the route tests did not run). `agentbu/backend`: 429 passed, 111 skipped, **1 failed**: `tests/test_seed.py::test_cli_reports_error_with_nonzero_exit` (no settings in my shell; same failure as in earlier entries; `agentbu/` untouched); `test_all_apps_shape.py` is in that run and passed (8 passed in the last separate run). I did not run ContentBu or the web tests this time; neither is touched.
 - **Not run or known limits.** **The real model was not run.** A statement ending without "?" that is not an answer ("I also want to know if you paint") is still taken as the job. A real answer written as a question ("Could you fix my faucet?") is no longer taken as one; the model must find it. Not committed, not deployed.
+
+## ReviewBu: timing (2 Dec 2026, branch `reviewbu`)
+
+Times are UTC from the shell clock and file times (the computer is on UTC-8: 20:29 local is 04:29 UTC on 3 Dec). I cannot see the clock at the moment the owner's message arrived, so the earliest time I have is my first command.
+
+### The skeleton
+
+| Step | Time (UTC) | Note |
+|---|---|---|
+| First command of the session (reading the brief, `date`) | 04:29:43 | The reference start. The owner's message arrived a little earlier; that gap is not measured. |
+| `apps/reviewbu/APP.md` created | 04:29:47.6 | File time. 4 s after the reference start, which is my own reading of the brief. |
+| `new_app.py reviewbu` wrote the 9 files | 04:29:52.6 | File times. 5.0 s after APP.md, and that includes the hook text reaching me and my reading `new-app.md`. |
+| `verify_app.py reviewbu` passed | before 04:29:55 | `date` run right after it printed 04:29:55. |
+
+- **APP.md created to a passing `verify_app.py`: about 8 s.** From my first command to the passing check: about 12 s.
+- **Result of `verify_app.py`:** shape PASS; the app's tests 3 passed in 0.73 s; the base's guards 17 passed in 1.18 s.
+- **What this does and does not measure.** The hook did not fire by itself: the file was created by the agent, the hook text came back as a message, and I ran the recipe's script (`new_app.py`) as the hook says. The 8 s is the agent's wall-clock for that, with two long reads of text in it. It is not the same measure as the 42 s of the video, which I did not repeat.
+- **Nothing outside `apps/reviewbu/` and `.kiro/steering/reviewbu.md` was written by the skeleton.** The steering note had no `TODO(owner)` line.
+
+### The app's own work
+
+| Step | Start (UTC) | End (UTC) | Note |
+|---|---|---|---|
+| Spec: facts checked against the code, `requirements.md`, `design.md`, `tasks.md` (checkpoint 1) | 04:29:55 | 04:41 | About 11 min of wall clock, mostly reading the base and SupportBu (about 40 file reads and searches) and writing three files. `verify_app.py reviewbu` run again at 04:40:59: shape PASS, 3 tests, 17 guard tests, so the spec changed nothing the checks look at. No code written beyond the skeleton. |
+
+**Checkpoint 1 stop (3 Dec 04:41 UTC).** Files written: `apps/reviewbu/APP.md` and the skeleton (9 files, by the recipe's script),
+`.kiro/steering/reviewbu.md` (by the script), `.kiro/specs/reviewbu/{requirements,design,tasks}.md`, this section. Nothing in the base,
+ContentBu, SupportBu, `deploy/` or the Firebase files was touched. Not run: the base, ContentBu and SupportBu suites (no code changed
+there), any database test (`TEST_DATABASE_URL` is not set in this shell, Question 11), the real model.
+
+**What the code check found against the brief** (details in `design.md`, "Facts checked", and `requirements.md`, "Questions and
+disagreements"): `find_offers` cannot be imported by an app (use `NoOfferCheck`, no base change); `never_a_price` repeats what
+`guard_answer` already runs; the base's per-token limiter is not per business (use `PublicLimiter`, as SupportBu does); voice samples
+are private and cannot go to the model; `agentbu.privacy` cuts text at 2000 characters and finds no names or street addresses;
+SupportBu registers process-wide exception handlers for the two hand-off errors, so ReviewBu catches them in its own routes. The
+brief's four questions are answered in the spec (no base change for approval; language from the model, checked by code; make
+`agentbu.privacy` public; 10 drafts an hour); seven more need an owner's answer.
