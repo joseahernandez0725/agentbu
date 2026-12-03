@@ -1,5 +1,9 @@
 # ContentBu — Product Brief
 
+> **Note:** this is the original product document, written at the start of the build (6 and 7 Nov). Some ideas were not built for the
+> hackathon: the Chrome extension, the image cards (Pillow) and the calendar. The apps live at `*.web.app`, not on `contabu.com`
+> subdomains. What was delivered is in the [README](../README.md) and in [KIRO.md](../KIRO.md).
+
 > *Every search leaves a ghost. ContentBu turns it into content.*
 > **Your research is already your content.**
 
@@ -195,7 +199,7 @@ connector.**
 
 | Criterion | What proves it |
 |---|---|
-| Potential Impact | Two real businesses using it; real numbers from real use; bilingual content for immigrant-owned businesses |
+| Potential Impact | ~~Two real businesses using it~~; real numbers from real use; bilingual content for immigrant-owned businesses |
 | Technological Implementation | Every Kiro feature used for a real reason, with a build log |
 | Design | Four finished screens, phone-first, tasteful ghost theme, polished empty/loading/error states |
 | Innovation | Content from the owner's own research (AI chats and searches), with sources, and a memory that learns |

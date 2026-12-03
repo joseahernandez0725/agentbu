@@ -4,6 +4,12 @@ An AI ghostwriter for small businesses. It captures what the owner already resea
 in photos) and turns it into **educational posts for the owner's customers**, in the owner's voice. Every claim links to
 its source; nothing is invented. ContentBu never publishes: the owner copies the post and posts it ("Copy & open").
 
+**Try it:** https://contentbu.web.app. Under *Or look around a demo*, pick *Demo Home Repairs* to see its idea board and its drafts,
+read-only and with their sources. Built on the AgentBu skeleton: see the [root README](../../README.md).
+
+**Also available: the MCP connector.** From ChatGPT or Claude, the owner says "save this for content" and the research reaches
+ContentBu with its sources. It needs the owner's token, so it is not part of the judges' demo.
+
 ContentBu is the first app on the [AgentBu base](../../agentbu/). It is a folder of its own:
 
 | Folder | What it is |
