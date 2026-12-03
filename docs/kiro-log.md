@@ -1741,3 +1741,26 @@ prefix (one sentence, all names); "1 stars" became "1 star" (page and list summa
 
 **Not proved:** the 4 database tests (CI); the real model; the page against a real backend (it ran against the in-memory fake server,
 so the token check and the hourly limit table were not exercised through the page); the check at 320 px.
+
+### ReviewBu: round 4 (3 Dec 2026, UTC), tasks 9 and 10
+
+| Step | Start | End | What was run |
+|---|---|---|---|
+| Task 9: `scripts/real_run.py` and its test (the real model is run by the owner in production, not here) | 05:30:00 | 05:32:30 | `tests/test_real_run.py` 6 passed; the app suite 128 passed, 4 skipped; `verify_app.py reviewbu` PASS. **The script was not run against anything.** |
+| Task 10: `docs/reviewbu-handover.md`, `apps/reviewbu/README.md`, steering note, spec notes | 05:32:30 | 05:35:00 | documents only |
+
+Total for the round: about 5 minutes of wall clock.
+
+**The whole app, from the skeleton to now** (wall clock, as stamped in this section): skeleton 8 s (12 s from my first command); spec about
+11 min; round 2 (checks, service, routes, properties, fake server, CI step) about 17 min; round 3 (ContentBu test, deploy pieces, the
+page, browser checks, every suite) about 21 min; round 4 about 5 min. About 55 minutes of elapsed time in total, which includes the model's
+own reading and writing and not the owner's review time between rounds. The plan had estimated 17 hours of effort; the two numbers are not
+the same kind of measure.
+
+**Counts at the end:** ReviewBu backend 128 passed, 4 skipped (CI only); `verify_app.py reviewbu` PASS; the other suites as at the end of
+round 3 (base 433 passed, 111 skipped, 1 known failure; ContentBu backend 978; SupportBu 112 passed, 48 skipped; web: ReviewBu 36,
+SupportBu 65, ContentBu 359), not re-run because nothing they cover changed.
+
+**Open, in the owner's and Team A's hands:** Team A creates the Hosting site `reviewbu` and deploys after CI passes (the first CI run is
+the first run of the 4 database tests); then the owner runs `real_run.py` once and the report answers Question 9 and shows the real
+model's behaviour. Until then the real model is unmeasured. Not committed.

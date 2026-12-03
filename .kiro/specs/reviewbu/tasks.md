@@ -145,9 +145,9 @@ Working rules for every task:
   - [x] 8.2 Log: what works, what was proved, what was not (the real model), the files, the times of tasks 7 and 8. **Stop for the
     owner's review** (and commit).
 
-- [ ] 9. One run with the real model (Requirement 15; about 1 h). **Needs the owner:** the Nebius key in the shell (never read from a
+- [x] 9. One run with the real model (Requirement 15; about 1 h). **Needs the owner:** the Nebius key in the shell (never read from a
   file by me) or the owner runs the script. Without it this task and 10.2 are reported as not done.
-  - [ ] 9.1 `apps/reviewbu/scripts/real_check.py`: about 14 invented reviews (English, Spanish, mixed; a question about hours; a
+  - [x] 9.1 `apps/reviewbu/scripts/real_check.py`: about 14 invented reviews (English, Spanish, mixed; a question about hours; a
     question about a price; a complaint; a review with a phone, an email and a street number; two injections; a one-word review; a
     review with 5 stars and a name) against Demo Home Repairs, through the real `draft_reply` and `check_reply`. It prints, for each,
     **only**: the case id, the outcome, the language, the length, the Rule_Names and the time; never a review or a draft. The drafts go
@@ -160,12 +160,12 @@ Working rules for every task:
     owner as a question.
   - Leaves: measured behaviour of the real model, or an honest "not run".
 
-- [ ] 10. The handover and the final write-up (Requirement 15; about 0.5 h)
-  - [ ] 10.1 `docs/reviewbu-handover.md` for Team A, as in the design's "Handover"; what was proved (with the counts) and what was not.
-  - [ ] 10.2 `docs/kiro-log.md`: the timing table complete (skeleton column and the app's own work by task, in hours), the base
+- [x] 10. The handover and the final write-up (Requirement 15; about 0.5 h)
+  - [x] 10.1 `docs/reviewbu-handover.md` for Team A, as in the design's "Handover"; what was proved (with the counts) and what was not.
+  - [x] 10.2 `docs/kiro-log.md`: the timing table complete (skeleton column and the app's own work by task, in hours), the base
     additions, the questions' final answers, and the credits the owner reports. `README.md` of the app and `.kiro/steering/reviewbu.md`
     updated with the routes and the rules (the steering note keeps the text of `APP.md` and adds the truth about what was built).
-  - [ ] 10.3 Final run: the four suites, the web suite, `verify_app.py reviewbu`; `git status` lists only this work's paths.
+  - [x] 10.3 Final run: the four suites, the web suite, `verify_app.py reviewbu`; `git status` lists only this work's paths.
     **CHECKPOINT 4. Stop for the owner's review.**
 
 ## Round 2: where the work differs from the plan
@@ -230,3 +230,12 @@ to cut.
 - **Not done:** 7.5's status filter (the page lists waiting and approved in two sections instead), a Playwright script in the repository
   (the screenshots were taken by hand with the browser tool), and a check at exactly 320 px (390 and 1280 px were checked, no horizontal
   scroll; the reading at 320 px was not reliable).
+
+## Round 4: where the work differs from the plan
+
+- **Task 9 changed by the owner:** the real model runs only in production, never with a key on this computer. 9.1 became
+  `apps/reviewbu/scripts/real_run.py` (a hidden token prompt, 10 invented reviews, a report in `.local/reviewbu-real-run.md`, the
+  drafts deleted afterwards), tested with a fake `send` in `tests/test_real_run.py`. **9.2 and 9.3 are not done:** the owner runs the
+  script once after Team A's deploy; Question 9 (how often `number:uncovered` refuses an honest draft) stays open until that report.
+- **10.1 to 10.3:** `docs/reviewbu-handover.md`, `apps/reviewbu/README.md`, `.kiro/steering/reviewbu.md` and the log are written. The
+  final run of the suites is the one of round 3 plus the ReviewBu suite and `verify_app.py` after the script's test (nothing else changed).

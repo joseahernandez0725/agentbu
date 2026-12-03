@@ -21,3 +21,12 @@ ReviewBu drafts a reply to one public review of a small business, using only wha
 - It imports only the base's public tools (`agentbu.PUBLIC_MODULES`) and names no other app.
 - Its own tables go in its own Alembic branch (`reviewbu/migrations/versions/`), never in the base's chain.
 - Owner-facing strings exist in English and Spanish.
+
+## What was built (the truth, after the spec's rounds)
+
+- Routes under `/api/reviewbu/businesses/{id}/replies` behind `PWA_AUTH`: list, draft (or the owner's own text), approve, delete.
+- Every text goes through `check_reply` (offers, promise phrases, private items, full name, uncovered numbers, then `guard_answer`); a refused text is never stored or shown.
+- 10 drafts per business per hour (`PublicLimiter`), 50 waiting, 24 hours (demo) or 30 days retention. The approved text is not stored.
+- The review is cleaned with `agentbu.privacy.clean`, goes to the model only in an `untrusted_block`, and is never logged (`events.py` is the only module that logs).
+- No exception handler is registered by the app; the model gets no voice samples and no private value.
+- The owner page is `web/` (one screen, no Firebase). `docs/reviewbu-handover.md` is the note for Team A; `scripts/real_run.py` is the owner's one run with the real model after the deploy.
