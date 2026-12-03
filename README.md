@@ -35,6 +35,8 @@ The author works as a bookkeeper for small businesses and sees this every month.
 
 ## How the skeleton works
 
+![The skeleton grows: the base, ContentBu, SupportBu, and a new app's skeleton from one APP.md](docs/img/skeleton.gif)
+
 - **The spine (the base, [`agentbu/`](agentbu/)):** each business's memory, the rules, and the tools that touch money or private data.
   The apps cannot go around it. The base imports and names no app, and a test checks that on every push.
 - **The ribs (the apps, [`apps/`](apps/)):** each app is a folder. The `new-app` hook creates one from an `APP.md` and verifies it
@@ -52,6 +54,11 @@ The author works as a bookkeeper for small businesses and sees this every month.
   - no AI-generated images;
   - a price or an offer never goes out without the code checking it;
   - the owner publishes; the apps never do.
+
+![Ten tricky reviews with the real model: three drafts stopped by the code](docs/img/stopped.gif)
+
+*The measurement app with the real model: of ten tricky reviews, three drafts broke a rule (a price, a discount,
+a stray number), and the base's checks stopped all three before the owner saw them.*
 
 ## How Kiro built it
 
