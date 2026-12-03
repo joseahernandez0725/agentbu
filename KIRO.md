@@ -12,8 +12,8 @@ with a real example for each and a link to the file. The full build diary, writt
 2. **Check.** Before building, Kiro checked the brief against the code and said where it disagreed (see "Spec-driven development").
 3. **Build and test, task by task,** stopping at each checkpoint for review, guided by the steering files and fired by the hooks.
 
-Commits made from Kiro's work end in `(Kiro)`: **97 of the 113 commits on `main`**. The rest are the first brief and steering, merges,
-release settings and a few small fixes.
+Commits made from Kiro's work end in `(Kiro)`: **more than four out of five commits on `main`**. The rest are the first brief and
+steering, merges, release settings, docs and a few small fixes.
 
 **The author** (one person) decided every trade-off, tested on real devices, and committed.
 
