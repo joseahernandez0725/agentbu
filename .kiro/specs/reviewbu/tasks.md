@@ -51,77 +51,77 @@ Working rules for every task:
   - [ ] 1.3 **CHECKPOINT 1. Stop for the owner's review.** The owner answers Questions 1 to 11 (a line each is enough), exports
     `TEST_DATABASE_URL` for round 2, and commits.
 
-- [ ] 2. Round 2 starts: answers and baseline (about 0.5 h)
-  - [ ] 2.1 Write the owner's answers at the top of this file ("Answers from the owner"); where an answer differs from the
+- [x] 2. Round 2 starts: answers and baseline (about 0.5 h)
+  - [x] 2.1 Write the owner's answers at the top of this file ("Answers from the owner"); where an answer differs from the
     recommendation, change the requirement or the design line it touches before any code.
-  - [ ] 2.2 Baseline: run, one after the other, the base suite, SupportBu's suite and the app's three skeleton tests, with output
+  - [x] 2.2 Baseline: run, one after the other, the base suite, SupportBu's suite and the app's three skeleton tests, with output
     redirected to `.local/reviewbu-baseline-<suite>.txt`; write the counts (passed, skipped, failed, by name) in the log. A failure not
     already known (the log names `test_seed.py::test_cli_reports_error_with_nonzero_exit` without settings) stops the plan.
-  - [ ] 2.3 **Base additions, only the approved ones** (Requirement 2.2), each with its own test and its own log line:
-    - [ ] 2.3.1 `"agentbu.privacy"` in `PUBLIC_MODULES`; a test that an app importing `agentbu.privacy` passes `check_app`.
+  - [x] 2.3 **Base additions, only the approved ones** (Requirement 2.2), each with its own test and its own log line:
+    - [x] 2.3.1 `"agentbu.privacy"` in `PUBLIC_MODULES`; a test that an app importing `agentbu.privacy` passes `check_app`.
       (If the owner chose the fallback: skip, and task 3.5 writes `private_items.py`.)
-    - [ ] 2.3.2 `"review_reply": False` in `DEFAULT_REASONING_BY_PURPOSE`; a test that `Settings().reasoning_enabled("review_reply")`
+    - [x] 2.3.2 `"review_reply": False` in `DEFAULT_REASONING_BY_PURPOSE`; a test that `Settings().reasoning_enabled("review_reply")`
       is false. (If the owner chose the deployment setting: skip and put it in the handover.)
-    - [ ] 2.3.3 Run the base suite and `test_all_apps_shape.py`; the counts equal the baseline plus the new tests.
+    - [x] 2.3.3 Run the base suite and `test_all_apps_shape.py`; the counts equal the baseline plus the new tests.
 
-- [ ] 3. The checks, without a model and without a database (Requirements 6, 7; about 3.5 h)
-  - [ ] 3.1 `limits.py` (`ReviewBuLimits`), `strings.py` (EN and ES, equal keys, a sentence for every Rule_Name prefix: `empty`,
+- [x] 3. The checks, without a model and without a database (Requirements 6, 7; about 3.5 h)
+  - [x] 3.1 `limits.py` (`ReviewBuLimits`), `strings.py` (EN and ES, equal keys, a sentence for every Rule_Name prefix: `empty`,
     `too_long`, `offer`, `promise`, `price`, `private`, `reviewer_detail`, `name`, `number`, `language_unsupported`, `review_failed`,
     `review_unavailable`), `events.py` (the one door to logging). Tests: key parity, event refuses text, `events.py` is the only
     module importing `logging`.
-  - [ ] 3.2 `review.py`: `clean_review` (privacy `clean`; the 1500-character bound is checked by the schema, not here), `first_name_of`
+  - [x] 3.2 `review.py`: `clean_review` (privacy `clean`; the 1500-character bound is checked by the schema, not here), `first_name_of`
     (2 to 30 letters or `None`), `summary_of`. Tests: examples, and that a cleaned review holds none of the planted phone, email or long
     number.
-  - [ ] 3.3 `checks.py`, step by step, each with its example tests: shape, offers (through `NoOfferCheck` with a `Network`),
+  - [x] 3.3 `checks.py`, step by step, each with its example tests: shape, offers (through `NoOfferCheck` with a `Network`),
     promises (`PROMISE_RULES`, with the false friends that must pass), private items (`without_public_contact` then
     `contains_private_item`), names, digit coverage, then `check_reply` with `guard_answer` (`FakePriceReviewer`): the guard's fixed
     sentence is never returned; `demo` mode when a code step refused (the fake reviewer is not called) and `live` otherwise.
-  - [ ] 3.4 **P1 (pure part), P5, P7** with Hypothesis (at least 100 examples each, no database): the strategies of the design's
+  - [x] 3.4 **P1 (pure part), P5, P7** with Hypothesis (at least 100 examples each, no database): the strategies of the design's
     table; P1 against `find_prices`, `find_offers`, `PROMISE_RULES`, `leaked_private_values`; P5 for names of one to four words with
     accents; P7 for digit runs.
-  - [ ] 3.5 `test_agnostic_app.py` (K9, words read from `agentbu/industries/`, the same method as SupportBu's) and
+  - [x] 3.5 `test_agnostic_app.py` (K9, words read from `agentbu/industries/`, the same method as SupportBu's) and
     `verify_app.py reviewbu`. (Fallback only: `private_items.py` and its difference test.)
   - Leaves: a tested `check_reply` that clears any text. **Cut line:** none; this is the app's safety.
 
-- [ ] 4. The prompt and the draft, with the fake model (Requirement 5; about 2 h)
-  - [ ] 4.1 `prompt.py`: `ReplyModelOut` and `build_messages`; three `untrusted_block`s (public facts, review, reviewer). Tests: the
+- [x] 4. The prompt and the draft, with the fake model (Requirement 5; about 2 h)
+  - [x] 4.1 `prompt.py`: `ReplyModelOut` and `build_messages`; three `untrusted_block`s (public facts, review, reviewer). Tests: the
     blocks and their delimiters, nothing the owner pasted outside a block, no Private_Value in the messages (every private field of the
     demo profile is searched for), the language instruction in both languages, no industry or business word (K9 reads `prompt.py`).
-  - [ ] 4.2 `components.py` (the factory, with the repository as log sink) and `drafting.py` (`draft_reply`): the owner's language
+  - [x] 4.2 `components.py` (the factory, with the repository as log sink) and `drafting.py` (`draft_reply`): the owner's language
     first, then the model's, then `language_unsupported`; `max_tokens`; `purpose="review_reply"`; `CALL_GROUP` for a listed business if
     Question 7 is yes (reset in `finally`, tested). Tests with `FakeNebiusClient`: the recorded call has the right purpose, model and
     schema; a model that returns another language is refused with its Rule_Name; a failing model raises the base's errors.
-  - [ ] 4.3 **P4**: injections as reviews; same output for every review with a safe model output; refusal with an unsafe one; the
+  - [x] 4.3 **P4**: injections as reviews; same output for every review with a safe model output; refusal with an unsafe one; the
     review only between its delimiter. 100 examples, no database.
   - Leaves: `draft_reply` and `check_reply` together: a tested function from a review to a verdict.
 
-- [ ] 5. The hand-off, the limits and the routes (Requirements 3, 8, 9, 10, 11, 12; about 4 h)
-  - [ ] 5.1 Install the app in the base's virtualenv (`pip install -e apps/reviewbu/backend`; the one command, no new dependency),
+- [x] 5. The hand-off, the limits and the routes (Requirements 3, 8, 9, 10, 11, 12; about 4 h)
+  - [x] 5.1 Install the app in the base's virtualenv (`pip install -e apps/reviewbu/backend`; the one command, no new dependency),
     check that `GET /api/reviewbu/health` answers from a `create_default_app` test client with both other apps installed or not.
-  - [ ] 5.2 `handoffs.py` and `retention.py`: create, `get_ours`, `is_ours`, `to_owner` (no draft for `done`), `open_count`,
+  - [x] 5.2 `handoffs.py` and `retention.py`: create, `get_ours`, `is_ours`, `to_owner` (no draft for `done`), `open_count`,
     `take_draft_slot` (the `PublicLimiter` business scope with the key `reviewbu-draft:`). Tests (database): isolation by business,
     app and kind; retention at 24 hours and 30 days for the item's `demo` flag and for a listed business; the open cap; the slot
     counted apart from another app's limits.
-  - [ ] 5.3 `api/owner.py` and `plugin.py`: the four routes under `PWA_AUTH`; `POST /replies` per the pipeline (own text skips the
+  - [x] 5.3 `api/owner.py` and `plugin.py`: the four routes under `PWA_AUTH`; `POST /replies` per the pipeline (own text skips the
     slot and the model); approve; delete; `HandoffStoreError` and `InvalidHandoffTransition` caught inside the routes (no
     `exception_handler`; a test registers the app **with and without** the other app's plugin and sees the same answers). Route
     tests: auth (401, 403, 404), the 409s, the 429 with `Retry-After` and the page's message key, the refusal as a 200 with only
     Rule_Names, "refused is not stored", the list order and filters, the approval re-check with an edited text.
-  - [ ] 5.4 **P1 (route part), P2, P6** with the database (at least 25 examples each, the number written in the test); P2 against the
+  - [x] 5.4 **P1 (route part), P2, P6** with the database (at least 25 examples each, the number written in the test); P2 against the
     original review held by the test.
-  - [ ] 5.5 **P3**: marker text through every path; no log record, no answer, no exception holds it; the syntax-tree tests (`print`,
+  - [x] 5.5 **P3**: marker text through every path; no log record, no answer, no exception holds it; the syntax-tree tests (`print`,
     `logging`).
-  - [ ] 5.6 `scripts/serve_fake.py` in `apps/reviewbu/scripts/`: a local server on 8101 with the fake model and a seeded demo business
+  - [x] 5.6 `scripts/serve_fake.py` in `apps/reviewbu/scripts/`: a local server on 8101 with the fake model and a seeded demo business
     in a `*_test` database, printing the business id and a `pwa` token to a git-ignored file under `.local/` (never to the log). Used
     by task 7. Started with the process tool; stopped by id.
   - Leaves: a working API, proved with no network.
 
-- [ ] 6. **CHECKPOINT 2** (about 0.5 h)
-  - [ ] 6.1 Run, one after the other: reviewbu's suite, the base's, SupportBu's, ContentBu's backend; `verify_app.py reviewbu`. Counts and
+- [x] 6. **CHECKPOINT 2** (about 0.5 h)
+  - [x] 6.1 Run, one after the other: reviewbu's suite, the base's, SupportBu's, ContentBu's backend; `verify_app.py reviewbu`. Counts and
     skipped, by suite, in the log; a table of what changed against the baseline (reviewbu new; others equal).
-  - [ ] 6.2 A short curl session against the fake server (draft, refused draft with an injected price, approve an edit, copy text
+  - [x] 6.2 A short curl session against the fake server (draft, refused draft with an injected price, approve an edit, copy text
     returned, list, delete, the 11th draft), outputs without review text in `.local/reviewbu-curl.txt`.
-  - [ ] 6.3 Write the checkpoint's entry in the log: what works, what was proved, what was not (the real model), the files, the times of
+  - [x] 6.3 Write the checkpoint's entry in the log: what works, what was proved, what was not (the real model), the files, the times of
     tasks 2 to 5. **Stop for the owner's review** (and commit).
 
 - [ ] 7. The owner page (Requirement 14; about 4 h). **Ask the owner before 7.1 if the dependencies are not the same as SupportBu's.**
@@ -168,9 +168,46 @@ Working rules for every task:
   - [ ] 10.3 Final run: the four suites, the web suite, `verify_app.py reviewbu`; `git status` lists only this work's paths.
     **CHECKPOINT 4. Stop for the owner's review.**
 
+## Round 2: where the work differs from the plan
+
+- **5.1 not done as written.** The app is **not** installed into the base's virtualenv: an entry point there would make the base's own
+  suite load an app, and the base is proved to need none. The tests and `serve_fake.py` build the app with `create_app(plugins=[...])`
+  instead. The CI installs it in its own virtualenv (the new step in `.github/workflows/ci.yml`).
+- **5.2 and 5.3.** The logic is in `service.py` (store and callables as arguments), not in the routes; there is no `retention.py`
+  (the purge is `service.purge_expired`) and no `open_count` (the cap is counted in `create_reply`).
+- **5.4 split in two.** P1, P2, P3 and P6 run on the service with an in-memory store (100 examples, here). The routes' wiring runs
+  with the authentication and the store replaced (`test_owner_routes_wiring.py`, here). What needs PostgreSQL (the token check, the
+  limit table, isolation in SQL) is `test_owner_routes_db.py`: 4 tests, **written and not run here**; they run in CI.
+- **5.6** `serve_fake.py` uses an in-memory store and replaced authentication, not a `*_test` database (there is none here).
+- **7.3 of the requirements, found while testing P2:** a bare run of 7 or 8 digits (no separators) is not something the base's `clean`
+  removes, so it can reach the model; it can never be in a shown draft, because the digit-coverage step (7.4) refuses it.
+- **Model answer length:** the schema allows 2000 characters, so a long answer is a `too_long` refusal, not a 502 (requirements 5.3).
+- **ContentBu's suite cannot collect `tests/test_deploy_config.py` while `apps/reviewbu/` exists.** It takes the first app folder
+  other than its own in alphabetical order and reads `REVIEWBU_REQUIRED` and `check_reviewbu` from `deploy/check_static.py`; that file is
+  Team A's and not edited here. Until Team A adds them (and the `reviewbu` site in `firebase.json`), ContentBu's backend suite fails at
+  collection. See the handover list.
+
 ## Answers from the owner
 
-_(To be filled at Checkpoint 1: Questions 1 to 11 of `requirements.md`.)_
+Given on 3 Dec 2026, after Checkpoint 1. The requirements and the design follow these answers as written; none differs from the
+recommendation except Q11.
+
+- **Q1** Keep: no base change; approval returns the checked text and does not store it.
+- **Q2** Keep: language from the model, checked by code; the owner's choice wins.
+- **Q3** Yes: add `agentbu.privacy` to `PUBLIC_MODULES`.
+- **Q4** 10 drafts per business per hour.
+- **Q5** Keep the optional `reviewer_name` field.
+- **Q6** Yes: `"review_reply": False` in the base's reasoning defaults, with its test.
+- **Q7** Yes: the judges' budget group for businesses in `PUBLIC_BUSINESS_IDS`.
+- **Q8** Keep the narrow promises list and state its limits.
+- **Q9** Measure in task 9.
+- **Q10** 24 hours for the demo business, 30 days for a real one.
+- **Q11** There is no `TEST_DATABASE_URL` on this computer and `.env` is never read. **The database tests run in CI**, not here: a
+  ReviewBu step is added to `.github/workflows/ci.yml` the way SupportBu's runs (the only change allowed outside `apps/reviewbu/`
+  and the two base lines), and the owner pushes the branch. So at Checkpoint 2 the database tests are written but **not run here**; the
+  report says so. To keep most of the proof local, the routes are thin glue over `service.py`, which takes a store and a limiter as
+  arguments and is tested here with an in-memory store.
+- **D1 to D5** Agreed. No voice samples to the model.
 
 ## Estimate
 

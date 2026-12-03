@@ -137,7 +137,8 @@ read and approve it.
    never promise a result, a refund or a visit; never repeat a phone, email, address, number or the reviewer's full name; at most four
    short sentences in plain words; in Spanish, informal "tú".
 3. THE model's answer SHALL be a structured object with `extra = "forbid"`: `language` (at most 8 characters) and `reply` (at most
-   900 characters). Anything else is a parse error, which the base answers 502.
+   2000 characters, so a long reply is refused by `check_reply` as `too_long` and shown as a refusal, not answered 502). Anything
+   else is a parse error, which the base answers 502.
 4. THE language of the reply SHALL be: the owner's `language` when given; otherwise the model's `language` if it is `en` or `es`.
    Any other language SHALL end in a refusal with the Rule_Name `language_unsupported` (Requirement 6) and the owner may choose a
    language or write their own text. THE app SHALL keep no word list of its own (Question 2).

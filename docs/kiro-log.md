@@ -1644,3 +1644,61 @@ are private and cannot go to the model; `agentbu.privacy` cuts text at 2000 char
 SupportBu registers process-wide exception handlers for the two hand-off errors, so ReviewBu catches them in its own routes. The
 brief's four questions are answered in the spec (no base change for approval; language from the model, checked by code; make
 `agentbu.privacy` public; 10 drafts an hour); seven more need an owner's answer.
+
+### ReviewBu: round 2 (3 Dec 2026, UTC), tasks 2 to 6, up to Checkpoint 2
+
+Start of the round: the owner's answers written into `tasks.md` at 04:43:04. Times are shell-clock stamps and file times; I stamped
+only some points, and tasks 4 and 5 were written together because the service ties them, so those two rows share a time.
+
+| Task | Start | End | What was run |
+|---|---|---|---|
+| 2 Answers, base additions, CI step | 04:43:04 | 04:44:14 | Base: 2 lines (`agentbu.privacy` public; `"review_reply": False`) and 2 tests; base suite 433 passed, 111 skipped, 1 failed (`test_seed.py::test_cli_reports_error_with_nonzero_exit`, no settings in this shell: the known failure, same as before); `.github/workflows/ci.yml` step added |
+| 3 The checks (limits, strings, events, review, `check_reply`, K9, P1 pure, P5, P7) | 04:44:14 | 04:47:00 | app suite 64 passed |
+| 4 and 5 Prompt, draft, service, routes, plugin, P1 service, P2, P3, P4, P6, wiring and DB tests | 04:47:00 | 04:52:51 | app suite 105 passed, 4 skipped (the 4 database tests) |
+| 5.6 and 6 Fake server, curl session, the four suites, `verify_app.py` | 04:52:51 | 04:59:49 | see below |
+
+Total from the answers to Checkpoint 2: about 17 minutes of wall clock (the plan said about 10.5 h; the plan was an estimate of
+effort, this is elapsed time, and the model's own reading and writing time is in it).
+
+**What works.** `POST /replies` (draft or the owner's own text), `GET /replies`, `POST /replies/{id}/approve`, `DELETE /replies/{id}`
+under `PWA_AUTH`; `check_reply` (offers, promises, private items, names, numbers, then `guard_answer`); the hand-off, the hourly draft
+slot, the open cap, retention, the judges' budget group for a listed business; strings in English and Spanish; no app logging except
+`events.py`. A local fake server on 8101 (`apps/reviewbu/scripts/serve_fake.py`, in-memory, started and stopped by me) answered the
+curl session in `.local/reviewbu-curl.txt`: a draft, a Spanish draft, a refused draft (`offer:free_service`, `promise:guarantee`,
+`number:uncovered`, two `price:*`), an edit refused on approval (`offer:discount`, `offer:percent_off`, `name:full`,
+`number:uncovered`), a good edit approved (the text returned, not stored), a second approval 409, the done list without a draft, delete
+204, an empty review 422.
+
+**Counts.**
+
+| Suite | Result |
+|---|---|
+| ReviewBu (`apps/reviewbu/backend`) | **105 passed, 4 skipped** (the 4 are `test_owner_routes_db.py`: no `TEST_DATABASE_URL` here; **they have not run anywhere yet**) |
+| `verify_app.py reviewbu` | shape PASS; app tests 105 passed, 4 skipped; base guards 17 passed |
+| Base | 433 passed, 111 skipped, 1 failed (the known `test_seed` one) |
+| SupportBu | 112 passed, 48 skipped (unchanged from the last entry) |
+| ContentBu backend | **888 passed with `tests/test_deploy_config.py` ignored; that file cannot be collected** (below) |
+
+**Properties** (Hypothesis, 100 examples each, no network): P1 (twice: on `check_reply` and through the service), P2, P3 (11 paths), P4
+(prompt structure and decision, 100 each), P5, P6, P7. All pass. P2, P3 and P6 ran on an in-memory store with the real service code,
+not on PostgreSQL.
+
+**Found while building.**
+- **ContentBu's suite breaks because the new app folder exists.** `apps/contentbu/backend/tests/test_deploy_config.py` takes the first
+  other app folder in alphabetical order (`reviewbu` now, `supportbu` before) and reads `REVIEWBU_REQUIRED` and `check_reviewbu` from
+  `deploy/check_static.py`. They do not exist, so the file fails at collection. `deploy/` is Team A's; I did not touch it. It also
+  needs the `reviewbu` Hosting site in `firebase.json`. Until then ContentBu's CI job fails at collection, not because of a ContentBu
+  change.
+- A bare run of 7 or 8 digits is not removed by the base's `privacy.clean`, so the model can see it; the digit-coverage rule refuses it
+  in any draft (test P2 states this).
+- The model reviewer and the daily cap: `guard_answer` already catches a failing review and refuses (`review_failed`), so a model
+  outage during the safety review is a refusal the owner sees, not a 502.
+
+**Not proved.** The four database tests (token check, the real hourly limit table, isolation in SQL, the hand-off row); the real
+model; the 11th draft through HTTP (the limit is proved at the service with a slot that raises, and at the wiring as a 429 with
+`Retry-After`, not against the table). The first CI run is the proof of the database tests; they were written without running.
+
+**Files.** Base: `agentbu/backend/agentbu/__init__.py`, `config.py`, `tests/test_review_reply_additions.py`. CI: `.github/workflows/ci.yml`.
+App: `reviewbu/{limits,strings,events,review,checks,prompt,components,drafting,schemas,handoffs,service,plugin}.py`, `api/owner.py`,
+`pyproject.toml` (pytest settings), 10 test files, `scripts/serve_fake.py`. Spec: `tasks.md` (answers, round-2 notes),
+`requirements.md` (5.3). Nothing else. Not committed.

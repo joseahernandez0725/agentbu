@@ -42,6 +42,7 @@ PUBLIC_MODULES: tuple[str, ...] = (
     "agentbu.models",
     "agentbu.origin",
     "agentbu.plugin",
+    "agentbu.privacy",
     "agentbu.profile_rules",
     "agentbu.repository",
     "agentbu.schemas",

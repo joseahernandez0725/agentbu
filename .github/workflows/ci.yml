@@ -53,6 +53,7 @@ jobs:
             agentbu/backend/pyproject.toml
             apps/contentbu/backend/pyproject.toml
             apps/supportbu/backend/pyproject.toml
+            apps/reviewbu/backend/pyproject.toml
 
       # The private-capture test copies the folder and runs tsc and vitest in it; it skips without node_modules.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -104,6 +105,20 @@ jobs:
       # After the ContentBu suite: every suite uses the same test database.
       - name: SupportBu suite (apps/supportbu/backend)
         working-directory: apps/supportbu/backend
+        run: |
+          .venv/bin/python -m pytest -q -rs --junitxml="$PWD/junit.xml"
+          grep -o '<testsuite [^>]*' junit.xml | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -q 'skipped="0"' junit.xml
+
+      - name: Install ReviewBu with the base
+        working-directory: apps/reviewbu/backend
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -e ../../../agentbu/backend -e ".[dev]"
+
+      # After the SupportBu suite: every suite uses the same test database.
+      - name: ReviewBu suite (apps/reviewbu/backend)
+        working-directory: apps/reviewbu/backend
         run: |
           .venv/bin/python -m pytest -q -rs --junitxml="$PWD/junit.xml"
           grep -o '<testsuite [^>]*' junit.xml | tee -a "$GITHUB_STEP_SUMMARY"
