@@ -74,6 +74,7 @@ async def test_p5_only_the_first_name_may_be_used(words, use):
     template_words = {"thank", "you", "for", "the", "review", "santa", "clara", "sunnyvale", "open", "monday", "friday", "test", "home", "fixes", "leak", "repairs", "under", "sinks", "gutter", "cleaning"}
     assume(all(w.lower() not in template_words for w in words))
     assume(all(w.lower() not in PROFILE.description.lower() for w in words))
+    assume(not find_offer_rules(" ".join(words)) and not find_promises(" ".join(words)))
     name = " ".join(words)
     mention = {"first": words[0], "full": name, "later": words[-1]}[use]
     verdict = await _check(f"Thank you, {mention}, for the review.", name=name)

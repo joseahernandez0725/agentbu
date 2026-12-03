@@ -32,6 +32,7 @@ PRIVATE_TEXTS = (
     PRIVATE["hard_rules"][0],
     "LIC-778899-zqx",
 )
+SAFE_REPLY_ES = "Gracias por tus palabras. Nos alegra haber ayudado. Puedes llamarnos al (555) 555-0101."
 SAFE_REPLY = "Thank you for the kind words. We are glad the sink is fixed. You can reach us at (555) 555-0101."
 
 

@@ -19,6 +19,9 @@ from reviewbu.drafting import JUDGES_GROUP, call_group, draft_reply
 from reviewbu.events import log_event
 from reviewbu.handoffs import APP, KIND, details_of, is_ours, to_owner
 from reviewbu.limits import ReviewBuLimits
+from agentbu.tools.facts import public_facts
+from reviewbu.language import detect
+from reviewbu.tidy import tidy_draft
 from reviewbu.review import clean_review, first_name_of, summary_of
 from reviewbu.schemas import ApproveIn, ApproveOut, DraftIn, DraftOut, ReplyOut
 
@@ -112,13 +115,25 @@ async def create_reply(
         if own:
             text, language = str(body.own_text), body.language or "en"
         else:
-            draft = await draft_reply(
+            facts = public_facts(profile)
+            expected = body.language or detect(cleaned)  # the owner's choice, else the review's own language (None when unclear)
+            first = await draft_reply(
                 components, profile, business_id,
                 clean_review=cleaned, rating=body.rating, first_name=first_name_of(name), language=body.language,
             )
-            if draft.language is None:
-                return _refused(business_id, body.language or "en", ("language_unsupported",))
-            text, language = draft.reply, draft.language
+            draft, text = first, tidy_draft(first.reply, facts)
+            if expected and _wrong_language(text, first.language, expected):
+                # Ask once more, now told the language; the model's own language field is not trusted on its own.
+                draft = await draft_reply(
+                    components, profile, business_id,
+                    clean_review=cleaned, rating=body.rating, first_name=first_name_of(name), language=expected,
+                )
+                text = tidy_draft(draft.reply, facts)
+                if _wrong_language(text, draft.language, expected):
+                    return _refused(business_id, expected, ("language_mismatch",))
+            language = expected or draft.language
+            if language is None:
+                return _refused(business_id, "en", ("language_unsupported",))
         verdict = await check_reply(
             text, language=language, profile=profile, rating=body.rating, reviewer_name=name,
             reviewer=components.reviewer, business_id=business_id, max_chars=limits.reply_max_chars,
@@ -141,6 +156,12 @@ async def create_reply(
         raise
     log_event("reply_drafted", business_id, count=1)
     return DraftOut(outcome="drafted", language=language, reply=to_owner(item))  # type: ignore[arg-type]
+
+
+def _wrong_language(text: str, answered: str | None, expected: str) -> bool:
+    """True when the draft is not in ``expected``: the words say another language, or they are unclear and the model says another."""
+    seen = detect(text)
+    return seen != expected if seen is not None else answered != expected
 
 
 def _refused(business_id: UUID, language: str, rules: tuple[str, ...]) -> DraftOut:

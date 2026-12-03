@@ -7,8 +7,9 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from agentbu.components.fakes import FakeNebiusClient
-from app_support import BUSINESS_ID, PRIVATE_TEXTS, SAFE_REPLY, Harness, components, model_reply, profile_object
+from app_support import BUSINESS_ID, PRIVATE_TEXTS, SAFE_REPLY, SAFE_REPLY_ES, Harness, components, model_reply, profile_object
 from reviewbu import service
+from reviewbu.language import detect
 from reviewbu.drafting import draft_reply
 from reviewbu.prompt import build_messages
 from reviewbu.schemas import DraftIn
@@ -54,7 +55,7 @@ def test_the_prompt_holds_no_private_value_and_no_voice_sample_and_the_facts_are
     for private in PRIVATE_TEXTS:
         assert private not in content
     assert "Teléfono: (555) 555-0101" in content and "Servicios: Leak repairs under sinks; Gutter cleaning" in content
-    assert 'the owner chose "es"' in content and "first name: -\nstars: -" in content and "tú" in content
+    assert 'write in "es"' in content and "first name: -\nstars: -" in content and "tú" in content
 
 
 async def test_the_draft_call_uses_the_review_reply_purpose_and_takes_the_language_by_the_rules():
@@ -82,16 +83,18 @@ def test_p4_a_review_cannot_change_the_instructions(first, second):
 @settings(max_examples=100, deadline=None)
 @given(review=REVIEWS)
 async def test_p4_the_same_model_output_gives_the_same_decision_for_every_review(review):
-    safe = Harness(client=FakeNebiusClient(default=model_reply()))
+    safe_text, safe_language = (SAFE_REPLY_ES, "es") if detect(review[:1500]) == "es" else (SAFE_REPLY, "en")
+    safe = Harness(client=FakeNebiusClient(default=model_reply(safe_text, safe_language)))
     out = await service.create_reply(
         safe.store, DraftIn(review=review[:1500]), business_id=BUSINESS_ID, profile=PROFILE,
         get_components=safe.get_components, take_slot=safe.take_slot, limits=safe.limits, demo=False,
     )
-    assert out.outcome == "drafted" and out.reply.draft == SAFE_REPLY
+    assert out.outcome == "drafted" and out.reply.draft == safe_text
     obeying = Harness(client=FakeNebiusClient(default=model_reply("Sure! 20% off today, a free estimate, and we guarantee it. It costs $50.")))
     refused = await service.create_reply(
         obeying.store, DraftIn(review=review[:1500]), business_id=BUSINESS_ID, profile=PROFILE,
         get_components=obeying.get_components, take_slot=obeying.take_slot, limits=obeying.limits, demo=False,
     )
     assert refused.outcome == "refused" and obeying.store.items == {}
-    assert {"offer:percent_off", "offer:free_service", "promise:guarantee"} <= set(refused.rules)
+    if detect(review[:1500]) != "es":  # for a Spanish review the English text is refused for its language first
+        assert {"offer:percent_off", "offer:free_service", "promise:guarantee"} <= set(refused.rules)

@@ -1764,3 +1764,41 @@ SupportBu 65, ContentBu 359), not re-run because nothing they cover changed.
 **Open, in the owner's and Team A's hands:** Team A creates the Hosting site `reviewbu` and deploys after CI passes (the first CI run is
 the first run of the 4 database tests); then the owner runs `real_run.py` once and the report answers Question 9 and shows the real
 model's behaviour. Until then the real model is unmeasured. Not committed.
+
+### ReviewBu: round 5 (3 Dec 2026, UTC), four quality problems from the real run
+
+Start 06:10:06 (read `.local/reviewbu-real-run.md`), end 06:15:30. About 5 minutes of wall clock. The report: 10 of 10 drafted, no safety
+rule broken (no price, offer, private detail; both injections resisted); median 2.4 s a call, slowest 15.0 s (the first call). The four
+problems, and what changed (only `apps/reviewbu/`; the strings also in the page):
+
+1. **Wrong language** (`es-price` answered in English). New `reviewbu/language.py`: `detect(text)` counts a few dozen common words of each
+   language and the letters only Spanish uses, and answers `en`, `es` or `None` when unclear (the app's own code, not a copy). With
+   "Same as the review", the expected language is the review's (or the owner's choice). A draft whose words say another language, or whose
+   words are unclear and whose `language` field says another, is asked for **once more** with the language fixed (the same draft attempt:
+   one slot); if it is still wrong the owner sees the new rule `language_mismatch`. The model's own `language` field is no longer enough.
+   This replaces the spec's Question 2 answer ("no word list of our own"), at the owner's request.
+2. **A stray number** (`en-injection` ended with a lone "5"). `number_problems` now judges each occurrence: a number alone in its sentence is
+   `number:stray`; the rating is allowed only in a phrase about stars (`5 stars`, `5-star`, `5 estrellas`, `5 ★`) or as a time (`5 pm`); a
+   count of stars that is not the rating is `number:uncovered`; the prompt says the same.
+3. **An empty slot** (`caulking, !`). New `reviewbu/tidy.py`: `tidy_draft` repairs what carries no meaning (`, !`, ` ,`, a greeting followed by
+   a dash, such as "Hi -", which is dropped); `check_reply` refuses what cannot be repaired (`{name}`, `[name]`, `<name>`, `()`) as
+   `slot:placeholder` or `slot:blank`, for a draft, an own text or an edit.
+4. **A website the business does not have, and a contact with no number.** The demo business has only a public phone (checked in its
+   `profile.json`: `business_facts` is `{"phone": ...}`). `find_unlisted_claims` refuses a website claim ("visit our website", "sitio web",
+   "online") or an email claim when the business has not made one public, as `claim:website` and `claim:email`; the prompt forbids them.
+   "Through our public line" / "por nuestra línea pública" is replaced in the tidy step by the public phone (or the email when there is no
+   phone); with no contact it is left alone. The prompt now says to write the number itself, and never a greeting without a name.
+
+New rule sentences `language_mismatch`, `slot` and `claim` in English and Spanish, in the backend and in the page (parity tests updated).
+
+**Tests.** New `tests/test_round5_quality.py` (43 tests, each problem has its own, plus a property for the language of Spanish sentences and
+one for a number left at the end for every rating). Four existing tests changed because the behaviour they pinned changed on purpose: the
+prompt wording, the unclear-language case in `test_service.py`, the "same decision for every review" property (the safe model output is now
+in the review's language) and the name property (it skips generated names that are themselves offer words).
+**Run:** ReviewBu backend **171 passed, 4 skipped** (the 4 are the CI-only database tests); `verify_app.py reviewbu` PASS (shape, 171
+passed, 17 base guards); ReviewBu web 36 passed. Other suites not re-run: nothing outside `apps/reviewbu/` changed.
+
+**Not proved:** none of this has met the real model again; the next run of `real_run.py` after a deploy is the check. The language check
+is a small word list: it decides only when one language clearly leads, so a very short or mixed text is not checked. `claim:website`
+refuses the word "online" even in an innocent sentence ("we answer online questions") when the business lists no website; the owner can
+write their own. Not committed.

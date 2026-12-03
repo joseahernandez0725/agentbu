@@ -14,7 +14,7 @@ from reviewbu.strings import LANGUAGES, STRINGS, rule_text, text
 
 PACKAGE = Path(__file__).resolve().parents[1] / "reviewbu"
 RULE_PREFIXES = ("empty", "too_long", "offer", "promise", "price", "private", "reviewer_detail", "name", "number",
-                 "language_unsupported", "review_failed", "review_unavailable")
+                 "language_unsupported", "language_mismatch", "slot", "claim", "review_failed", "review_unavailable")
 
 
 def test_both_languages_have_the_same_keys_and_no_empty_value():

@@ -23,6 +23,7 @@ from agentbu.tools.facts import PublicFacts, public_facts
 from agentbu.tools.guard import PriceReviewer, guard_answer
 from agentbu.tools.normalize import normalize
 from reviewbu.review import name_words
+from reviewbu.tidy import find_slots, find_unlisted_claims
 
 REPLY_MAX_CHARS = 900
 # The offer check ignores the network; the type asks for one.
@@ -83,12 +84,38 @@ def digit_runs(text: str) -> set[str]:
     return set(re.findall(r"[0-9]+", _ascii_digits(text)))
 
 
+_STARS_AFTER = re.compile(r"^\s*[-\u2010-\u2015]?\s*(?:stars?\b|estrellas?\b|\u2605)", re.IGNORECASE)
+_TIME_AFTER = re.compile(r"^(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)(?![a-z])", re.IGNORECASE)
+_SENTENCE_END = ".!?\n\u00bf\u00a1"
+
+
+def number_problems(text: str, facts: PublicFacts, rating: int | None) -> list[str]:
+    """``number:uncovered`` for a run of digits that is neither public nor the rating; ``number:stray`` for a number alone in its
+    sentence, or for the rating written outside a phrase about stars (``5 stars``, ``5-star``, ``5 estrellas``) or a time (``5 pm``)."""
+    body = _ascii_digits(without_public_contact(text, facts))
+    public = set().union(*(digit_runs(v) for v in facts.values())) if facts.values() else set()
+    found: set[str] = set()
+    for match in re.finditer(r"[0-9]+", body):
+        run, after = match.group(), body[match.end() : match.end() + 14]
+        start = max((body.rfind(c, 0, match.start()) for c in _SENTENCE_END), default=-1) + 1
+        ends = [i for i in (body.find(c, match.end()) for c in ".!?\n") if i != -1]
+        segment = body[start : min(ends) if ends else len(body)]
+        is_rating = bool(rating) and run == str(rating)
+        if _STARS_AFTER.match(after) and not is_rating:
+            found.add("number:uncovered")  # a count of stars that is not the owner's rating
+        elif not re.search(r"[^\W\d_]", segment):
+            found.add("number:stray")
+        elif is_rating:
+            if not (_STARS_AFTER.match(after) or (run in public and _TIME_AFTER.match(after))):
+                found.add("number:stray")
+        elif run not in public:
+            found.add("number:uncovered")
+    return sorted(found)
+
+
 def has_uncovered_number(text: str, facts: PublicFacts, rating: int | None) -> bool:
-    """True when ``text`` has a run of digits that is neither a run of a public fact nor the rating."""
-    allowed = set().union(*(digit_runs(v) for v in facts.values())) if facts.values() else set()
-    if rating:
-        allowed.add(str(rating))
-    return bool(digit_runs(text) - allowed)
+    """True when ``text`` has any number problem (see ``number_problems``)."""
+    return bool(number_problems(text, facts, rating))
 
 
 def _words(values: Iterable[str]) -> set[str]:
@@ -139,8 +166,9 @@ async def check_reply(
         rules.append("reviewer_detail:contact")
     if uses_full_name(text, reviewer_name, facts):
         rules.append("name:full")
-    if has_uncovered_number(text, facts, rating):
-        rules.append("number:uncovered")
+    rules += number_problems(text, facts, rating)
+    rules += [f"slot:{r}" for r in find_slots(text)]
+    rules += [f"claim:{r}" for r in find_unlisted_claims(text, facts)]
 
     # In "demo" mode the guard runs only its code layer (no model call): a text a code step refused costs nothing more.
     guard = await guard_answer(
@@ -161,6 +189,7 @@ __all__ = [
     "find_offer_rules",
     "find_promises",
     "has_uncovered_number",
+    "number_problems",
     "uses_full_name",
     "without_public_contact",
 ]

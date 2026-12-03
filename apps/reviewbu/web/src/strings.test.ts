@@ -2,7 +2,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { LANGS, STRINGS, initialLang, ruleText, t } from "./strings";
 
-const PREFIXES = ["empty", "too_long", "offer", "promise", "price", "private", "reviewer_detail", "name", "number", "language_unsupported", "review_failed", "review_unavailable"];
+const PREFIXES = ["empty", "too_long", "offer", "promise", "price", "private", "reviewer_detail", "name", "number", "language_unsupported", "language_mismatch", "slot", "claim", "review_failed", "review_unavailable"];
 
 describe("strings", () => {
   it("English and Spanish have the same keys and no empty value", () => {

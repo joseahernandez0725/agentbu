@@ -66,12 +66,14 @@ async def test_a_refused_draft_is_not_stored_and_answers_rule_names_only():
 
 async def test_the_owners_language_wins_then_the_models_then_an_unsupported_one_is_refused():
     h = Harness(client=FakeNebiusClient(default=model_reply(SAFE_REPLY, language="es")))
-    assert (await create(h)).language == "es"
+    assert (await create(h, review="Ana")).language == "es"  # an unclear review: the model's language stands
     assert (await create(h, language="en")).language == "en"
     h2 = Harness(client=FakeNebiusClient(default=model_reply(SAFE_REPLY, language="fr")))
-    out = await create(h2)
+    out = await create(h2, review="Ana")  # nothing says which language: the model's "fr" is unsupported
     assert out.outcome == "refused" and out.rules == ["language_unsupported"] and h2.store.items == {}
-    assert (await create(h2, language="es")).outcome == "drafted"
+    assert (await create(h2)).language == "en"  # an English review and an English text: the words decide, not the model's field
+    wrong = await create(h2, review="Ana", language="es")  # the owner chose Spanish and the text is English
+    assert wrong.outcome == "refused" and wrong.rules == ["language_mismatch"]
 
 
 async def test_own_text_makes_no_draft_call_takes_no_slot_and_is_checked_like_a_draft():
