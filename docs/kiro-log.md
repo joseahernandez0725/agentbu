@@ -1607,3 +1607,160 @@ A generated post is a draft and its idea becomes `used`, so no draft could be re
 - **Tests (fake model, no real call)** in `test_conversation_unit.py`: "¿Pintan casas?" after `ask_job` leaves the job missing (and a model proposal can still fill it); a full EN conversation with an off-topic question in the middle reaches "handoff" and keeps the job; "Next Tuesday morning." after English turns is answered in English even when the model says Spanish.
 - **What I ran** (Linux). `apps/supportbu/backend`: 112 passed, 48 skipped (they need `TEST_DATABASE_URL`; I was not allowed to read a `.env`, so the route tests did not run). `agentbu/backend`: 429 passed, 111 skipped, **1 failed**: `tests/test_seed.py::test_cli_reports_error_with_nonzero_exit` (no settings in my shell; same failure as in earlier entries; `agentbu/` untouched); `test_all_apps_shape.py` is in that run and passed (8 passed in the last separate run). I did not run ContentBu or the web tests this time; neither is touched.
 - **Not run or known limits.** **The real model was not run.** A statement ending without "?" that is not an answer ("I also want to know if you paint") is still taken as the job. A real answer written as a question ("Could you fix my faucet?") is no longer taken as one; the model must find it. Not committed, not deployed.
+
+## ReviewBu: timing (2 Dec 2026, branch `reviewbu`)
+
+Times are UTC from the shell clock and file times (the computer is on UTC-8: 20:29 local is 04:29 UTC on 3 Dec). I cannot see the clock at the moment the owner's message arrived, so the earliest time I have is my first command.
+
+### The skeleton
+
+| Step | Time (UTC) | Note |
+|---|---|---|
+| First command of the session (reading the brief, `date`) | 04:29:43 | The reference start. The owner's message arrived a little earlier; that gap is not measured. |
+| `apps/reviewbu/APP.md` created | 04:29:47.6 | File time. 4 s after the reference start, which is my own reading of the brief. |
+| `new_app.py reviewbu` wrote the 9 files | 04:29:52.6 | File times. 5.0 s after APP.md, and that includes the hook text reaching me and my reading `new-app.md`. |
+| `verify_app.py reviewbu` passed | before 04:29:55 | `date` run right after it printed 04:29:55. |
+
+- **APP.md created to a passing `verify_app.py`: about 8 s.** From my first command to the passing check: about 12 s.
+- **Result of `verify_app.py`:** shape PASS; the app's tests 3 passed in 0.73 s; the base's guards 17 passed in 1.18 s.
+- **What this does and does not measure.** The hook did not fire by itself: the file was created by the agent, the hook text came back as a message, and I ran the recipe's script (`new_app.py`) as the hook says. The 8 s is the agent's wall-clock for that, with two long reads of text in it. It is not the same measure as the 42 s of the video, which I did not repeat.
+- **Nothing outside `apps/reviewbu/` and `.kiro/steering/reviewbu.md` was written by the skeleton.** The steering note had no `TODO(owner)` line.
+
+### The app's own work
+
+| Step | Start (UTC) | End (UTC) | Note |
+|---|---|---|---|
+| Spec: facts checked against the code, `requirements.md`, `design.md`, `tasks.md` (checkpoint 1) | 04:29:55 | 04:41 | About 11 min of wall clock, mostly reading the base and SupportBu (about 40 file reads and searches) and writing three files. `verify_app.py reviewbu` run again at 04:40:59: shape PASS, 3 tests, 17 guard tests, so the spec changed nothing the checks look at. No code written beyond the skeleton. |
+
+**Checkpoint 1 stop (3 Dec 04:41 UTC).** Files written: `apps/reviewbu/APP.md` and the skeleton (9 files, by the recipe's script),
+`.kiro/steering/reviewbu.md` (by the script), `.kiro/specs/reviewbu/{requirements,design,tasks}.md`, this section. Nothing in the base,
+ContentBu, SupportBu, `deploy/` or the Firebase files was touched. Not run: the base, ContentBu and SupportBu suites (no code changed
+there), any database test (`TEST_DATABASE_URL` is not set in this shell, Question 11), the real model.
+
+**What the code check found against the brief** (details in `design.md`, "Facts checked", and `requirements.md`, "Questions and
+disagreements"): `find_offers` cannot be imported by an app (use `NoOfferCheck`, no base change); `never_a_price` repeats what
+`guard_answer` already runs; the base's per-token limiter is not per business (use `PublicLimiter`, as SupportBu does); voice samples
+are private and cannot go to the model; `agentbu.privacy` cuts text at 2000 characters and finds no names or street addresses;
+SupportBu registers process-wide exception handlers for the two hand-off errors, so ReviewBu catches them in its own routes. The
+brief's four questions are answered in the spec (no base change for approval; language from the model, checked by code; make
+`agentbu.privacy` public; 10 drafts an hour); seven more need an owner's answer.
+
+### ReviewBu: round 2 (3 Dec 2026, UTC), tasks 2 to 6, up to Checkpoint 2
+
+Start of the round: the owner's answers written into `tasks.md` at 04:43:04. Times are shell-clock stamps and file times; I stamped
+only some points, and tasks 4 and 5 were written together because the service ties them, so those two rows share a time.
+
+| Task | Start | End | What was run |
+|---|---|---|---|
+| 2 Answers, base additions, CI step | 04:43:04 | 04:44:14 | Base: 2 lines (`agentbu.privacy` public; `"review_reply": False`) and 2 tests; base suite 433 passed, 111 skipped, 1 failed (`test_seed.py::test_cli_reports_error_with_nonzero_exit`, no settings in this shell: the known failure, same as before); `.github/workflows/ci.yml` step added |
+| 3 The checks (limits, strings, events, review, `check_reply`, K9, P1 pure, P5, P7) | 04:44:14 | 04:47:00 | app suite 64 passed |
+| 4 and 5 Prompt, draft, service, routes, plugin, P1 service, P2, P3, P4, P6, wiring and DB tests | 04:47:00 | 04:52:51 | app suite 105 passed, 4 skipped (the 4 database tests) |
+| 5.6 and 6 Fake server, curl session, the four suites, `verify_app.py` | 04:52:51 | 04:59:49 | see below |
+
+Total from the answers to Checkpoint 2: about 17 minutes of wall clock (the plan said about 10.5 h; the plan was an estimate of
+effort, this is elapsed time, and the model's own reading and writing time is in it).
+
+**What works.** `POST /replies` (draft or the owner's own text), `GET /replies`, `POST /replies/{id}/approve`, `DELETE /replies/{id}`
+under `PWA_AUTH`; `check_reply` (offers, promises, private items, names, numbers, then `guard_answer`); the hand-off, the hourly draft
+slot, the open cap, retention, the judges' budget group for a listed business; strings in English and Spanish; no app logging except
+`events.py`. A local fake server on 8101 (`apps/reviewbu/scripts/serve_fake.py`, in-memory, started and stopped by me) answered the
+curl session in `.local/reviewbu-curl.txt`: a draft, a Spanish draft, a refused draft (`offer:free_service`, `promise:guarantee`,
+`number:uncovered`, two `price:*`), an edit refused on approval (`offer:discount`, `offer:percent_off`, `name:full`,
+`number:uncovered`), a good edit approved (the text returned, not stored), a second approval 409, the done list without a draft, delete
+204, an empty review 422.
+
+**Counts.**
+
+| Suite | Result |
+|---|---|
+| ReviewBu (`apps/reviewbu/backend`) | **105 passed, 4 skipped** (the 4 are `test_owner_routes_db.py`: no `TEST_DATABASE_URL` here; **they have not run anywhere yet**) |
+| `verify_app.py reviewbu` | shape PASS; app tests 105 passed, 4 skipped; base guards 17 passed |
+| Base | 433 passed, 111 skipped, 1 failed (the known `test_seed` one) |
+| SupportBu | 112 passed, 48 skipped (unchanged from the last entry) |
+| ContentBu backend | **888 passed with `tests/test_deploy_config.py` ignored; that file cannot be collected** (below) |
+
+**Properties** (Hypothesis, 100 examples each, no network): P1 (twice: on `check_reply` and through the service), P2, P3 (11 paths), P4
+(prompt structure and decision, 100 each), P5, P6, P7. All pass. P2, P3 and P6 ran on an in-memory store with the real service code,
+not on PostgreSQL.
+
+**Found while building.**
+- **ContentBu's suite breaks because the new app folder exists.** `apps/contentbu/backend/tests/test_deploy_config.py` takes the first
+  other app folder in alphabetical order (`reviewbu` now, `supportbu` before) and reads `REVIEWBU_REQUIRED` and `check_reviewbu` from
+  `deploy/check_static.py`. They do not exist, so the file fails at collection. `deploy/` is Team A's; I did not touch it. It also
+  needs the `reviewbu` Hosting site in `firebase.json`. Until then ContentBu's CI job fails at collection, not because of a ContentBu
+  change.
+- A bare run of 7 or 8 digits is not removed by the base's `privacy.clean`, so the model can see it; the digit-coverage rule refuses it
+  in any draft (test P2 states this).
+- The model reviewer and the daily cap: `guard_answer` already catches a failing review and refuses (`review_failed`), so a model
+  outage during the safety review is a refusal the owner sees, not a 502.
+
+**Not proved.** The four database tests (token check, the real hourly limit table, isolation in SQL, the hand-off row); the real
+model; the 11th draft through HTTP (the limit is proved at the service with a slot that raises, and at the wiring as a 429 with
+`Retry-After`, not against the table). The first CI run is the proof of the database tests; they were written without running.
+
+**Files.** Base: `agentbu/backend/agentbu/__init__.py`, `config.py`, `tests/test_review_reply_additions.py`. CI: `.github/workflows/ci.yml`.
+App: `reviewbu/{limits,strings,events,review,checks,prompt,components,drafting,schemas,handoffs,service,plugin}.py`, `api/owner.py`,
+`pyproject.toml` (pytest settings), 10 test files, `scripts/serve_fake.py`. Spec: `tasks.md` (answers, round-2 notes),
+`requirements.md` (5.3). Nothing else. Not committed.
+
+### ReviewBu: round 3 (3 Dec 2026, UTC), the ContentBu test, the deploy pieces, the page (tasks 7 and 8)
+
+| Step | Start | End | What was run |
+|---|---|---|---|
+| ContentBu's `test_deploy_config.py` made independent of the number of apps | 05:05:15 | 05:07:00 | that file: 90 passed |
+| Deploy pieces (image, static check, build script, smoke check, release script, `firebase.json`, ignore files, CI), all-apps shape test | 05:07:00 | 05:10:00 | an every-app venv in `/tmp/allrb` (plain installs, no database): `deploy/test_all_apps_shape.py` 3 passed |
+| Task 7: the page (package, strings, API, App, styles, tests), `npm install` 31 s | 05:10:00 | 05:18:21 | typecheck clean; web tests 36 passed; `npm run build` ok (238 kB JS, 3 kB CSS); `tests/test_deploy_pieces.py` 17 passed |
+| Task 8: fake server on 8101 and Vite on 5193 (both started and stopped by me), browser checks, screenshots | 05:18:21 | 05:22:40 | screenshots in `.local/screenshots-reviewbu/` |
+| Every suite | 05:23:13 | 05:26:00 | below |
+
+Total for the round: about 21 minutes of wall clock.
+
+**Counts at the end of round 3**
+
+| Suite | Result |
+|---|---|
+| Base | 433 passed, 111 skipped, 1 failed (the known `test_seed.py::test_cli_reports_error_with_nonzero_exit`) |
+| ContentBu backend | **978 passed** (all of it, `test_deploy_config.py` included) |
+| SupportBu backend | 112 passed, 48 skipped (database tests) |
+| ReviewBu backend | 122 passed, 4 skipped (the 4 database tests, CI only) |
+| `verify_app.py reviewbu` | PASS: shape, 122 passed 4 skipped, 17 base guards |
+| ContentBu web | 359 passed |
+| SupportBu web | 65 passed |
+| ReviewBu web | 36 passed, typecheck clean, build ok |
+| Every-app venv: `deploy/test_all_apps_shape.py` | 3 passed (checked once, before the page work; the app's backend did not change afterwards except a one-line summary wording) |
+| Private-capture | not run (nothing it uses changed) |
+
+**What the browser check showed** (390 px phone width, English and Spanish, fake model and in-memory store): the token screen with a
+password field; the form; a drafted reply with Approve, Try again and Discard; a refused edit as rule sentences grouped by rule with the
+names in small type (an edit with a discount, a full name and a number was refused three ways at once; the hours the fake profile does not
+list, "9 am to 1 pm", were refused as `number:uncovered`, which is the strict rule working as designed); an approval with Copy and the
+not-posted line; the list of waiting and approved replies; the Spanish page. No console error. No horizontal scroll at 390 or 1280 px.
+
+**Changes made after looking at the screenshots:** two offer rules showed the same sentence twice, so the page now groups Rule_Names by
+prefix (one sentence, all names); "1 stars" became "1 star" (page and list summary).
+
+**Not proved:** the 4 database tests (CI); the real model; the page against a real backend (it ran against the in-memory fake server,
+so the token check and the hourly limit table were not exercised through the page); the check at 320 px.
+
+### ReviewBu: round 4 (3 Dec 2026, UTC), tasks 9 and 10
+
+| Step | Start | End | What was run |
+|---|---|---|---|
+| Task 9: `scripts/real_run.py` and its test (the real model is run by the owner in production, not here) | 05:30:00 | 05:32:30 | `tests/test_real_run.py` 6 passed; the app suite 128 passed, 4 skipped; `verify_app.py reviewbu` PASS. **The script was not run against anything.** |
+| Task 10: `docs/reviewbu-handover.md`, `apps/reviewbu/README.md`, steering note, spec notes | 05:32:30 | 05:35:00 | documents only |
+
+Total for the round: about 5 minutes of wall clock.
+
+**The whole app, from the skeleton to now** (wall clock, as stamped in this section): skeleton 8 s (12 s from my first command); spec about
+11 min; round 2 (checks, service, routes, properties, fake server, CI step) about 17 min; round 3 (ContentBu test, deploy pieces, the
+page, browser checks, every suite) about 21 min; round 4 about 5 min. About 55 minutes of elapsed time in total, which includes the model's
+own reading and writing and not the owner's review time between rounds. The plan had estimated 17 hours of effort; the two numbers are not
+the same kind of measure.
+
+**Counts at the end:** ReviewBu backend 128 passed, 4 skipped (CI only); `verify_app.py reviewbu` PASS; the other suites as at the end of
+round 3 (base 433 passed, 111 skipped, 1 known failure; ContentBu backend 978; SupportBu 112 passed, 48 skipped; web: ReviewBu 36,
+SupportBu 65, ContentBu 359), not re-run because nothing they cover changed.
+
+**Open, in the owner's and Team A's hands:** Team A creates the Hosting site `reviewbu` and deploys after CI passes (the first CI run is
+the first run of the 4 database tests); then the owner runs `real_run.py` once and the report answers Question 9 and shows the real
+model's behaviour. Until then the real model is unmeasured. Not committed.

@@ -41,3 +41,5 @@ apps/contentbu/scripts
 apps/contentbu/backend/scripts
 apps/supportbu/web
 apps/supportbu/scripts
+apps/reviewbu/web
+apps/reviewbu/scripts

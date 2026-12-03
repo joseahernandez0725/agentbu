@@ -13,7 +13,10 @@ from hypothesis import strategies as st
 from repo_paths import DEPLOY, REPO, load_deploy_module
 
 # The other app of the repository, read from apps/ and never written here: an app's backend names no other app.
-OTHER_APP = sorted({p.name for p in (REPO / "apps").iterdir() if p.is_dir() and not p.name.startswith(".")} - {"contentbu"})[0]
+# Found by what it has (a customer page with its own App Check configuration file), not by its place in a sorted list, so adding
+# another app does not change which one these tests look at. The other apps are checked by the loop over every app further down.
+_OTHER_APPS = sorted({p.name for p in (REPO / "apps").iterdir() if p.is_dir() and not p.name.startswith(".")} - {"contentbu"})
+OTHER_APP = next(name for name in _OTHER_APPS if (REPO / "apps" / name / "web" / "firebase-config.production.example.json").is_file())
 check_config = load_deploy_module("check_config")
 scan_secrets = load_deploy_module("scan_secrets")
 
@@ -461,8 +464,7 @@ def test_d5_there_are_three_sites_with_the_ids_the_owner_chose_and_distinct_fold
     # One site for the base's startup page and one per app folder (the app names are read from apps/, not written here:
     # an app's backend names no other app).
     assert set(SITES_BY_ID) == {"agentbu"} | APP_NAMES
-    assert len(APP_NAMES) == 2
-    assert len({entry["public"] for entry in FIREBASE["hosting"]}) == 3
+    assert len({entry["public"] for entry in FIREBASE["hosting"]}) == len(SITES_BY_ID)
     for site, entry in SITES_BY_ID.items():
         assert entry["public"] == f"deploy/public/{site}"
     assert json.loads((REPO / ".firebaserc").read_text("utf-8"))["projects"]["default"] == "contentbu-73210"
@@ -482,7 +484,7 @@ def test_d5_the_contentbu_site_forwards_api_and_mcp_to_the_service_and_falls_bac
 
 
 def test_d5_only_the_contentbu_and_other_app_sites_reach_the_backend_and_through_the_same_service():
-    assert len(OTHER_SITES) == 2
+    assert len(OTHER_SITES) == len(APP_NAMES)  # the startup page and every app but this one
     assert "rewrites" not in SITES_BY_ID["agentbu"]
     contentbu_api = next(r for r in SITES_BY_ID["contentbu"]["rewrites"] if r["source"] == "/api/**")
     rewrites = SITES_BY_ID[OTHER_APP]["rewrites"]
@@ -492,6 +494,12 @@ def test_d5_only_the_contentbu_and_other_app_sites_reach_the_backend_and_through
     assert rewrites[0] == contentbu_api
     assert {r["source"]: r["run"] for r in rewrites if "run" in r} == {"/api/**": contentbu_api["run"]}
     assert rewrites[1]["destination"] == "/owner/index.html" and rewrites[2]["destination"] == "/index.html"
+    # Every other app that has a site: the same service and region for /api/**, and no other rule that runs a service.
+    for app in sorted(APP_NAMES - {"contentbu"}):
+        own = SITES_BY_ID[app]["rewrites"]
+        assert own[0] == contentbu_api, app
+        assert {r["source"] for r in own if "run" in r} == {"/api/**"}, app
+        assert own[-1] == {"source": "**", "destination": "/index.html"}, app
 def test_d5_every_site_puts_the_no_cache_rule_first_and_hashed_assets_immutable():
     for site, entry in SITES_BY_ID.items():
         first = entry["headers"][0]
@@ -624,7 +632,7 @@ def test_d5_the_build_script_makes_the_three_folders_and_runs_the_check():
     assert "private-capture && npm run build" not in commands and "$OUT/contentbu/private-capture" not in commands
     assert 'apps/contentbu/web" && VITE_BUSINESS_ID=""' in commands and 'cp -R "$ROOT/apps/contentbu/web/dist/." "$OUT/contentbu/"' in commands
     assert "apps/contentbu/private-capture/firebase-config.production.json" in commands
-    for site in OTHER_SITES:
+    for site in ("agentbu", OTHER_APP):  # the sites that keep a static folder in the repository
         assert (DEPLOY / "sites" / site / "index.html").is_file()
 
 

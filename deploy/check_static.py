@@ -35,12 +35,14 @@ ENTERPRISE_PROVIDER = re.compile(r"""["'`]?provider["'`]?\s*:\s*["'`]recaptcha-e
 FAKES_SWITCH = re.compile(r"""\?fakes=|testFakes|fakesFor\b|txFakes|fakeTransaction(?:Model|Send)|fakeCloudSummary""")
 # A script or stylesheet that points at a source map (the .map file itself is refused by name).
 SOURCE_MAP_REFERENCE = re.compile(r"""(?m)^\s*(?://[#@]|/\*[#@])\s*sourceMappingURL=""")
-SITES = ("contentbu", "agentbu", "supportbu")
+SITES = ("contentbu", "agentbu", "supportbu", "reviewbu")
 CONTENTBU_REQUIRED = ("index.html", "sw.js", "manifest.json")
 # The retired standalone pages: firebase.json must redirect these (301) and nothing may serve them.
 RETIRED_SOURCES = ("/private-capture", "/private-capture/**")
 RETIRED_DESTINATION = "https://filterbu.web.app"
 SUPPORTBU_REQUIRED = ("index.html", "owner/index.html")
+# The ReviewBu page is the owner's alone: one entry, no stranger-facing page, so no App Check and no Firebase.
+REVIEWBU_REQUIRED = ("index.html",)
 # In a SupportBu build the page's configuration is inlined by Vite as `VITE_RECAPTCHA_SITE_KEY:<value>` (any quoting).
 SITE_KEY = re.compile(r"""VITE_RECAPTCHA_SITE_KEY["'`]?\s*:\s*["'`][^"'`\s]+["'`]""")
 # What only the Firebase SDK and the reCAPTCHA provider bring: the owner's page must reach none of it.
@@ -119,6 +121,21 @@ def check_supportbu(site_dir: Path) -> list[str]:
     return problems
 
 
+def check_reviewbu(site_dir: Path) -> list[str]:
+    """The checks that are specific to the ReviewBu page: it is the owner's page only, so it must not load the Firebase SDK or reach
+    any App Check code (the generic checks run in ``check_site``)."""
+    problems: list[str] = []
+    name = site_dir.name
+    if (site_dir / "index.html").is_file():
+        for file in reachable_scripts(site_dir, "index.html"):
+            rel = file.relative_to(site_dir).as_posix()
+            if file.name.lower().startswith("firebase"):
+                problems.append(f"{name}/{rel}: the owner page must not load the Firebase SDK")
+            elif any(marker in file.read_text(encoding="utf-8", errors="replace") for marker in FIREBASE_MARKERS):
+                problems.append(f"{name}/{rel}: the owner page's bundle contains Firebase SDK code")
+    return problems
+
+
 def check_public(root: Path) -> list[str]:
     problems: list[str] = []
     for site in SITES:
@@ -128,11 +145,13 @@ def check_public(root: Path) -> list[str]:
             continue
         problems += check_site(
             site_dir,
-            required={"contentbu": CONTENTBU_REQUIRED, "supportbu": SUPPORTBU_REQUIRED}.get(site, ("index.html",)),
+            required={"contentbu": CONTENTBU_REQUIRED, "supportbu": SUPPORTBU_REQUIRED, "reviewbu": REVIEWBU_REQUIRED}.get(site, ("index.html",)),
             production_provider=site == "contentbu",
         )
         if site == "supportbu":
             problems += check_supportbu(site_dir)
+        if site == "reviewbu":
+            problems += check_reviewbu(site_dir)
     return problems
 
 

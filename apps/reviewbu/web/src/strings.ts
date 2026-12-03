@@ -1,0 +1,156 @@
+// Owner-facing strings of the page, English and Spanish with the same keys (a test fails when a key is missing in one).
+// Spanish uses the informal "tú". The rule sentences mirror the backend's: a refusal names the rule, never the refused text.
+
+export type Lang = "en" | "es";
+export const LANGS: readonly Lang[] = ["en", "es"];
+
+const en = {
+  appName: "ReviewBu",
+  lead: "Paste one public review. ReviewBu drafts a reply from what your business has made public. You read it, change it, approve it and copy it. Nothing is posted for you.",
+  switchTo: "Español",
+  signOut: "Sign out",
+  noBusiness: "Open this page from your link: it must end with ?b= and your business id.",
+  tokenLabel: "Your owner token",
+  tokenHelp: "It stays in this browser tab only.",
+  signIn: "Continue",
+  tokenRejected: "That token was not accepted for this business. Check it and try again.",
+  reviewLabel: "The review",
+  reviewHelp: "Paste the text of one review.",
+  count: "{n} of {max}",
+  ratingLabel: "Stars (optional)",
+  ratingNone: "Not given",
+  nameLabel: "Name of the reviewer (optional)",
+  nameHelp: "As the review shows it. The reply uses the first name at most.",
+  languageLabel: "Reply in",
+  langAuto: "Same as the review",
+  langEn: "English",
+  langEs: "Español",
+  draftBtn: "Draft a reply",
+  drafting: "Drafting and checking…",
+  ownToggle: "Write my own reply instead",
+  ownLabel: "Your reply",
+  ownBtn: "Check my reply",
+  draftTitle: "Reply to review",
+  draftHelp: "Read it and change anything you like. Approving checks the text as it is now.",
+  approve: "Approve",
+  approving: "Checking…",
+  tryAgain: "Try again",
+  discard: "Discard",
+  refusedTitle: "That reply was not accepted",
+  refusedHelp: "It broke these rules, so it is not shown. You can ask for another or write your own.",
+  approvedTitle: "Approved",
+  copy: "Copy",
+  copied: "Copied",
+  notPosted: "Nothing was posted. The approved text is not kept here: copy it now.",
+  waitingTitle: "Drafts waiting",
+  doneTitle: "Approved replies",
+  emptyList: "Nothing here yet.",
+  loading: "Loading…",
+  open: "Open",
+  delete: "Delete",
+  stars: "{n} stars",
+  star: "1 star",
+  errUnavailable: "Something went wrong on our side. Try again in a moment.",
+  errInvalid: "Check the text: it is empty or too long.",
+  errTooManyOpen: "Too many drafts are waiting. Approve or delete some first.",
+  errConflict: "That reply was already approved.",
+  errLimit: "You have asked for too many drafts this hour. Try again in {minutes} minutes. You can still write your own reply.",
+  "rule.empty": "The reply is empty.",
+  "rule.too_long": "The reply is too long. Keep it to a few short sentences.",
+  "rule.offer": "The reply makes an offer, a discount or promises something free.",
+  "rule.promise": "The reply promises a result, a refund or a guarantee.",
+  "rule.price": "The reply states or suggests a price.",
+  "rule.private": "The reply says something private about the business.",
+  "rule.reviewer_detail": "The reply holds a phone, an email or a number that is not the business's public contact.",
+  "rule.name": "The reply uses the reviewer's full name. Use the first name only, or none.",
+  "rule.number": "The reply has a number that is not one of the business's public facts or the stars.",
+  "rule.language_unsupported": "The review is not in English or Spanish. Choose a language or write your own reply.",
+  "rule.review_failed": "The safety check could not run. Try again in a moment.",
+  "rule.review_unavailable": "The safety check is not available. Try again in a moment.",
+  "rule.other": "A rule of the business was not met.",
+};
+
+export type Key = keyof typeof en;
+
+const es: Record<Key, string> = {
+  appName: "ReviewBu",
+  lead: "Pega una reseña pública. ReviewBu escribe un borrador de respuesta con lo que tu negocio ha hecho público. Tú lo lees, lo cambias, lo apruebas y lo copias. No se publica nada por ti.",
+  switchTo: "English",
+  signOut: "Salir",
+  noBusiness: "Abre esta página desde tu enlace: debe terminar con ?b= y el id de tu negocio.",
+  tokenLabel: "Tu token de dueño",
+  tokenHelp: "Se queda solo en esta pestaña del navegador.",
+  signIn: "Continuar",
+  tokenRejected: "Ese token no fue aceptado para este negocio. Revísalo e inténtalo de nuevo.",
+  reviewLabel: "La reseña",
+  reviewHelp: "Pega el texto de una reseña.",
+  count: "{n} de {max}",
+  ratingLabel: "Estrellas (opcional)",
+  ratingNone: "Sin indicar",
+  nameLabel: "Nombre de quien escribió (opcional)",
+  nameHelp: "Tal como lo muestra la reseña. La respuesta usa el primer nombre, como mucho.",
+  languageLabel: "Responder en",
+  langAuto: "El mismo de la reseña",
+  langEn: "English",
+  langEs: "Español",
+  draftBtn: "Escribir un borrador",
+  drafting: "Escribiendo y revisando…",
+  ownToggle: "Mejor escribo mi propia respuesta",
+  ownLabel: "Tu respuesta",
+  ownBtn: "Revisar mi respuesta",
+  draftTitle: "Respuesta a la reseña",
+  draftHelp: "Léela y cambia lo que quieras. Al aprobar se revisa el texto tal como está ahora.",
+  approve: "Aprobar",
+  approving: "Revisando…",
+  tryAgain: "Probar otra vez",
+  discard: "Descartar",
+  refusedTitle: "Esa respuesta no fue aceptada",
+  refusedHelp: "No cumplió estas reglas, por eso no se muestra. Puedes pedir otra o escribir la tuya.",
+  approvedTitle: "Aprobada",
+  copy: "Copiar",
+  copied: "Copiado",
+  notPosted: "No se publicó nada. El texto aprobado no se guarda aquí: cópialo ahora.",
+  waitingTitle: "Borradores en espera",
+  doneTitle: "Respuestas aprobadas",
+  emptyList: "Todavía no hay nada.",
+  loading: "Cargando…",
+  open: "Abrir",
+  delete: "Borrar",
+  stars: "{n} estrellas",
+  star: "1 estrella",
+  errUnavailable: "Algo falló de nuestro lado. Inténtalo de nuevo en un momento.",
+  errInvalid: "Revisa el texto: está vacío o es muy largo.",
+  errTooManyOpen: "Hay demasiados borradores esperando. Aprueba o borra algunos primero.",
+  errConflict: "Esa respuesta ya fue aprobada.",
+  errLimit: "Has pedido demasiados borradores esta hora. Inténtalo de nuevo en {minutes} minutos. Todavía puedes escribir tu propia respuesta.",
+  "rule.empty": "La respuesta está vacía.",
+  "rule.too_long": "La respuesta es muy larga. Déjala en unas pocas frases cortas.",
+  "rule.offer": "La respuesta hace una oferta, un descuento o promete algo gratis.",
+  "rule.promise": "La respuesta promete un resultado, un reembolso o una garantía.",
+  "rule.price": "La respuesta dice o sugiere un precio.",
+  "rule.private": "La respuesta dice algo privado del negocio.",
+  "rule.reviewer_detail": "La respuesta tiene un teléfono, un correo o un número que no es el contacto público del negocio.",
+  "rule.name": "La respuesta usa el nombre completo de quien escribió la reseña. Usa solo el primer nombre, o ninguno.",
+  "rule.number": "La respuesta tiene un número que no es un dato público del negocio ni las estrellas.",
+  "rule.language_unsupported": "La reseña no está en inglés ni en español. Elige un idioma o escribe tu propia respuesta.",
+  "rule.review_failed": "No se pudo hacer la revisión de seguridad. Inténtalo de nuevo en un momento.",
+  "rule.review_unavailable": "La revisión de seguridad no está disponible. Inténtalo de nuevo en un momento.",
+  "rule.other": "No se cumplió una regla del negocio.",
+};
+
+export const STRINGS: Record<Lang, Record<Key, string>> = { en, es };
+
+export function t(lang: Lang, key: Key, values: Record<string, string | number> = {}): string {
+  return STRINGS[lang][key].replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ""));
+}
+
+/** The sentence for a Rule_Name (`offer:discount` -> the `rule.offer` sentence); an unknown prefix gets the general one. */
+export function ruleText(lang: Lang, rule: string): string {
+  const key = `rule.${rule.split(":", 1)[0]}` as Key;
+  return key in STRINGS[lang] ? t(lang, key) : t(lang, "rule.other");
+}
+
+export function initialLang(browser: string | undefined, stored?: string | null): Lang {
+  if (stored === "en" || stored === "es") return stored;
+  return (browser ?? "").toLowerCase().startsWith("es") ? "es" : "en";
+}

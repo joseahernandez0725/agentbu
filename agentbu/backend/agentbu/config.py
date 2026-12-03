@@ -130,6 +130,8 @@ DEFAULT_REASONING_BY_PURPOSE: dict[str, bool] = {
     "public_price_review": False,
     # A live conversation with a stranger: a short structured reply, where waiting costs more than thinking gains.
     "conversation": False,
+    # A short structured reply to a public review, read by the owner before anything is posted.
+    "review_reply": False,
     "vision": False,
     "generation": True,
 }
