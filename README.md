@@ -35,7 +35,7 @@ The author works as a bookkeeper for small businesses and sees this every month.
 
 ## How the skeleton works
 
-![The skeleton grows: the base, ContentBu, SupportBu, and a new app's skeleton from one APP.md](docs/img/skeleton.gif)
+<img src="docs/img/skeleton.gif" width="675" alt="The skeleton grows: the base, ContentBu, SupportBu, and a new app's skeleton from one APP.md">
 
 - **The spine (the base, [`agentbu/`](agentbu/)):** each business's memory, the rules, and the tools that touch money or private data.
   The apps cannot go around it. The base imports and names no app, and a test checks that on every push.
