@@ -1802,3 +1802,10 @@ passed, 17 base guards); ReviewBu web 36 passed. Other suites not re-run: nothin
 is a small word list: it decides only when one language clearly leads, so a very short or mixed text is not checked. `claim:website`
 refuses the word "online" even in an innocent sentence ("we answer online questions") when the business lists no website; the owner can
 write their own. Not committed.
+
+### ReviewBu: credits (added by Claude A from Kiro's session records, 3 Dec 2026)
+
+Credits Kiro reported at the end of each turn: round 1 (skeleton and spec) 20.88; round 2 (checkpoint 2) 39.57; round 3 (page and deploy
+pieces) 61.01; round 4 (real-run script, handover, README) 9.27. **Rounds 1 to 4: 130.73, about 131.** Round 5 (quality after the real
+run) 17.79. The second real run after deploy 10: 10 reviews, 7 drafts accepted, 3 refused by code before the owner saw them
+(`price:review`; `offer:discount` and `offer:free_service`; `number:stray` and `slot:blank`).

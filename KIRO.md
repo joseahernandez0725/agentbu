@@ -28,8 +28,8 @@ Windows, Linux and macOS.
 
 ## Spec-driven development
 
-**11 specs** in [`.kiro/specs/`](.kiro/specs/): `skeleton-core`, `capture`, `construction`, `restructure`, `lean-base`, `supportbu`,
-`skeleton-theme`, `publishing`, `deployment`, `hybrid-capture` and `business-data`. Each one has requirements, design and tasks.
+**12 specs** in [`.kiro/specs/`](.kiro/specs/): `skeleton-core`, `capture`, `construction`, `restructure`, `lean-base`, `supportbu`,
+`skeleton-theme`, `publishing`, `deployment`, `hybrid-capture`, `business-data` and `reviewbu` (the measurement below). Each one has requirements, design and tasks.
 
 **A spec that changed because of what a spike found.** The first task of the `capture` spec was a spike: could ChatGPT or Claude save
 research into ContentBu through MCP? It could, but in the first test the model saved an idea titled with an invented year ("2025") from
@@ -45,8 +45,8 @@ added the "Bury this idea?" question first. Prompts alone would have built on th
 
 ## Steering
 
-Nine files in [`.kiro/steering/`](.kiro/steering/): `product`, `tech`, `structure`, `testing`, `privacy`, `new-app`, `new-industry` and
-one note per app (`contentbu`, `supportbu`).
+Ten files in [`.kiro/steering/`](.kiro/steering/): `product`, `tech`, `structure`, `testing`, `privacy`, `new-app`, `new-industry` and
+one note per app (`contentbu`, `supportbu`, `reviewbu`).
 
 **The rule that shaped Kiro's answers most** is in `structure`: *the base imports no app and names no app*. It is also a test
 (`agentbu/backend/tests/test_all_apps_shape.py`), so the rule is checked on every push. It still catches us: on 1 Dec a test comment that
@@ -69,6 +69,16 @@ Seven hooks in [`.kiro/hooks/`](.kiro/hooks/):
 **SupportBu was built on the skeleton the same way.** The recipe wrote its skeleton in 0.23 s and verified it in 9.3 s. The app's own
 work (conversation, quote hand-off, owner view, two runs with the real model, two web pages) took **2 h 4 min 48 s**, measured from file
 times, against a plan estimate of about 13 h for part of it ([`docs/kiro-log.md`](docs/kiro-log.md), "Timing: the finished tables").
+
+**A third app, only to measure the skeleton: ReviewBu.** On 2 Dec we asked Kiro for one more app, built to measure how long the
+skeleton takes; it is not part of the demo or the submission. ReviewBu drafts a reply to one public review; the owner edits, approves
+and copies it, and nothing is posted for them. From `APP.md` to a passing verification: about 8 s (42 s in the video, which counts
+Kiro's whole answer). From there to a working app (the spec checked against the code, the checks, the owner's routes, a page, the
+deploy files and a script for a run with the real model): **about 55 minutes of Kiro's time and 131 credits**, against a plan estimate
+of about 17 h ([`docs/kiro-log.md`](docs/kiro-log.md), "ReviewBu: timing"). Checking the brief against the code, the spec found five
+wrong assumptions before any code was written; for example, the offer check the brief named cannot be imported by an app. On ten
+tricky reviews with the real model, three drafts broke a rule (a price, a discount, a stray number), and the code refused all three
+before the owner saw them.
 
 ## Custom agents
 
