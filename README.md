@@ -13,6 +13,8 @@ anything. On the same skeleton, Kiro built two very different apps:
 
 The skeleton: https://agentbu.web.app · How Kiro built it: **[KIRO.md](KIRO.md)**
 
+**Video (2:18):** https://youtu.be/rkdaICYRu38
+
 ## The problem
 
 A small business owner has no time to write content or to answer every customer. A generic chatbot would do it, but it invents: a
