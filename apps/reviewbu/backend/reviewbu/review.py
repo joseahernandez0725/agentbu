@@ -39,7 +39,7 @@ def first_name_of(name: str | None) -> str | None:
 
 def summary_of(clean_text: str, rating: int | None) -> str:
     """One short line for the owner's list: the stars, then the start of the cleaned review (at most 120 characters)."""
-    prefix = f"{rating} stars: " if rating else ""
+    prefix = f"{rating} {'star' if rating == 1 else 'stars'}: " if rating else ""
     line = prefix + clean_text[:SUMMARY_REVIEW_CHARS].strip()
     return line[:SUMMARY_MAX_CHARS] or "review"
 

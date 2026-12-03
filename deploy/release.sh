@@ -148,7 +148,7 @@ promote() {
 
 hosting() {
   CURRENT_STEP=hosting
-  say "hosting (three sites)"
+  say "hosting (four sites)"
   "$ROOT/deploy/build_static.sh"
   (cd "$ROOT" && firebase deploy --only hosting --project "$PROJECT")
 }
@@ -158,7 +158,7 @@ smoke() {
   say "smoke check on $SITE_URL"
   local extra=()
   [ "${ALLOW_NO_DEMO:-0}" = "1" ] && extra+=(--allow-no-demo)
-  "$PY" "$ROOT/deploy/smoke_check.py" "$SITE_URL" --agentbu "https://agentbu.web.app" --supportbu "https://supportbu.web.app" "${extra[@]}"
+  "$PY" "$ROOT/deploy/smoke_check.py" "$SITE_URL" --agentbu "https://agentbu.web.app" --supportbu "https://supportbu.web.app" --reviewbu "https://reviewbu.web.app" "${extra[@]}"
 }
 
 run() {

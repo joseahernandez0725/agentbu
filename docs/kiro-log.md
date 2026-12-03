@@ -1702,3 +1702,42 @@ model; the 11th draft through HTTP (the limit is proved at the service with a sl
 App: `reviewbu/{limits,strings,events,review,checks,prompt,components,drafting,schemas,handoffs,service,plugin}.py`, `api/owner.py`,
 `pyproject.toml` (pytest settings), 10 test files, `scripts/serve_fake.py`. Spec: `tasks.md` (answers, round-2 notes),
 `requirements.md` (5.3). Nothing else. Not committed.
+
+### ReviewBu: round 3 (3 Dec 2026, UTC), the ContentBu test, the deploy pieces, the page (tasks 7 and 8)
+
+| Step | Start | End | What was run |
+|---|---|---|---|
+| ContentBu's `test_deploy_config.py` made independent of the number of apps | 05:05:15 | 05:07:00 | that file: 90 passed |
+| Deploy pieces (image, static check, build script, smoke check, release script, `firebase.json`, ignore files, CI), all-apps shape test | 05:07:00 | 05:10:00 | an every-app venv in `/tmp/allrb` (plain installs, no database): `deploy/test_all_apps_shape.py` 3 passed |
+| Task 7: the page (package, strings, API, App, styles, tests), `npm install` 31 s | 05:10:00 | 05:18:21 | typecheck clean; web tests 36 passed; `npm run build` ok (238 kB JS, 3 kB CSS); `tests/test_deploy_pieces.py` 17 passed |
+| Task 8: fake server on 8101 and Vite on 5193 (both started and stopped by me), browser checks, screenshots | 05:18:21 | 05:22:40 | screenshots in `.local/screenshots-reviewbu/` |
+| Every suite | 05:23:13 | 05:26:00 | below |
+
+Total for the round: about 21 minutes of wall clock.
+
+**Counts at the end of round 3**
+
+| Suite | Result |
+|---|---|
+| Base | 433 passed, 111 skipped, 1 failed (the known `test_seed.py::test_cli_reports_error_with_nonzero_exit`) |
+| ContentBu backend | **978 passed** (all of it, `test_deploy_config.py` included) |
+| SupportBu backend | 112 passed, 48 skipped (database tests) |
+| ReviewBu backend | 122 passed, 4 skipped (the 4 database tests, CI only) |
+| `verify_app.py reviewbu` | PASS: shape, 122 passed 4 skipped, 17 base guards |
+| ContentBu web | 359 passed |
+| SupportBu web | 65 passed |
+| ReviewBu web | 36 passed, typecheck clean, build ok |
+| Every-app venv: `deploy/test_all_apps_shape.py` | 3 passed (checked once, before the page work; the app's backend did not change afterwards except a one-line summary wording) |
+| Private-capture | not run (nothing it uses changed) |
+
+**What the browser check showed** (390 px phone width, English and Spanish, fake model and in-memory store): the token screen with a
+password field; the form; a drafted reply with Approve, Try again and Discard; a refused edit as rule sentences grouped by rule with the
+names in small type (an edit with a discount, a full name and a number was refused three ways at once; the hours the fake profile does not
+list, "9 am to 1 pm", were refused as `number:uncovered`, which is the strict rule working as designed); an approval with Copy and the
+not-posted line; the list of waiting and approved replies; the Spanish page. No console error. No horizontal scroll at 390 or 1280 px.
+
+**Changes made after looking at the screenshots:** two offer rules showed the same sentence twice, so the page now groups Rule_Names by
+prefix (one sentence, all names); "1 stars" became "1 star" (page and list summary).
+
+**Not proved:** the 4 database tests (CI); the real model; the page against a real backend (it ran against the in-memory fake server,
+so the token check and the hourly limit table were not exercised through the page); the check at 320 px.

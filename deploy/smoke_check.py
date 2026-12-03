@@ -113,6 +113,7 @@ HEADER_CHECKS: dict[str, list[tuple[str, str]]] = {
     ],
     "agentbu": [("/", NO_CACHE), ("/index.html", NO_CACHE), ("/es/", NO_CACHE), ("/es/index.html", NO_CACHE), ("/logo.svg", SHORT)],
     "supportbu": [("/", NO_CACHE), ("/index.html", NO_CACHE), ("/owner/", NO_CACHE), ("/owner/index.html", NO_CACHE)],
+    "reviewbu": [("/", NO_CACHE), ("/index.html", NO_CACHE)],
 }
 # Headers that must be present (by name, lower case) and, when a value is given, equal. Cache-Control is not here: it has its own list.
 SECURITY_CHECKS: dict[str, list[tuple[str, dict[str, str | None]]]] = {}
@@ -120,8 +121,10 @@ SECURITY_CHECKS: dict[str, list[tuple[str, dict[str, str | None]]]] = {}
 ASSET_PAGES: dict[str, list[tuple[str, str]]] = {
     "contentbu": [("/", "/assets/")],
     "supportbu": [("/", "/assets/"), ("/owner/", "/assets/")],
+    "reviewbu": [("/", "/assets/")],
 }
 SUPPORTBU_HEALTH = {"app": "supportbu", "ok": True}
+REVIEWBU_HEALTH = {"app": "reviewbu", "ok": True}
 
 
 ASSET_LINK = re.compile(r"""["'](/assets/[^"'?#\s]+)""")
@@ -194,18 +197,30 @@ def run_supportbu_checks(base: str) -> list[str]:
     return []
 
 
+def run_reviewbu_checks(base: str) -> list[str]:
+    """``GET /api/reviewbu/health`` through the reviewbu site answers the app's own name (no database, no token)."""
+    status, text = fetch(base, "/api/reviewbu/health")
+    try:
+        body = json.loads(text)
+    except ValueError:
+        body = None
+    if status != 200 or body != REVIEWBU_HEALTH:
+        return [f"[reviewbu] GET /api/reviewbu/health -> {status}: expected {json.dumps(REVIEWBU_HEALTH)}"]
+    return []
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     others: dict[str, str] = {}
     urls: list[str] = []
     rest = iter(args)
     for arg in rest:
-        if arg in ("--agentbu", "--supportbu"):
+        if arg in ("--agentbu", "--supportbu", "--reviewbu"):
             others[arg[2:]] = next(rest, "")
         elif not arg.startswith("--"):
             urls.append(arg)
     if len(urls) != 1 or not all(others.values()):
-        print("usage: smoke_check.py <https://contentbu-site> [--agentbu <https://site>] [--supportbu <https://site>] [--allow-no-demo]", file=sys.stderr)
+        print("usage: smoke_check.py <https://contentbu-site> [--agentbu <https://site>] [--supportbu <https://site>] [--reviewbu <https://site>] [--allow-no-demo]", file=sys.stderr)
         return 2
     problems = run_checks(urls[0], allow_no_demo="--allow-no-demo" in args)
     problems += run_header_checks("contentbu", urls[0])
@@ -213,6 +228,8 @@ def main(argv: list[str] | None = None) -> int:
         problems += run_header_checks(site, url)
         if site == "supportbu":
             problems += run_supportbu_checks(url)
+        if site == "reviewbu":
+            problems += run_reviewbu_checks(url)
     for problem in problems:
         print(f"smoke_check: {problem}", file=sys.stderr)
     if not problems:

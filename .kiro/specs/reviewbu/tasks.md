@@ -124,25 +124,25 @@ Working rules for every task:
   - [x] 6.3 Write the checkpoint's entry in the log: what works, what was proved, what was not (the real model), the files, the times of
     tasks 2 to 5. **Stop for the owner's review** (and commit).
 
-- [ ] 7. The owner page (Requirement 14; about 4 h). **Ask the owner before 7.1 if the dependencies are not the same as SupportBu's.**
-  - [ ] 7.1 Scaffold `apps/reviewbu/web` (Vite, React, TypeScript, vitest, jsdom, fast-check, the same pinned versions as
+- [x] 7. The owner page (Requirement 14; about 4 h). **Ask the owner before 7.1 if the dependencies are not the same as SupportBu's.**
+  - [x] 7.1 Scaffold `apps/reviewbu/web` (Vite, React, TypeScript, vitest, jsdom, fast-check, the same pinned versions as
     SupportBu's page; `@agentbu/kit` alias to `agentbu/web-kit`), one entry `index.html`, no Firebase, no third-party script.
-  - [ ] 7.2 `api.ts` (typed calls, the token in `sessionStorage` under `reviewbu.token`, the business from `?b=`), `strings.ts` (EN and
+  - [x] 7.2 `api.ts` (typed calls, the token in `sessionStorage` under `reviewbu.token`, the business from `?b=`), `strings.ts` (EN and
     ES, equal keys, every Rule_Name prefix a sentence, the limit message with the minutes), language switch (`reviewbu.lang`).
-  - [ ] 7.3 The form (review, stars, reviewer's name, language), the draft box with "Approve", "Try again", "Write my own"; the
+  - [x] 7.3 The form (review, stars, reviewer's name, language), the draft box with "Approve", "Try again", "Write my own"; the
     refused state with Rule_Names; the limit state keeping the form; after approval "Copy" and the line "Nothing was posted. The
     approved text is not kept here."
-  - [ ] 7.4 The list of drafts waiting and replies approved, "Delete", empty, loading and error states in both languages.
-  - [ ] 7.5 *Status filter and the contrast/theme tests (colours only from the kit's tokens; every pair in use meets the same ratio the
+  - [x] 7.4 The list of drafts waiting and replies approved, "Delete", empty, loading and error states in both languages.
+  - [x] 7.5 *Status filter and the contrast/theme tests (colours only from the kit's tokens; every pair in use meets the same ratio the
     base's test requires).
-  - [ ] 7.6 Web tests: strings parity, storage (token in `sessionStorage` only, nothing of the review in either storage), the states,
+  - [x] 7.6 Web tests: strings parity, storage (token in `sessionStorage` only, nothing of the review in either storage), the states,
     fast-check on the Rule_Name to sentence mapping. `npm run typecheck`, `npm test`, `npm run build`.
 
-- [ ] 8. **CHECKPOINT 3** (about 1 h)
-  - [ ] 8.1 Playwright against 5193 and the fake server on 8101: the form, a drafted reply, a refused one, a refused approval, the
+- [x] 8. **CHECKPOINT 3** (about 1 h)
+  - [x] 8.1 Playwright against 5193 and the fake server on 8101: the form, a drafted reply, a refused one, a refused approval, the
     limit, the list, in English and Spanish at 390 and 1280 px; no page error, no horizontal scroll at 320, 390, 1280. Screenshots in
     `.local/screenshots-reviewbu/` (git-ignored).
-  - [ ] 8.2 Log: what works, what was proved, what was not (the real model), the files, the times of tasks 7 and 8. **Stop for the
+  - [x] 8.2 Log: what works, what was proved, what was not (the real model), the files, the times of tasks 7 and 8. **Stop for the
     owner's review** (and commit).
 
 - [ ] 9. One run with the real model (Requirement 15; about 1 h). **Needs the owner:** the Nebius key in the shell (never read from a
@@ -214,3 +214,19 @@ recommendation except Q11.
 About 17 h of work in the order above: 10.5 h to Checkpoint 2 (tasks 2 to 6: 0.5 + 3.5 + 2 + 4 + 0.5), 5 h to Checkpoint 3 (tasks 7
 and 8), 1.5 h to Checkpoint 4 (tasks 9 and 10). The log records the measured time of each task; the estimate is only for deciding what
 to cut.
+
+## Round 3: where the work differs from the plan
+
+- **Deploy pieces were done here, at the owner's request** (normally Team A's): `deploy/backend.Dockerfile`, `check_static.py`
+  (`REVIEWBU_REQUIRED`, `check_reviewbu`), `build_static.sh`, `smoke_check.py` (`--reviewbu`, health check), `release.sh`, `firebase.json`
+  (site `reviewbu`), `deploy/test_all_apps_shape.py`, `.dockerignore`, `.gcloudignore`, and the web steps and the every-app venv in
+  `.github/workflows/ci.yml`. Team A reviews them, creates the Hosting site and deploys. No cloud command was run.
+- **ContentBu's `test_deploy_config.py` no longer depends on how many apps exist:** it finds the app with a customer page by what the
+  app has (`web/firebase-config.production.example.json`), and a new loop checks every other app's site (same service for `/api/**`,
+  no other rule that runs a service, `**` last).
+- **The page** is one screen (`apps/reviewbu/web`, Vite 8 + React 19, the same pinned versions as the other page, no Firebase). The
+  token is in a password field and in `sessionStorage` (`reviewbu.token`); only the language is in `localStorage`. `tsconfig.json`
+  leaves `vite.config.ts` out (no `@types/node` here).
+- **Not done:** 7.5's status filter (the page lists waiting and approved in two sections instead), a Playwright script in the repository
+  (the screenshots were taken by hand with the browser tool), and a check at exactly 320 px (390 and 1280 px were checked, no horizontal
+  scroll; the reading at 320 px was not reliable).

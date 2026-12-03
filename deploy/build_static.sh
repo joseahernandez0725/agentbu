@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Assemble the three Hosting folders under deploy/public/ (git-ignored):
+# Assemble the four Hosting folders under deploy/public/ (git-ignored):
 #   contentbu/   the PWA (apps/contentbu/web). The old standalone pages at /private-capture/ are no longer built or copied: firebase.json
 #                redirects /private-capture and /private-capture/** (301) to https://filterbu.web.app, where the module is served now.
 #                The PWA still bundles the private-capture module from source (its capture screen), so the file below is still needed.
 #   agentbu/     deploy/sites/agentbu (a small landing page)
 #   supportbu/   the SupportBu page (apps/supportbu/web): the customer page at / and the owner's at /owner/
+#   reviewbu/    the ReviewBu page (apps/reviewbu/web): the owner's page only, at /
 # Then run deploy/check_static.py on the result. Nothing here talks to Google Cloud.
 #
 # Needs apps/contentbu/private-capture/firebase-config.production.json (the owner's file, git-ignored, public values only) with the
@@ -30,7 +31,7 @@ if [ ! -f "$ROOT/apps/supportbu/web/firebase-config.production.json" ]; then
   exit 1
 fi
 rm -rf "$OUT"
-mkdir -p "$OUT/contentbu" "$OUT/agentbu" "$OUT/supportbu"
+mkdir -p "$OUT/contentbu" "$OUT/agentbu" "$OUT/supportbu" "$OUT/reviewbu"
 
 echo "== PWA"
 # A local apps/contentbu/web/.env would be baked into the bundle (the default business id of the development database).
@@ -49,6 +50,10 @@ if ! printf '%s' "$DEMO_ID" | grep -Eq '^[0-9a-fA-F-]{36}$'; then
 fi
 (cd "$ROOT/apps/supportbu/web" && VITE_DEMO_BUSINESS_ID="$DEMO_ID" npm run build)
 cp -R "$ROOT/apps/supportbu/web/dist/." "$OUT/supportbu/"
+echo "== ReviewBu page"
+# The owner's page only: one entry, no Firebase and no App Check, so it needs no production configuration file.
+(cd "$ROOT/apps/reviewbu/web" && npm run build)
+cp -R "$ROOT/apps/reviewbu/web/dist/." "$OUT/reviewbu/"
 echo "== landing page"
 cp -R "$ROOT/deploy/sites/agentbu/." "$OUT/agentbu/"
 

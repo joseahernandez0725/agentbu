@@ -127,10 +127,10 @@ jobs:
       # The way the production image installs them (plain installs, not editable): the base and both apps in one environment.
       # The migrations and the model must agree there (`alembic check` is refused in a base-only environment), and the backend must
       # serve both apps from one process. The suites above left the test database empty.
-      - name: All three apps in one venv (migrations and shape)
+      - name: Every app in one venv (migrations and shape)
         run: |
           python -m venv .venv-all
-          .venv-all/bin/pip install ./agentbu/backend ./apps/contentbu/backend ./apps/supportbu/backend pytest
+          .venv-all/bin/pip install ./agentbu/backend ./apps/contentbu/backend ./apps/supportbu/backend ./apps/reviewbu/backend pytest
           cd agentbu/backend
           ../../.venv-all/bin/alembic -x db=test upgrade head
           ../../.venv-all/bin/alembic -x db=test check
@@ -155,6 +155,7 @@ jobs:
             apps/contentbu/private-capture/package-lock.json
             apps/contentbu/web/package-lock.json
             apps/supportbu/web/package-lock.json
+            apps/reviewbu/web/package-lock.json
 
       # The web app type-checks against private-capture, so private-capture is installed first.
       - name: Install private-capture
@@ -193,6 +194,23 @@ jobs:
       - name: SupportBu web typecheck
         working-directory: apps/supportbu/web
         run: npm run typecheck
+
+      # ReviewBu's page (the owner's page only; no Firebase, so nothing to configure).
+      - name: Install ReviewBu web
+        working-directory: apps/reviewbu/web
+        run: npm ci
+
+      - name: ReviewBu web tests
+        working-directory: apps/reviewbu/web
+        run: npm test
+
+      - name: ReviewBu web typecheck
+        working-directory: apps/reviewbu/web
+        run: npm run typecheck
+
+      - name: ReviewBu web build
+        working-directory: apps/reviewbu/web
+        run: npm run build
 
   secrets:
     name: secrets
