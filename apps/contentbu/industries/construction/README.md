@@ -35,3 +35,6 @@ names `license_state`, instead of printing a wrong line.
   exact copy of a stored business fact (`business_facts`: phone, website, email) are exempt, because they are the
   business's own data.
 - `required_lines`: every text of the post contains the license line exactly. With the line off, nothing is required.
+- `own_voice`: research is never written as something the owner did.
+- `never_a_price`: no amount of money in the post, even one from a verified source.
+- `no_offer`: no offer, discount, coupon or "free" service, in English and Spanish.

@@ -14,7 +14,7 @@ This folder is ContentBu's half: `pack.py` exposes `build_pack(industry)`, which
 - `prompts/*.j2`: `generation`, `idea`, `classification`, `review`. Rendered with `StrictUndefined`; each file lists
   its required variables in a header comment.
 
-Deterministic checks are declared by slug (`length_limit`, `number_coverage`) and resolved lazily through
+Deterministic checks are declared by slug (`length_limit`, `number_coverage`, `never_a_price`, `no_offer`) and resolved lazily through
 `agentbu.checks.get_check`, so the pack imports no check class.
 
 ## Hard rules

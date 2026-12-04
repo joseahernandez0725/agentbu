@@ -36,7 +36,7 @@ through `PUT .../profile`). A TODO marker in any of them is refused like anywher
   license is on your profile page). With it off, the license number and state are not needed, the generation prompt does
   not ask for the line, and nothing mentions it. Leave it out, or write `"on"`, to keep the default.
 - **Contact details.** `"business_facts": {"phone": "...", "website": "...", "email": "..."}` (each optional, no street
-  address). Posts may use these, written exactly as stored (for example "FREE estimate" and your phone number at the end).
+  address). Posts may use these, written exactly as stored (for example your phone number at the end).
   The number check ignores an exact copy of a stored detail; any other number still needs a verified source.
 - **Post languages.** `"default_languages": ["es", "en"]` is the order and choice of languages for a new post
   (`["en"]`, `["es"]` or both). Leave it out for both, English first. A request to generate a post may name the languages
