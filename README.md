@@ -13,7 +13,7 @@ or leak its data. On the same skeleton, Kiro built two very different apps:
 
 The skeleton: https://agentbu.web.app · How Kiro built it: **[KIRO.md](KIRO.md)**
 
-**Video (2:18):** https://youtu.be/rkdaICYRu38
+**Video (2:20):** https://youtu.be/g4fpoaf3LKs
 
 ## In 30 seconds
 
