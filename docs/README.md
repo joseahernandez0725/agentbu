@@ -16,6 +16,10 @@ Each brief is the plain-language text Kiro started from to write its spec in `.k
 - [supportbu-brief.md](supportbu-brief.md), [supportbu-handover.md](supportbu-handover.md): SupportBu.
 - [reviewbu-brief.md](reviewbu-brief.md), [reviewbu-handover.md](reviewbu-handover.md): ReviewBu, the third app built to measure how
   long a new app takes (not part of the demo).
+- [private-capture-brief.md](private-capture-brief.md), [hybrid-capture-handover.md](hybrid-capture-handover.md): private capture
+  (spec `hybrid-capture`), used by ContentBu's capture screen.
+- [business-data-brief.md](business-data-brief.md), [transactions-handover.md](transactions-handover.md): the bank statement
+  (spec `business-data`).
 - [design-brief.md](design-brief.md): the skeleton's theme.
 - [restructure-brief.md](restructure-brief.md): splitting the base from the apps.
 - [publishing-brief.md](publishing-brief.md): publishing a post.
@@ -26,6 +30,3 @@ Each brief is the plain-language text Kiro started from to write its spec in `.k
 Related work that is not part of the Kiroween submission.
 
 - [product-brief.md](product-brief.md): the original product document (see the note at the top).
-- [private-capture-brief.md](private-capture-brief.md), [hybrid-capture-handover.md](hybrid-capture-handover.md),
-  [business-data-brief.md](business-data-brief.md), [transactions-handover.md](transactions-handover.md): private capture and the bank
-  statement.

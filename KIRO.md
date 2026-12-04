@@ -12,17 +12,17 @@ with a real example for each and a link to the file. The full build diary, writt
 2. **Check.** Before building, Kiro checked the brief against the code and said where it disagreed (see "Spec-driven development").
 3. **Build and test, task by task,** stopping at each checkpoint for review, guided by the steering files and fired by the hooks.
 
-Commits made from Kiro's work end in `(Kiro)`: **more than four out of five commits on `main`**. The rest are the first brief and
+Commits made from Kiro's work are marked `(Kiro)`: **more than four out of five commits on `main`**. The rest are the first brief and
 steering, merges, release settings, docs and a few small fixes.
 
 **The author** (one person) decided every trade-off, tested on real devices, and committed.
 
 **Support tool: Claude.** Claude helped write the plain-language briefs Kiro started from ([`docs/*-brief.md`](docs/)), reviewed Kiro's
-results, and ran the production deploy scripts. The few commits it wrote say so (`(architect)` or `(Claude A)`).
+results, and ran the production deploy scripts. The few commits it wrote say so (`(architect)`, `(Claude A)` or `(Claude B)`).
 
 ## Kiro IDE
 
-We used the **Kiro IDE**, on Windows and on Linux. The same `.kiro/` folder works on both, which forced one fix: the test hooks used to
+We used only the **Kiro IDE** (not the CLI, Web or Crew), on Windows and on Linux. The same `.kiro/` folder works on both, which forced one fix: the test hooks used to
 call Windows paths, so they now go through one Node helper, [`.kiro/scripts/run_hook.mjs`](.kiro/scripts/run_hook.mjs), that runs on
 Windows, Linux and macOS.
 
@@ -59,33 +59,40 @@ Seven hooks in [`.kiro/hooks/`](.kiro/hooks/):
 
 | Hook | What it does |
 |---|---|
-| `new-app` | When Kiro creates `apps/<name>/APP.md`, it builds the app's skeleton (plugin, health route, its own migration branch, tests, README, a steering note) from [`.kiro/templates/new-app/`](.kiro/templates/new-app/) and runs [`verify_app.py`](.kiro/scripts/verify_app.py). **From `APP.md` to a passing verification: 29.2 s.** |
+| `new-app` | When Kiro creates `apps/<name>/APP.md`, it builds the app's skeleton (plugin, health route, its own migration branch, tests, README, a steering note) from [`.kiro/templates/new-app/`](.kiro/templates/new-app/) and runs [`verify_app.py`](.kiro/scripts/verify_app.py). **From `APP.md` to a passing verification: 29.2 s**, on a throwaway test app; about 20 s of it is Kiro reading the instruction. |
 | `new-industry` | One `INDUSTRY.md` gives both halves of a new industry (trade data and a style pack), verified, with no code change. |
 | `en-es-strings-check` | Every visible string exists in English and Spanish. |
 | `new-brand` | A business's logo becomes its colours (`brand.json`): **8.7 s** on the demo business. |
 | `private-capture-tests`, `base-transactions-tests` | Run the right test suite when those folders change. |
 | `example-year-drift` | Warns when the invented example year and its seed file drift apart. |
 
-**SupportBu was built on the skeleton the same way.** The recipe wrote its skeleton in 0.23 s and verified it in 9.3 s. The app's own
+**SupportBu was built on the skeleton with the same recipe,** run by hand because the hook was not firing yet (see "What we got
+wrong"): it wrote the skeleton in 0.23 s and verified it in 9.3 s. The app's own
 work (conversation, quote hand-off, owner view, two runs with the real model, two web pages) took **2 h 4 min 48 s**, measured from file
 times, against a plan estimate of about 13 h for part of it ([`docs/kiro-log.md`](docs/kiro-log.md), "Timing: the finished tables").
 
 **A third app, only to measure the skeleton: ReviewBu.** On 2 Dec we asked Kiro for one more app, built to measure how long the
-skeleton takes; it is not part of the demo or the submission. ReviewBu drafts a reply to one public review; the owner edits, approves
+skeleton takes. It is not one of the two submitted apps: it is the proof that the skeleton fits a third. ReviewBu drafts a reply to one public review; the owner edits, approves
 and copies it, and nothing is posted for them. From `APP.md` to a passing verification: about 8 s (42 s in the video, which counts
 Kiro's whole answer). From there to a working app (the spec checked against the code, the checks, the owner's routes, a page, the
-deploy files and a script for a run with the real model): **about 55 minutes of Kiro's time and 131 credits**, against a plan estimate
-of about 17 h ([`docs/kiro-log.md`](docs/kiro-log.md), "ReviewBu: timing"). Checking the brief against the code, the spec found five
-wrong assumptions before any code was written; for example, the offer check the brief named cannot be imported by an app. On ten
-tricky reviews with the real model, three drafts broke a rule (a price, a discount, a stray number), and the code refused all three
+deploy files and a script for a run with the real model): **about 55 minutes of Kiro's time and 131 credits**
+([`docs/kiro-log.md`](docs/kiro-log.md), "ReviewBu: timing"). The plan had estimated about 17 h of work; the log notes that the two
+are not the same kind of measure. Checking the brief against the code, the spec found five
+wrong assumptions before any code was written; for example, the offer check the brief named cannot be imported by an app. After the first run with the
+real model, one more round (about 5 minutes, 18 credits) fixed four problems it found. In the second run, with ten tricky reviews,
+three drafts broke a rule (a price, a discount, a stray number), and the code refused all three
 before the owner saw them.
 
 ## Custom agents
 
 [`.kiro/agents/honesty-reviewer.md`](.kiro/agents/honesty-reviewer.md): a **read-only** reviewer. It checks a change to an industry, a
-style pack, a prompt or a business profile against the honesty rules (nothing invented, every claim sourced, nothing private in public,
-the owner publishes) before commit. Its permissions deny every write and every `git commit`, `push`, `reset` or `rm`, and deny reading
+style pack, a prompt or a business profile against ContentBu's four honesty rules (numbers only from verified claims, research never
+presented as the owner's work, the required lines, no invented business data) before commit. Its permissions deny every write and every `git commit`, `push`, `reset` or `rm`, and deny reading
 `.env` files and keys.
+
+We tested it on this repository. On a real commit it answered FAIL twice and then PASS: both failures were mistakes in its own
+prompt, which we fixed. On a change broken on purpose, it answered FAIL on all four rules, with the right file and line for each. It
+only advises: the tests are what enforce the rules ([`docs/kiro-log.md`](docs/kiro-log.md), "Kiro extension features").
 
 ## MCP
 
@@ -123,6 +130,6 @@ would be a second copy of the same recipe, and a hook has no place in a Power. W
 - **The model was more confident than the facts.** The MCP spike's invented year; SupportBu, on production, repeating an earlier answer
   and describing the demo business as "a bathroom repair service"; a post that offered a "FREE estimate" the business never offered.
   Each one became code or a rule that a test checks (the number guard, the repeat guard, the `no_offer` check), not just a better
-  prompt.
+  prompt. The description of the business is the exception: it is still only a prompt rule.
 - **Tests that tested themselves.** The substring oracles above passed most of the time and failed now and then. A flaky test is a bug
   too.

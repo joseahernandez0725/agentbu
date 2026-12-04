@@ -1,6 +1,6 @@
 # AgentBu
 
-The base for agents that know one small business and never invent or leak anything. The apps that sit on it are in
+The base for agents that know each small business inside out, never invent, and never mix or leak its data. The apps that sit on it are in
 [`../apps/`](../apps/).
 
 | Folder | What it is |

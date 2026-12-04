@@ -2,7 +2,8 @@
 
 > **Built to measure how long a third app takes on the AgentBu skeleton:** about 55 minutes of Kiro's work, from
 > its `APP.md` to its last checkpoint (see [`docs/kiro-log.md`](../../docs/kiro-log.md), "ReviewBu: timing"). It runs in
-> production for the owner only, with their token. It is not part of the Kiroween demo or submission.
+> production for the owner only, with their token. It is not one of the two submitted Kiroween
+> apps: it is the proof that the skeleton fits a third.
 
 ReviewBu drafts a reply to one public review of a small business, using only what the business has made public. It thanks the reviewer, answers what the review asks about the business's services, hours or service area, never gives a price, a discount or anything free, never promises a result, and never repeats private details from the review. The owner reads each draft, edits it if needed and approves it before it is posted; nothing is posted for the owner. It works in English and Spanish.
 

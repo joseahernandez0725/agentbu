@@ -5,9 +5,9 @@ Personal text is dropped there and never sent. Only a business note you have rea
 
 Product line: *Personal things never leave your computer. Only what is about your business becomes content.*
 
-Live: **https://contentbu.web.app/private-capture/** (the stand-alone page) and inside the ContentBu PWA (the Capture screen). The bank-statement
-screen is next to it at **https://contentbu.web.app/private-capture/transactions.html** (it starts with "Use the example business", so it needs no
-file; each page links to the other, in English and Spanish).
+Where it runs: inside the ContentBu PWA (the Capture screen). The stand-alone page and the bank-statement screen run on your computer
+(see "Run it" and "Try the transactions screen" below); the bank-statement screen starts with "Use the example business", so it needs
+no file.
 
 ## The problem, and who it is for
 
@@ -304,7 +304,7 @@ countries (the 27 EU members plus Iceland, Liechtenstein and Norway), Switzerlan
 ## Sending
 
 The page sends to `POST <backend>/api/extension/captures` with a token labelled `extension`, issued by the ContentBu backend
-(`python -m contentbu.token issue --business <id> --label extension`, see `apps/contentbu/backend/README.md`). A hosted page on
+(`python -m agentbu.token issue --business <id> --label extension`, see `apps/contentbu/backend/README.md`). A hosted page on
 another origin needs that origin in the backend's `CORS_ALLOWED_ORIGINS`. Inside the PWA the module sends with the PWA's own token
 instead.
 
